@@ -114,7 +114,7 @@ function applySingleFoodEntry(s,p,tz){
   const name=(typeof p.nameEn==='string'&&p.nameEn.trim())||(typeof p.name==='string'&&p.name.trim())||(barcode?`Product ${barcode}`:'');
   if(!barcode||!name||name.length>160)throw apiError('INVALID_BARCODE_FORMAT','Barcode food entry requires barcode/ean and product name.',{status:400});
   const provenance=typeof p.provenance==='string'?p.provenance:'verified_brand';
-  const isApprox=typeof p.isApproximate==='boolean'?p.isApproximate:(provenance==='pending_review');
+  const isApprox=typeof p.isApproximate==='boolean'?p.isApproximate:(provenance==='pending_review'||provenance==='seeded_reference');
   const brand=typeof p.brand==='string'&&p.brand.trim()?p.brand.trim().slice(0,120):null;
   if(p.valuesPer100g&&typeof p.valuesPer100g==='object'){
    const grams=p.grams!=null?number(p.grams,1,5000,'grams'):(number(p.servings??p.quantity??1,.1,20,'servings')*number(p.servingSizeGrams??100,1,2000,'servingSizeGrams'));

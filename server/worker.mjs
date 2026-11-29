@@ -13,7 +13,7 @@ import {listCustomRecipes,listCardioLogs,computeCycleState} from './wellness-too
 import {computeProgressAnalytics,computeWeeklyWrapped,buildWidgetSnapshot,computeStreakAndEngagement} from './progress-analytics.mjs';
 import {authenticateSocialOAuth,linkOAuthProvider,unlinkOAuthProvider,listLinkedProviders,revokeAppleTokenOnDelete} from './oauth.mjs';
 import {handleSignedMediaRequest,signAvatarUrlIfNeeded,uploadProfileAvatar,deleteProfileAvatar,createProgressPhotoUploadUrl,confirmProgressPhoto,listProgressPhotos,deleteProgressPhoto,exportSignedMediaRefs,collectUserMediaKeys,purgeMediaKeys} from './media.mjs';
-import {resolveEntitlements,requireProOrConsumeQuota,getSubscriptionOfferings,verifyStoreSubscription,restoreStoreSubscriptions,handleStoreWebhook,isoWeekKeyForDate,recordTrialTombstones} from './subscriptions.mjs';
+import {resolveEntitlements,requireProOrConsumeQuota,checkProOrQuotaAvailable,incrementQuotaUsage,getSubscriptionOfferings,verifyStoreSubscription,restoreStoreSubscriptions,handleStoreWebhook,isoWeekKeyForDate,recordTrialTombstones} from './subscriptions.mjs';
 import {registerPushToken,deletePushToken,deleteAllPushTokens} from './push.mjs';
 import {getDiningOutOptions,applyDiningOutLog} from './dining-out.mjs';
 import {computeProImpactLedger,recordRetentionIntent,buildClinicalSummaryReport} from './retention.mjs';
@@ -339,24 +339,36 @@ export default {async fetch(request,env){
    return json({total:all.length,offset,limit,nextOffset:offset+limit<all.length?offset+limit:null,items:all.slice(offset,offset+limit)},200,{},reqId);
   }
   if(request.method==='GET'&&url.pathname.startsWith('/v1/foods/barcode/')){
+   const ean=decodeURIComponent(url.pathname.slice('/v1/foods/barcode/'.length));
+   let barcodeQuotaDay=null,shouldConsumeQuota=false;
    if(env?.ENFORCE_PRO_ENTITLEMENTS==='true'){
     const acc=await loadAccount(env.DB,user);
-    const barcodeDay=localDate(clockNow(),acc?.profile?.timezone||'Africa/Cairo');
-    await requireProOrConsumeQuota(env.DB,acc,user,{feature:'barcode_scanner',quotaKey:'barcode_scan',windowKey:barcodeDay,freeLimit:3},env);
+    barcodeQuotaDay=localDate(clockNow(),acc?.profile?.timezone||'Africa/Cairo');
+    const qCheck=await checkProOrQuotaAvailable(env.DB,acc,user,{feature:'barcode_scanner',quotaKey:'barcode_scan',windowKey:barcodeQuotaDay,freeLimit:3},env);
+    shouldConsumeQuota=qCheck.needsConsume;
    }
-   const ean=decodeURIComponent(url.pathname.slice('/v1/foods/barcode/'.length));
-   return json(await lookupBarcode(env.DB,env,ean),200,{},reqId);
+   const result=await lookupBarcode(env.DB,env,ean);
+   if(shouldConsumeQuota&&barcodeQuotaDay){
+    await incrementQuotaUsage(env.DB,user,'barcode_scan',barcodeQuotaDay);
+   }
+   return json(result,200,{},reqId);
   }
   if(request.method==='POST'&&url.pathname==='/v1/foods/barcode'){
    if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type')||''))return errorJson('Content-Type must be application/json.',415,reqId,{code:'UNSUPPORTED_MEDIA_TYPE'});
+   let barcodeQuotaDay=null,shouldConsumeQuota=false;
    if(env?.ENFORCE_PRO_ENTITLEMENTS==='true'){
     const acc=await loadAccount(env.DB,user);
-    const barcodeDay=localDate(clockNow(),acc?.profile?.timezone||'Africa/Cairo');
-    await requireProOrConsumeQuota(env.DB,acc,user,{feature:'barcode_scanner',quotaKey:'barcode_scan',windowKey:barcodeDay,freeLimit:3},env);
+    barcodeQuotaDay=localDate(clockNow(),acc?.profile?.timezone||'Africa/Cairo');
+    const qCheck=await checkProOrQuotaAvailable(env.DB,acc,user,{feature:'barcode_scanner',quotaKey:'barcode_scan',windowKey:barcodeQuotaDay,freeLimit:3},env);
+    shouldConsumeQuota=qCheck.needsConsume;
    }
    const body=JSON.parse(await requestJson(request));
    if(!body||typeof body!=='object'||Array.isArray(body))return errorJson('Request body must be a JSON object.',400,reqId,{code:'INVALID_REQUEST_BODY'});
-   return json(await submitBarcode(env.DB,user,body),201,{},reqId);
+   const created=await submitBarcode(env.DB,user,body);
+   if(shouldConsumeQuota&&barcodeQuotaDay){
+    await incrementQuotaUsage(env.DB,user,'barcode_scan',barcodeQuotaDay);
+   }
+   return json(created,201,{},reqId);
   }
   if(request.method==='GET'&&url.pathname==='/v1/foods'){
    const q=(url.searchParams.get('q')||'').trim().slice(0,100);
@@ -950,7 +962,7 @@ export default {async fetch(request,env){
    if(url.pathname==='/v1/sessions')return json(paginateDateCollection(s.sessions,url),200,{},reqId);
    if(url.pathname==='/v1/checkins')return json(paginateDateCollection(s.checkins,url),200,{},reqId);
    if(url.pathname==='/v1/activity-logs')return json(paginateDateCollection(s.activityLogs,url),200,{},reqId);
-   if(url.pathname==='/v1/notifications/preferences')return json(s.notificationPreferences||{},200,{},reqId);
+   if(url.pathname==='/v1/notifications/preferences')return json({preferredWorkoutTime:null,...(s.notificationPreferences||{})},200,{},reqId);
    if(url.pathname==='/v1/entitlements')return json(await resolveEntitlements(env.DB,s,user,currDate,env),200,{},reqId);
    if(url.pathname==='/v1/meal-alternatives')return json({items:mealAlternatives(s,url.searchParams.get('mealId'))},200,{},reqId);
    if(url.pathname==='/v1/exercise-alternatives')return json({items:exerciseAlternatives(s,url.searchParams.get('dayIndex'),url.searchParams.get('exerciseId')).map(enrichExercise)},200,{},reqId);

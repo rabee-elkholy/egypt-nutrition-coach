@@ -985,6 +985,8 @@ paths:
                   streakSaverReminder: { type: boolean }
                   challengeNotifications: { type: boolean }
                   specialistNotesReminder: { type: boolean }
+                  preferredWorkoutTime: { type: ["string", "null"], description: "Optional preferred workout time in 24-hour HH:mm format for pre_workout_reminder push scheduling." }
+                  preferredWorkoutReminderMinutesBefore: { type: integer, enum: [15, 30, 60, 120] }
                   quietHoursStart: { type: string }
                   quietHoursEnd: { type: string }
                   cycleReminders: { type: boolean }
@@ -1319,7 +1321,7 @@ paths:
   /v1/foods/barcode/{ean}:
     get:
       operationId: lookupBarcode
-      summary: Look up packaged food by EAN/UPC barcode (local D1 cache + OpenFoodFacts fallback; Free tier includes 3 daily scans before 402 PRO_ENTITLEMENT_REQUIRED)
+      summary: Look up packaged food by EAN/UPC barcode (local D1 MENA OpenFoodFacts + reference cache with optional live OpenFoodFacts fallback; Free tier includes 3 successful daily scans before 402 PRO_ENTITLEMENT_REQUIRED — 404/400 misses never consume quota)
       parameters:
         - name: ean
           in: path
@@ -1327,7 +1329,7 @@ paths:
           schema: { type: string }
       responses:
         "200":
-          description: Barcode nutrition entry
+          description: Barcode nutrition entry (provenance is verified_brand | openfoodfacts | seeded_reference | pending_review; isApproximate is true for pending_review and seeded_reference)
           content:
             application/json:
               schema:
@@ -1343,7 +1345,7 @@ paths:
   /v1/foods/barcode:
     post:
       operationId: submitBarcode
-      summary: Submit a user-contributed barcode nutrition item (counts toward Free tier 3 daily barcode scans before 402 PRO_ENTITLEMENT_REQUIRED)
+      summary: Submit a user-contributed barcode nutrition item (can create missing barcodes or upgrade pending_review/seeded_reference records; counts toward Free tier 3 successful daily scans only on 201 Created)
       requestBody:
         required: true
         content:

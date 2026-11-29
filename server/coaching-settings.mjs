@@ -35,6 +35,14 @@ export function applySettingsCommand(s,action,p){
    if(![15,30,60,120].includes(mins))throw apiError('NUMBER_OUT_OF_RANGE','preferredWorkoutReminderMinutesBefore must be 15, 30, 60, or 120.',{status:400,params:{field:'preferredWorkoutReminderMinutesBefore',min:15,max:120}});
    next.preferredWorkoutReminderMinutesBefore=mins;
   }
+  if(prefs.preferredWorkoutTime!==undefined){
+   if(prefs.preferredWorkoutTime===null||prefs.preferredWorkoutTime===''){
+    next.preferredWorkoutTime=null;
+   }else{
+    if(typeof prefs.preferredWorkoutTime!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(prefs.preferredWorkoutTime))throw apiError('INVALID_QUIET_HOURS','preferredWorkoutTime must be formatted as 24-hour HH:mm.',{status:400,params:{field:'preferredWorkoutTime'},fieldErrors:[{field:'preferredWorkoutTime',code:'INVALID_QUIET_HOURS',message:'preferredWorkoutTime must be formatted as 24-hour HH:mm.'}]});
+    next.preferredWorkoutTime=String(prefs.preferredWorkoutTime);
+   }
+  }
   if(prefs.channels!==undefined){
    if(!Array.isArray(prefs.channels)||prefs.channels.some(c=>!['in_app','push'].includes(c)))throw apiError('INVALID_STRING_LIST','channels must contain only in_app or push.',{status:400,params:{field:'channels'}});
    next.channels=[...new Set(prefs.channels)];

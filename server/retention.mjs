@@ -95,7 +95,10 @@ export async function computeProImpactLedger(db, s, userId, env = null, now = cl
   const sessionsCompleted = completedScheduled + completedOpen;
 
   const prs = computeWorkoutPrs(s, { since: windowStart });
-  const prsAchieved = prs.items.length;
+  const uniquePrMilestones = new Set(
+    (prs.items || []).map(item => `${item.exerciseId || item.exerciseName || 'ex'}:${item.date || ''}`)
+  );
+  const prsAchieved = uniquePrMilestones.size;
 
   const dateFromIsoOrStr = val => {
     if (!val) return null;

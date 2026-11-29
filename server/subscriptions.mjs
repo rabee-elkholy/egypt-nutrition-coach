@@ -499,9 +499,9 @@ export async function consumeFeatureAccess(
   };
 }
 
-export async function requireProOrConsumeQuota(db, s, userId, { feature, quotaKey = null, windowKey = 'lifetime', freeLimit = 0 }, env = null) {
+export async function checkProOrQuotaAvailable(db, s, userId, { feature, quotaKey = null, windowKey = 'lifetime', freeLimit = 0 }, env = null) {
   const ent = await resolveEntitlements(db, s, userId, null, env);
-  if (ent.tier === 'pro') return { allowed: true, tier: 'pro' };
+  if (ent.tier === 'pro') return { allowed: true, tier: 'pro', needsConsume: false };
   if (!quotaKey || freeLimit <= 0) {
     throw createApiError('This feature requires an active CuraFit Pro subscription.', 402, {
       code: 'PRO_ENTITLEMENT_REQUIRED',
@@ -515,8 +515,14 @@ export async function requireProOrConsumeQuota(db, s, userId, { feature, quotaKe
       params: { feature }
     });
   }
+  return { allowed: true, tier: 'free', needsConsume: true, remainingAfterConsume: Math.max(0, freeLimit - used - 1) };
+}
+
+export async function requireProOrConsumeQuota(db, s, userId, { feature, quotaKey = null, windowKey = 'lifetime', freeLimit = 0 }, env = null) {
+  const check = await checkProOrQuotaAvailable(db, s, userId, { feature, quotaKey, windowKey, freeLimit }, env);
+  if (!check.needsConsume) return { allowed: true, tier: 'pro' };
   await incrementQuotaUsage(db, userId, quotaKey, windowKey);
-  return { allowed: true, tier: 'free', remaining: Math.max(0, freeLimit - used - 1) };
+  return { allowed: true, tier: 'free', remaining: check.remainingAfterConsume };
 }
 
 export function getSubscriptionOfferings(platform = 'android', region = 'egypt', trialEligible = true) {

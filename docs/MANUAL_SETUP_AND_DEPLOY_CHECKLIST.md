@@ -2,7 +2,7 @@
 
 This document lists **every action that requires manual operator intervention** (in Cloudflare Dashboard, Antigravity Desktop / local Wrangler CLI, Google Cloud / Play Console, Apple Developer Console, or Firebase Console) before promoting CuraFit to Cloud Dev (`dev`) and Production (`main`).
 
-> **Scope Note:** All backend code, SQL migrations (`0001`..`0007`), pure-English error & coaching contracts, bilingual exercise/muscle i18n (`868` exercises + `69` muscles), canonical OpenAPI 3.1 specification (`contracts/openapi.yaml`), and verification tests are maintained on branch **`dev`**. Default runtime `[vars]` (`ENFORCE_PRO_ENTITLEMENTS`, `ENABLE_OPENFOODFACTS`, `STRICT_STORE_VERIFICATION`, `MIN_ANDROID_VERSION`, `MIN_IOS_VERSION`, `LATEST_ANDROID_VERSION`, `LATEST_IOS_VERSION`) are explicitly configured in `wrangler.jsonc`. The items below are strictly external infrastructure provisioning, secrets, and release operations.
+> **Scope Note:** All backend code, SQL migrations (`0001`..`0009`), pure-English error & coaching contracts, bilingual exercise/muscle i18n (`868` exercises + `69` muscles), canonical OpenAPI 3.1 specification (`contracts/openapi.yaml`), and verification tests are maintained on branch **`dev`**. Default runtime `[vars]` (`ENFORCE_PRO_ENTITLEMENTS`, `ENABLE_OPENFOODFACTS`, `STRICT_STORE_VERIFICATION`, `MIN_ANDROID_VERSION`, `MIN_IOS_VERSION`, `LATEST_ANDROID_VERSION`, `LATEST_IOS_VERSION`) are explicitly configured in `wrangler.jsonc`. The items below are strictly external infrastructure provisioning, secrets, and release operations.
 
 ---
 
@@ -32,7 +32,7 @@ Then uncomment the `r2_buckets` binding blocks in [`wrangler.jsonc`](../wrangler
 - Default / Production (`curafit-api`): `binding: "CURAFIT_MEDIA_BUCKET"`, `bucket_name: "curafit-media-prod"`
 - Cloud Dev (`env.dev` / `curafit-api-dev`): `binding: "CURAFIT_MEDIA_BUCKET"`, `bucket_name: "curafit-media-dev"`
 
-### 1.2 Apply D1 SQL Migrations (`0006_production_features.sql` & `0007_wave2_production.sql`)
+### 1.2 Apply D1 SQL Migrations (`0006`..`0009`)
 Always migrate **Cloud Dev (`dev`) first**, verify live endpoints, and **back up Production D1 before migrating Production**:
 
 ```bash
@@ -40,11 +40,11 @@ Always migrate **Cloud Dev (`dev`) first**, verify live endpoints, and **back up
 npm run deploy:d1:dev
 
 # 2. Production backup BEFORE Production migration (egypt-nutrition-coaching: 90fa62f1-7866-4156-ac29-f0aec4814bab)
-wrangler d1 export egypt-nutrition-coaching --remote --output ./backup-prod-pre-0007.sql
+wrangler d1 export egypt-nutrition-coaching --remote --output ./backup-prod-pre-0009.sql
 npm run deploy:d1:prod
 ```
 
-> **Important:** `drizzle/0007_wave2_production.sql` is strictly additive (`CREATE TABLE IF NOT EXISTS` + `INSERT OR IGNORE`). It provisions all **14 Wave 2 tables** (`public_challenges`, `challenge_participations`, `friend_challenges`, `friend_challenge_members`, `friend_challenge_cheers`, `friend_challenge_blocks`, `user_badges`, `private_circles`, `private_circle_members`, `private_circle_cheers`, `private_circle_blocks`, `coaching_referrals`, `coaching_referral_redemptions`, `coaching_photo_analyses`, `coaching_retention_intents`), seeds the curated clinically-tagged public challenges, and pre-seeds verified MENA supermarket barcode SKUs (Egypt, Saudi Arabia, UAE, Levant) into `food_barcodes`.
+> **Important:** Migrations `0007_wave2_production.sql`, `0008_barcode_provenance_seeded_reference.sql`, and `0009_real_mena_barcodes.sql` are strictly additive/idempotent. Together they provision all **14 Wave 2 tables**, seed curated clinically-tagged public challenges, normalize `0007` synthetic barcodes to `seeded_reference`, and import real GS1-checksum-verified MENA supermarket barcodes (Egypt, Saudi Arabia, UAE, Levant, Maghreb) from OpenFoodFacts with `provenance='openfoodfacts'`.
 
 ### 1.3 Verify Cloudflare Cron Trigger
 `wrangler.jsonc` already configures `"triggers": { "crons": ["0 * * * *"] }` invoking `scheduled()` in `server/cloudflare-entry.mjs` (hourly timezone-aware bilingual AR/EN push reminder dispatch across `ramadan_suhoor_reminder`, `daily_checkin_reminder`, `pre_workout_reminder`, `meal_reminder`, `hydration_reminder`, `coaching_case_review`, `weekly_checkin_due`, `plan_renewal_due`, `trial_ending_day5`, `streak_saver_evening`, plus event-driven `friend_challenge_cheer`, with strict fasting-window suppression for food and hydration reminders and active `coachingPause` suppression). Verify in Cloudflare Dashboard -> Workers -> `curafit-api-dev` / `curafit-api` -> **Triggers** after deploying.
@@ -103,7 +103,7 @@ Set the following secrets separately for **Cloud Dev** (`--env dev`) and **Produ
 | `LATEST_IOS_VERSION` | `"1.0.0"` | Latest iOS release version exposed in `/v1/capabilities` for optional update prompts |
 | `MAINTENANCE_MODE` | `"false"` | Set `"true"` during emergency maintenance (`503 MAINTENANCE_MODE`, while `/v1/health` and `/v1/capabilities` stay `200 OK`) |
 | `MAINTENANCE_MESSAGE` | `null` | Optional English status banner exposed in `/v1/capabilities` |
-| `GEMINI_API_KEY` | unset (secret) | Optional Worker secret enabling live meal-photo vision identification inside `POST /v1/nutrition/meal-parse` alongside deterministic catalog grounding |
+| `GEMINI_API_KEY` | unset (secret) | Optional Worker secret enabling `gemini-2.5-flash` photo vision inside `POST /v1/nutrition/meal-parse`, optional conversational phrasing inside `POST /v1/coaching/consultation`, and optional visual diff narrative inside `POST /v1/progress/photos/analyze-diff` (all deterministic Day-1 flows work with zero dependency on this secret) |
 
 ---
 

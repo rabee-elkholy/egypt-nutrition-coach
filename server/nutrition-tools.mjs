@@ -150,7 +150,7 @@ export async function lookupBarcode(db, env, rawEan) {
       servingLabel: row.serving_label || null,
       valuesPer100g: JSON.parse(row.values_per_100g_json),
       provenance: row.provenance,
-      isApproximate: row.provenance === 'pending_review'
+      isApproximate: row.provenance === 'pending_review' || row.provenance === 'seeded_reference'
     };
   }
   if (env?.ENABLE_OPENFOODFACTS === 'true') {
@@ -200,7 +200,7 @@ export async function submitBarcode(db, userId, body = {}) {
     throw apiError('INVALID_BARCODE_FORMAT', 'Barcode must be a valid 8 to 14 digit EAN or UPC code.', { status: 400 });
   }
   const existing = await db.prepare('SELECT provenance FROM food_barcodes WHERE barcode=?').bind(ean).first();
-  if (existing && existing.provenance !== 'pending_review') {
+  if (existing && !['pending_review', 'seeded_reference'].includes(existing.provenance)) {
     throw apiError('VALIDATION_ERROR', 'A verified record already exists for this barcode.', { status: 409 });
   }
   const nameEn = String(body?.nameEn ?? body?.name ?? '').trim();

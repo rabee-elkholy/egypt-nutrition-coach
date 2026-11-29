@@ -584,6 +584,136 @@ test('Simulation Regressions (Layers 1-3): proactive micro-notes, dual referral 
         assert.equal((await res.json()).error.code, 'HEALTH_CONSENT_REQUIRED');
       }
     });
+
+    await t.test('10. [Jira Parity] preferredWorkoutTime push trigger, fair non-burning 404 barcode quota, seeded_reference overwrite, real OpenFoodFacts MENA GTINs & deduplicated PR milestones', async () => {
+      // 10a. Real OpenFoodFacts MENA barcodes in migration 0009 pass GS1 Mod-10 checksum & return isApproximate: false
+      const offRows = await db.prepare("SELECT barcode, name_en, provenance FROM food_barcodes WHERE provenance='openfoodfacts'").all();
+      const offList = offRows?.results || [];
+      assert.ok(offList.length >= 250, `Expected >= 250 real openfoodfacts MENA barcodes from 0009, got ${offList.length}`);
+      const isValidGs1 = code => {
+        if (!/^\d{8,14}$/.test(code) || ![8, 12, 13, 14].includes(code.length)) return false;
+        const d = code.split('').map(Number);
+        const chk = d.pop();
+        let sum = 0;
+        for (let i = d.length - 1, pos = 0; i >= 0; i--, pos++) sum += d[i] * (pos % 2 === 0 ? 3 : 1);
+        return chk === (10 - (sum % 10)) % 10;
+      };
+      for (const row of offList) {
+        assert.equal(isValidGs1(row.barcode), true, `Invalid GS1 check digit on openfoodfacts barcode ${row.barcode}`);
+      }
+
+      const nowMs = Date.parse('2026-11-16T16:30:00Z'); // Monday 18:30 Africa/Cairo (UTC+2)
+      const u = await createUser('Karim Parity', 'dev-parity-1', {
+        age: 30, weight: 80, height: 178, sex: 'male', goal: 'lose', targetWeight: 74,
+        serviceTrack: 'nutrition_and_workouts', selectedWorkoutDays: [1, 3, 5], healthConfirmed: true,
+        locale: 'ar', timezone: 'Africa/Cairo'
+      }, nowMs);
+
+      // 10b. preferredWorkoutTime validation, persistence, pre_workout_reminder firing at 18:30 for 19:00, and nullable clear
+      const badPref = await call('/v1/commands?view=receipt', {
+        method: 'POST', headers: { ...u.headers, 'Idempotency-Key': 'parity-bad-pref' },
+        body: JSON.stringify({ revision: u.rev, action: 'notification_preferences', payload: { preferredWorkoutTime: '25:99' } })
+      }, nowMs);
+      assert.equal(badPref.status, 400);
+      assert.equal((await badPref.json()).error.code, 'INVALID_QUIET_HOURS');
+
+      const setPref = await call('/v1/commands?view=receipt', {
+        method: 'POST', headers: { ...u.headers, 'Idempotency-Key': 'parity-set-pref' },
+        body: JSON.stringify({
+          revision: u.rev, action: 'notification_preferences',
+          payload: { workoutReminder: true, preferredWorkoutTime: '19:00', preferredWorkoutReminderMinutesBefore: 30, channels: ['push'] }
+        })
+      }, nowMs);
+      assert.equal(setPref.status, 200);
+      u.rev = (await setPref.json()).data.revision;
+
+      const prefsRes = await call('/v1/notifications/preferences', { headers: u.headers }, nowMs);
+      assert.equal(prefsRes.status, 200);
+      assert.equal((await prefsRes.json()).data.preferredWorkoutTime, '19:00');
+
+      const regToken = await call('/v1/devices/push-token', {
+        method: 'POST', headers: u.headers,
+        body: JSON.stringify({ deviceId: 'dev-parity-1', platform: 'android', token: 'fcm-tok-parity-1', locale: 'ar', timezone: 'Africa/Cairo' })
+      }, nowMs);
+      assert.equal(regToken.status, 200);
+
+      const dryRun = await withClock(nowMs, () => runScheduledNotifications({ DB: db }, nowMs));
+      assert.ok(dryRun.queued >= 1, `Expected pre_workout_reminder to queue at 18:30 Cairo for preferredWorkoutTime 19:00, got ${JSON.stringify(dryRun)}`);
+      const noticed = await db.prepare("SELECT used_count FROM coaching_usage_quotas WHERE user_id=? AND quota_key='push_notice_pre_workout' AND window_key='2026-11-16'").bind(u.userId).first();
+      assert.equal(Number(noticed?.used_count || 0), 1, 'Expected push_notice_pre_workout dedupe row for 19:00 preferredWorkoutTime');
+
+      const clrPref = await call('/v1/commands?view=receipt', {
+        method: 'POST', headers: { ...u.headers, 'Idempotency-Key': 'parity-clr-pref' },
+        body: JSON.stringify({ revision: u.rev, action: 'notification_preferences', payload: { preferredWorkoutTime: null } })
+      }, nowMs);
+      assert.equal(clrPref.status, 200);
+      u.rev = (await clrPref.json()).data.revision;
+      const prefsAfterClear = (await (await call('/v1/notifications/preferences', { headers: u.headers }, nowMs)).json()).data;
+      assert.equal(prefsAfterClear.preferredWorkoutTime, null);
+
+      // 10c. Barcode 404/400 NEVER burns Free 3/day quota; real openfoodfacts isApproximate=false; seeded_reference isApproximate=true and overwritable
+      const enforce = { ENFORCE_PRO_ENTITLEMENTS: 'true' };
+      const realBarcode = offList[0].barcode;
+      const seededRow = await db.prepare("SELECT barcode FROM food_barcodes WHERE provenance='seeded_reference' LIMIT 1").first();
+      assert.ok(seededRow?.barcode);
+
+      // 3 misses (404) + 1 malformed (400) must leave all 3 daily scans intact
+      for (let i = 0; i < 3; i++) {
+        const miss = await call(`/v1/foods/barcode/999999990000${i}`, { headers: u.headers }, nowMs, enforce);
+        assert.equal(miss.status, 404);
+      }
+      const badFmt = await call('/v1/foods/barcode/abc', { headers: u.headers }, nowMs, enforce);
+      assert.equal(badFmt.status, 400);
+
+      const entBefore = (await (await call('/v1/entitlements', { headers: u.headers }, nowMs, enforce)).json()).data;
+      assert.equal(entBefore.quotas.dailyBarcodeScansRemaining, 3, '404 and 400 barcode lookups must not consume Free daily scan quota');
+
+      // Scan 1: real OpenFoodFacts item -> isApproximate: false
+      const hit1 = await call(`/v1/foods/barcode/${realBarcode}`, { headers: u.headers }, nowMs, enforce);
+      assert.equal(hit1.status, 200);
+      const hit1Data = (await hit1.json()).data;
+      assert.equal(hit1Data.provenance, 'openfoodfacts');
+      assert.equal(hit1Data.isApproximate, false);
+
+      // Scan 2: seeded_reference item -> isApproximate: true
+      const hit2 = await call(`/v1/foods/barcode/${seededRow.barcode}`, { headers: u.headers }, nowMs, enforce);
+      assert.equal(hit2.status, 200);
+      const hit2Data = (await hit2.json()).data;
+      assert.equal(hit2Data.provenance, 'seeded_reference');
+      assert.equal(hit2Data.isApproximate, true);
+
+      // Attempting to overwrite real openfoodfacts record returns 409 and does NOT burn scan 3
+      const blockReal = await call('/v1/foods/barcode', {
+        method: 'POST', headers: u.headers,
+        body: JSON.stringify({ barcode: realBarcode, nameEn: 'Fake Override', valuesPer100g: { energy: 100, protein: 5, carbs: 10, fat: 2 } })
+      }, nowMs, enforce);
+      assert.equal(blockReal.status, 409);
+
+      // Scan 3 (via POST): upgrading seeded_reference record succeeds (201 pending_review) and consumes the 3rd daily scan
+      const upgradeSeed = await call('/v1/foods/barcode', {
+        method: 'POST', headers: u.headers,
+        body: JSON.stringify({ barcode: seededRow.barcode, nameEn: 'Exact Label Upgrade', valuesPer100g: { energy: 120, protein: 8, carbs: 12, fat: 4 } })
+      }, nowMs, enforce);
+      assert.equal(upgradeSeed.status, 201);
+      assert.equal((await upgradeSeed.json()).data.status, 'pending_review');
+
+      // 4th scan attempt now enforces 402 PRO_ENTITLEMENT_REQUIRED
+      const blocked4 = await call(`/v1/foods/barcode/${realBarcode}`, { headers: u.headers }, nowMs, enforce);
+      assert.equal(blocked4.status, 402);
+      assert.equal((await blocked4.json()).error.code, 'PRO_ENTITLEMENT_REQUIRED');
+
+      // 10d. Pro Impact Ledger deduplicates prsAchieved per (exerciseId, date)
+      const ledgerPr = await computeProImpactLedger(db, {
+        profile: { timezone: 'Africa/Cairo', weight: 80, height: 178, sex: 'male', age: 30 },
+        onboarding: { journeyStartedOn: '2026-11-01' },
+        workoutPlan: { days: [{ dayIndex: 1, exercises: [{ id: 'Barbell_Bench_Press_-_Medium_Grip', name: 'Bench Press', loadMode: 'external' }] }] },
+        workoutLogs: [
+          { date: '2026-11-02', exerciseId: 'Barbell_Bench_Press_-_Medium_Grip', sets: [{ kg: 60, reps: 10, setType: 'working' }], at: '2026-11-02T12:00:00Z' },
+          { date: '2026-11-09', exerciseId: 'Barbell_Bench_Press_-_Medium_Grip', sets: [{ kg: 67.5, reps: 10, setType: 'working' }], at: '2026-11-09T12:00:00Z' }
+        ]
+      }, 'pr-dedup-user', TEST_ENV, Date.parse('2026-11-16T12:00:00Z'));
+      assert.equal(ledgerPr.prsAchieved, 1, `Expected 1 deduplicated exercise-date PR milestone, got ${ledgerPr.prsAchieved}`);
+    });
   } finally {
     await mf.dispose();
   }
