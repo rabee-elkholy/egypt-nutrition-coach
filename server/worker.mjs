@@ -19,7 +19,7 @@ import {getDiningOutOptions,applyDiningOutLog} from './dining-out.mjs';
 import {computeProImpactLedger,recordRetentionIntent,buildClinicalSummaryReport} from './retention.mjs';
 import {syncAndEvaluateBadges,acknowledgeBadges} from './badges.mjs';
 import {listPublicChallenges,joinPublicChallenge,getPublicChallengeProgress,createFriendChallenge,joinFriendChallenge,listFriendChallenges,getFriendChallengeDetail,cheerFriendChallenge,leaveFriendChallenge,blockFriendChallengeUser,createPrivateCircle,joinPrivateCircle,listPrivateCircles,getPrivateCircleFeed,cheerPrivateCircle,leavePrivateCircle,blockPrivateCircleUser,resolveActiveChallengeForWidget,getOrCreateReferralCode,redeemReferralCode} from './social-challenges.mjs';
-import {createTodaySessionOverride,computeMuscleRecoveryHeatmap} from './workouts-wave2.mjs';
+import {createTodaySessionOverride,computeMuscleRecoveryHeatmap} from './workouts-adaptive-sessions.mjs';
 import {parseMealCapture,consultSpecialistTeam,listConsultationHistory} from './specialist-care.mjs';
 import {analyzeProgressPhotoDiff,listPhotoAnalyses,deletePhotoAnalysis} from './photo-analysis.mjs';
 

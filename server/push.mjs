@@ -271,6 +271,24 @@ async function buildApnsJwt(env) {
   });
 }
 
+export function resolveAndroidChannelId(trigger) {
+  switch (String(trigger || '').trim().toLowerCase()) {
+    case 'pre_workout_reminder':
+      return 'curafit_workout_reminders';
+    case 'meal_reminder':
+    case 'hydration_reminder':
+    case 'ramadan_suhoor_reminder':
+    case 'proactive_protein_swaps':
+      return 'curafit_nutrition_hydration';
+    case 'friend_challenge_cheer':
+    case 'proactive_pr_celebration':
+    case 'streak_saver_evening':
+      return 'curafit_social_milestones';
+    default:
+      return 'curafit_coaching_reminders';
+  }
+}
+
 async function sendPushMessage(row, trigger, env, authCache, extraParams = {}, account = null) {
   const copy = formatPushNotification(trigger, {
     locale: row.locale || account?.profile?.locale || 'en',
@@ -288,6 +306,7 @@ async function sendPushMessage(row, trigger, env, authCache, extraParams = {}, a
       );
     }
     const projectId = env.FCM_PROJECT_ID || authCache.fcm.projectId;
+    const androidChannelId = resolveAndroidChannelId(trigger);
     const res = await fetchWithTimeout(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/messages:send`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${authCache.fcm.accessToken}`, 'Content-Type': 'application/json' },
@@ -295,7 +314,14 @@ async function sendPushMessage(row, trigger, env, authCache, extraParams = {}, a
         message: {
           token: row.push_token,
           notification: { title: copy.title, body: copy.body },
-          data: { trigger, code: trigger.toUpperCase(), locale: copy.locale, params: JSON.stringify(noticeParams) }
+          android: { notification: { channel_id: androidChannelId } },
+          data: {
+            trigger,
+            code: trigger.toUpperCase(),
+            locale: copy.locale,
+            ...(extraParams?.deepLink ? { deepLink: String(extraParams.deepLink) } : {}),
+            params: JSON.stringify(noticeParams)
+          }
         }
       })
     }, PUSH_FETCH_TIMEOUT_MS);

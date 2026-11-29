@@ -17,7 +17,7 @@ import {nutritionEvidenceKey,matchingNutritionDecline} from '../nutrition-decisi
 import {localDate,dateOffset,dateForLog as validateLogDate,validDate,validTimeZone,number,integer,boolean,stringList,plainRecord,resolveClientId,MUSCLE_REGIONS,SUPPORTED_LOCALES,normalizeLocale,SUPPORTED_WELLNESS_CONDITIONS,MATERNAL_STATUSES,needsHealthConfirmation,hasActiveParqRedFlag,needsScheduleConfirmation,normalizeWeekdayDraft,canonicalInjuries,SUPPORTED_WORKOUT_INJURIES,isPregnantStatus,minSafeEnergyFloor,computeAgeFromBirthDate,resolveProfileBirthDateAndAge,effectiveProfileWithLiveAge,hasConflictingDiabetesConditions,hasMultiConditionClinicalReview,assertNoConflictingDiabetes,resolveUnitSystemInput,resolveRegionInput,computeActiveProteinPillars,evaluateClinicalSafetyGate,buildCalibrationMetadata,buildSpecialistHighlights} from '../coaching-shared.mjs';
 import {saveCustomRecipe,deleteCustomRecipe,logCardioSession,deleteCardioSession,dailyCardioMinutes,updateCycleSettings,logCycleEntry,computeCycleState} from './wellness-tools.mjs';
 import {applyDiningOutLog,applyPostFeastRebalance} from './dining-out.mjs';
-import {applyOpenWorkoutSession} from './workouts-wave2.mjs';
+import {applyOpenWorkoutSession} from './workouts-adaptive-sessions.mjs';
 import {apiError} from '../coaching-error.mjs';
 
 const userTz=s=>s?.profile?.timezone||clockTimeZone()||'Africa/Cairo';

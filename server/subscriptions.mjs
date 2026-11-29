@@ -91,7 +91,20 @@ async function sha256Hex(str) {
 }
 
 function resolveAppleBundleId(env) {
-  return env?.APPLE_BUNDLE_ID || env?.APPLE_CLIENT_ID || env?.APNS_BUNDLE_ID || 'com.curafit.app';
+  return env?.APPLE_BUNDLE_ID || env?.APPLE_CLIENT_ID || env?.APNS_BUNDLE_ID || 'com.brightideas.curafit';
+}
+
+function timingSafeEqualStrings(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length === 0 || b.length === 0) return false;
+  const enc = new TextEncoder();
+  const aBytes = enc.encode(a);
+  const bBytes = enc.encode(b);
+  let diff = aBytes.length ^ bBytes.length;
+  const maxLen = Math.max(aBytes.length, bBytes.length);
+  for (let i = 0; i < maxLen; i++) {
+    diff |= (aBytes[i] ?? 0) ^ (bBytes[i] ?? 0);
+  }
+  return diff === 0;
 }
 
 async function buildAppleStoreJwt(env) {
@@ -146,7 +159,7 @@ async function fetchAppleTransaction(transactionId, env) {
 }
 
 async function fetchGoogleSubscriptionV2(purchaseToken, productId, env, shouldAcknowledge = true) {
-  const pkg = env.GOOGLE_PLAY_PACKAGE_NAME || 'com.curafit.app';
+  const pkg = env.GOOGLE_PLAY_PACKAGE_NAME || 'com.brightideas.curafit';
   const { accessToken } = await getGoogleServiceAccountToken(
     env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON,
     'https://www.googleapis.com/auth/androidpublisher'
@@ -332,7 +345,7 @@ export async function resolveEntitlements(db, s, userId, todayDate = null, env =
   }
 
   const provider = sub?.provider || null;
-  const playPkg = env?.GOOGLE_PLAY_PACKAGE_NAME || 'com.curafit.app';
+  const playPkg = env?.GOOGLE_PLAY_PACKAGE_NAME || 'com.brightideas.curafit';
   const managementUrl = provider === 'apple'
     ? 'https://apps.apple.com/account/subscriptions'
     : provider === 'google'
@@ -721,8 +734,18 @@ export async function restoreStoreSubscriptions(db, env, s, userId, body = {}) {
 export async function handleStoreWebhook(db, env, provider, request) {
   const secretHeader = (provider === 'apple' ? env?.APPLE_WEBHOOK_SECRET : env?.GOOGLE_PUBSUB_TOKEN) || env?.STORE_WEBHOOK_SECRET;
   if (secretHeader || env?.STRICT_STORE_VERIFICATION === 'true') {
-    const provided = request.headers.get('X-Webhook-Secret') || request.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
-    if (!secretHeader || provided !== secretHeader) {
+    let queryToken = null;
+    try {
+      const parsedUrl = new URL(request.url);
+      queryToken = parsedUrl.searchParams.get('secret') || parsedUrl.searchParams.get('token');
+    } catch {
+      queryToken = null;
+    }
+    const provided =
+      request.headers.get('X-Webhook-Secret') ||
+      request.headers.get('Authorization')?.replace(/^Bearer\s+/i, '') ||
+      queryToken;
+    if (!secretHeader || !provided || !timingSafeEqualStrings(provided, secretHeader)) {
       throw createApiError('Store webhook signature or authorization token is invalid.', 401, {
         code: 'WEBHOOK_SIGNATURE_INVALID',
         params: { provider }

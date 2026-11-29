@@ -134,6 +134,68 @@ export function getPlanGroceryList(s, plan, daysScope = 'all', todayDate = null,
   };
 }
 
+function decodeBarcodeText(value) {
+  if (value == null) return null;
+  const decoded = String(value)
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .trim();
+  return decoded || null;
+}
+
+function sanitizeBarcodeNutrition(rawValues, provenance = 'openfoodfacts') {
+  const v = rawValues && typeof rawValues === 'object' ? { ...rawValues } : {};
+  const finiteOrNull = (val, max = 100) => {
+    if (val == null || val === '') return null;
+    const n = Number(val);
+    if (!Number.isFinite(n) || n < 0) return null;
+    return Math.min(max, Math.round(n * 10) / 10);
+  };
+  const energy = finiteOrNull(v.energy, 950) ?? 0;
+  const protein = finiteOrNull(v.protein, 100);
+  const carbs = finiteOrNull(v.carbs, 100);
+  const fat = finiteOrNull(v.fat, 100);
+  let fiber = finiteOrNull(v.fiber, 100);
+  let saturated = finiteOrNull(v.saturated, 100);
+  let sodium = v.sodium == null || v.sodium === '' || !Number.isFinite(Number(v.sodium)) || Number(v.sodium) < 0
+    ? null
+    : Math.min(50000, Math.round(Number(v.sodium)));
+  let sugars = finiteOrNull(v.sugars, 100);
+
+  if (provenance === 'openfoodfacts') {
+    if (carbs != null && sugars != null && sugars > carbs) {
+      sugars = carbs;
+    }
+    if (fat != null && saturated != null && saturated > fat) {
+      saturated = fat;
+    }
+    if (carbs != null && fiber != null) {
+      if (fiber > 25 && (fiber > carbs || fiber + (sugars || 0) > carbs + 2) && (fiber / 10) <= carbs) {
+        fiber = Math.round((fiber / 10) * 10) / 10;
+      } else if (fiber > carbs) {
+        fiber = carbs;
+      }
+    }
+    if (energy <= 2 && (protein ?? 0) === 0 && (carbs ?? 0) === 0 && (fat ?? 0) === 0 && sodium != null && sodium > 100) {
+      sodium = null;
+    }
+  }
+
+  return {
+    energy,
+    ...(protein !== undefined ? { protein } : {}),
+    ...(carbs !== undefined ? { carbs } : {}),
+    ...(fat !== undefined ? { fat } : {}),
+    ...(fiber !== null ? { fiber } : (v.fiber === 0 ? { fiber: 0 } : {})),
+    ...(saturated !== null ? { saturated } : (v.saturated === 0 ? { saturated: 0 } : {})),
+    ...(sodium !== null ? { sodium } : (v.sodium === 0 ? { sodium: 0 } : {})),
+    ...(sugars !== null ? { sugars } : (v.sugars === 0 ? { sugars: 0 } : {}))
+  };
+}
+
 export async function lookupBarcode(db, env, rawEan) {
   const ean = String(rawEan || '').trim();
   if (!BARCODE_RE.test(ean)) {
@@ -143,12 +205,12 @@ export async function lookupBarcode(db, env, rawEan) {
   if (row) {
     return {
       barcode: row.barcode,
-      nameAr: row.name_ar || null,
-      nameEn: row.name_en,
-      brand: row.brand || null,
+      nameAr: decodeBarcodeText(row.name_ar),
+      nameEn: decodeBarcodeText(row.name_en) || `Product ${row.barcode}`,
+      brand: decodeBarcodeText(row.brand),
       servingSizeGrams: row.serving_size_grams,
-      servingLabel: row.serving_label || null,
-      valuesPer100g: JSON.parse(row.values_per_100g_json),
+      servingLabel: decodeBarcodeText(row.serving_label),
+      valuesPer100g: sanitizeBarcodeNutrition(JSON.parse(row.values_per_100g_json), row.provenance),
       provenance: row.provenance,
       isApproximate: row.provenance === 'pending_review' || row.provenance === 'seeded_reference'
     };
@@ -162,7 +224,7 @@ export async function lookupBarcode(db, env, rawEan) {
         const p = payload?.product;
         const n = p?.nutriments;
         if (payload?.status === 1 && p && n && Number.isFinite(Number(n['energy-kcal_100g']))) {
-          const valuesPer100g = {
+          const valuesPer100g = sanitizeBarcodeNutrition({
             energy: Number(n['energy-kcal_100g']),
             protein: n.proteins_100g != null ? Number(n.proteins_100g) : null,
             carbs: n.carbohydrates_100g != null ? Number(n.carbohydrates_100g) : null,
@@ -171,14 +233,14 @@ export async function lookupBarcode(db, env, rawEan) {
             saturated: n['saturated-fat_100g'] != null ? Number(n['saturated-fat_100g']) : null,
             sodium: n.sodium_100g != null ? Math.round(Number(n.sodium_100g) * 1000) : null,
             sugars: n.sugars_100g != null ? Number(n.sugars_100g) : null
-          };
+          }, 'openfoodfacts');
           const record = {
             barcode: ean,
-            nameAr: p.product_name_ar || null,
-            nameEn: p.product_name_en || p.product_name || `Product ${ean}`,
-            brand: p.brands || null,
+            nameAr: decodeBarcodeText(p.product_name_ar),
+            nameEn: decodeBarcodeText(p.product_name_en || p.product_name) || `Product ${ean}`,
+            brand: decodeBarcodeText(p.brands),
             servingSizeGrams: Number(p.serving_quantity) > 0 ? Number(p.serving_quantity) : 100,
-            servingLabel: p.serving_size || '100 g',
+            servingLabel: decodeBarcodeText(p.serving_size) || '100 g',
             valuesPer100g,
             provenance: 'openfoodfacts',
             isApproximate: false

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Miniflare } from 'miniflare';
 import { migrateLocal } from '../scripts/local-migrations.mjs';
 import cloudflareEntry from '../server/cloudflare-entry.mjs';
-import { runScheduledNotifications } from '../server/push.mjs';
+import { runScheduledNotifications, resolveAndroidChannelId } from '../server/push.mjs';
 import { MUSCLE_REGIONS } from '../coaching-shared.mjs';
 
 const FORBIDDEN_VOICE_RE = /\b(AI|AI Coach|Smart Coach|automated|automatic|automatically|algorithm|algorithmic|engine|bot|LLM)\b|\u0622\u0644\u064A|\u0627\u0644\u0630\u0643\u064A|\u0645\u062D\u0631\u0643/i;
@@ -702,6 +702,64 @@ test('Backend Wave 2: End-to-End Verification (KAN-116, 119, 121, 123, 120, 124,
       assert.equal(del.deleted, true);
       const remainingAnalyses = await db.prepare('SELECT COUNT(*) AS n FROM coaching_photo_analyses WHERE user_id=?').bind(u.userId).first();
       assert.equal(Number(remainingAnalyses?.n || 0), 0);
+    });
+
+    await t.test('Cross-Stack Hardening: com.brightideas.curafit billing URL, query-secret webhooks, FCM channel IDs, and OpenFoodFacts barcode sanitization', async () => {
+      const u = await createUser('Tarek Nabil', 'dev-cross-stack', baseDraft);
+      await grantPro(u.userId);
+
+      // 1. Default Google Play managementUrl uses com.brightideas.curafit
+      const ent = await okJson(await call('/v1/entitlements', { headers: u.headers }));
+      assert.equal(ent.tier, 'pro');
+      assert.match(ent.managementUrl || '', /package=com\.brightideas\.curafit/);
+
+      // 2. Store webhook accepts ?secret= and ?token= query params & rejects wrong secrets in constant time
+      await errJson(
+        await call('/v1/webhooks/apple?secret=wrong-secret', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ externalTxId: `tx-pro-${u.userId}`, status: 'active' }),
+        }, { APPLE_WEBHOOK_SECRET: 'expected-apple-hook-secret' }),
+        401,
+        'WEBHOOK_SIGNATURE_INVALID'
+      );
+      const appleHook = await okJson(
+        await call('/v1/webhooks/apple?secret=expected-apple-hook-secret', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ externalTxId: `tx-pro-${u.userId}`, status: 'active' }),
+        }, { APPLE_WEBHOOK_SECRET: 'expected-apple-hook-secret' })
+      );
+      assert.equal(appleHook.received, true);
+
+      const googleHook = await okJson(
+        await call('/v1/webhooks/google-play?token=expected-pubsub-token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ externalTxId: `tx-pro-${u.userId}`, status: 'active' }),
+        }, { GOOGLE_PUBSUB_TOKEN: 'expected-pubsub-token' })
+      );
+      assert.equal(googleHook.received, true);
+
+      // 3. Android FCM notification channel routing matches PushPayloadParser.kt 1:1
+      assert.equal(resolveAndroidChannelId('pre_workout_reminder'), 'curafit_workout_reminders');
+      assert.equal(resolveAndroidChannelId('meal_reminder'), 'curafit_nutrition_hydration');
+      assert.equal(resolveAndroidChannelId('hydration_reminder'), 'curafit_nutrition_hydration');
+      assert.equal(resolveAndroidChannelId('ramadan_suhoor_reminder'), 'curafit_nutrition_hydration');
+      assert.equal(resolveAndroidChannelId('proactive_protein_swaps'), 'curafit_nutrition_hydration');
+      assert.equal(resolveAndroidChannelId('friend_challenge_cheer'), 'curafit_social_milestones');
+      assert.equal(resolveAndroidChannelId('proactive_pr_celebration'), 'curafit_social_milestones');
+      assert.equal(resolveAndroidChannelId('streak_saver_evening'), 'curafit_social_milestones');
+      assert.equal(resolveAndroidChannelId('weekly_checkin_due'), 'curafit_coaching_reminders');
+
+      // 4. OpenFoodFacts crowd-sourced barcode sanitization (decimal-shift fiber, water sodium outlier, HTML entities)
+      const bimbo = await okJson(await call('/v1/foods/barcode/6221073008043', { headers: u.headers }));
+      assert.equal(bimbo.valuesPer100g.fiber, 4.9);
+      const arwa = await okJson(await call('/v1/foods/barcode/54493506', { headers: u.headers }));
+      assert.equal(arwa.valuesPer100g.sodium, undefined);
+      const darkChoc = await okJson(await call('/v1/foods/barcode/4820005195848', { headers: u.headers }));
+      assert.ok(!darkChoc.nameEn.includes('&quot;'), `Expected decoded quotes in ${darkChoc.nameEn}`);
+      assert.ok(darkChoc.nameEn.includes('"Millennium Favorite"'));
     });
   } finally {
     await mf.dispose();
