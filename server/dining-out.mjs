@@ -8,6 +8,7 @@ import {
   validDate,
   dateForLog as validateLogDate,
   number,
+  resolveClientId,
   isPregnantStatus,
   minSafeEnergyFloor
 } from '../coaching-shared.mjs';
@@ -641,9 +642,16 @@ export function applyDiningOutLog(s, p = {}) {
   }
   const portionMultiplier = p?.portionMultiplier == null ? 1 : number(p.portionMultiplier, 0.25, 3, 'portionMultiplier');
   const scale = v => Math.round(Number(v) * portionMultiplier * 10) / 10;
+  const requestedId = resolveClientId(p?.clientId ?? p?.id, p?.clientId !== undefined ? 'clientId' : 'id');
+  if (requestedId && (s.foodEntries || []).some(e => e.id === requestedId)) {
+    throw apiError('DUPLICATE_CLIENT_ID', 'An entry with the provided clientId already exists.', {
+      status: 409,
+      params: { clientId: requestedId }
+    });
+  }
 
   const entry = {
-    id: crypto.randomUUID(),
+    id: requestedId || crypto.randomUUID(),
     date,
     slot,
     source: 'manual',

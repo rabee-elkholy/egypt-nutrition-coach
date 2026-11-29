@@ -2,7 +2,7 @@ import {clockNow,isoNow,clockDate,clockTimeZone} from './clock.mjs';
 import library from '../data/planning-library.json' with {type:'json'};
 import {alternatives,scaleSnapshot,sumSnapshots,assessDay,nutritionQualityIssues} from '../planner-core.mjs';
 import {assertDietDay} from '../diet-patterns.mjs';
-import {number,dateForLog as validateLogDate,localDate} from '../coaching-shared.mjs';
+import {number,dateForLog as validateLogDate,localDate,resolveClientId} from '../coaching-shared.mjs';
 import {getFoodCatalogItem} from './food-catalog.mjs';
 import {apiError} from '../coaching-error.mjs';
 export {library};
@@ -137,7 +137,9 @@ function applySingleFoodEntry(s,p,tz){
   snapshot={name,values:Object.fromEntries(metrics.map(k=>[k,p[k]==null||p[k]===''?null:String(number(p[k],0,k==='energy'?10000:k==='sodium'?50000:2000,k))])),ingredients:[],is_approximate:true};
   if(snapshot.values.energy==null||Number(snapshot.values.energy)<=0)throw apiError('MANUAL_MEAL_ENERGY_REQUIRED','Positive actual energy (kcal > 0) is required for manual food entries.',{status:400});
  }
- s.foodEntries.push({id:crypto.randomUUID(),date,slot:p.slot,...(displaySlot?{displaySlot}:{}),source:p.source,mealId,planId,...(recipeId?{recipeId,recipeUnit,recipeTotalGrams,recipeServings}:{}),...(barcode?{barcode}:{}),...(fromPantry?{fromPantry:true}:{}),quantity,at:isoNow(),snapshot:freezeSnapshot(snapshot)});
+ const requestedId=resolveClientId(p.clientId??p.id,p.clientId!==undefined?'clientId':'id');
+ if(requestedId&&(s.foodEntries||[]).some(e=>e.id===requestedId))throw apiError('DUPLICATE_CLIENT_ID','An entry with the provided clientId already exists.',{status:409,params:{clientId:requestedId}});
+ s.foodEntries.push({id:requestedId||crypto.randomUUID(),date,slot:p.slot,...(displaySlot?{displaySlot}:{}),source:p.source,mealId,planId,...(recipeId?{recipeId,recipeUnit,recipeTotalGrams,recipeServings}:{}),...(barcode?{barcode}:{}),...(fromPantry?{fromPantry:true}:{}),quantity,at:isoNow(),snapshot:freezeSnapshot(snapshot)});
  refreshDay(s,date);
  Object.assign(s.foodLogs.find(d=>d.date===date),{complete:false,completionPolicy:1,confirmedAt:null});
 }

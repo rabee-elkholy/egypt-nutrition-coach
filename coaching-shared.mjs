@@ -86,6 +86,25 @@ function fieldKey(label) {
   return typeof label === 'string' && label.trim() && !hasArabicText(label) ? label.trim() : 'value';
 }
 
+const CLIENT_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+export function resolveClientId(raw, field = 'clientId') {
+  if (raw === undefined || raw === null || raw === '') return null;
+  if (typeof raw !== 'string') {
+    throw apiError('INVALID_CLIENT_ID', `${field} must be 1 to 64 URL-safe alphanumeric, underscore, or hyphen characters.`, {
+      status: 400,
+      params: { field }
+    });
+  }
+  const trimmed = raw.trim();
+  if (!CLIENT_ID_RE.test(trimmed)) {
+    throw apiError('INVALID_CLIENT_ID', `${field} must be 1 to 64 URL-safe alphanumeric, underscore, or hyphen characters.`, {
+      status: 400,
+      params: { field }
+    });
+  }
+  return trimmed;
+}
+
 export function validTimeZone(tz) {
   if (typeof tz !== 'string' || !tz.trim() || tz.length > 64) return false;
   if (SUPPORTED_TIMEZONES.has(tz)) return true;

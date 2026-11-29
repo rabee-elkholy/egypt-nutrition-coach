@@ -2084,6 +2084,28 @@
       "message": "Explicit visual_progress_analysis consent is required before running a Specialist Visual Difference Analysis.",
       "params": [],
       "retryable": false
+    },
+    "INVALID_BATCH_ENVELOPE": {
+      "httpStatus": 400,
+      "message": "Batch command body must include integer baseRevision >= 0 and commands array (1 to 25 items).",
+      "params": [],
+      "retryable": false
+    },
+    "INVALID_CLIENT_ID": {
+      "httpStatus": 400,
+      "message": "clientId must be 1 to 64 URL-safe alphanumeric, underscore, or hyphen characters.",
+      "params": [
+        "field"
+      ],
+      "retryable": false
+    },
+    "DUPLICATE_CLIENT_ID": {
+      "httpStatus": 409,
+      "message": "An entry with the provided clientId already exists.",
+      "params": [
+        "clientId"
+      ],
+      "retryable": false
     }
   }
 }

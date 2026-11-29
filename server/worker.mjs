@@ -23,7 +23,7 @@ import {createTodaySessionOverride,computeMuscleRecoveryHeatmap} from './workout
 import {parseMealCapture,consultSpecialistTeam,listConsultationHistory} from './specialist-care.mjs';
 import {analyzeProgressPhotoDiff,listPhotoAnalyses,deletePhotoAnalysis} from './photo-analysis.mjs';
 
-import {loadAccount,saveAccount,canonicalCommandDigest,exportFullAccountData,deleteFullAccountData,backfillAccountToNormalizedTables,sha256Hex} from './store.mjs';
+import {loadAccount,saveAccount,deriveSyncDeltas,canonicalCommandDigest,exportFullAccountData,deleteFullAccountData,backfillAccountToNormalizedTables,sha256Hex} from './store.mjs';
 import {mealAlternatives,dayTotals} from './food.mjs';
 import {searchFoodCatalog,getFoodCatalogItem,getFoodCatalogManifest,calculatePreparedBeverageOrRecipe} from './food-catalog.mjs';
 import {authenticateRequest,checkRateLimit} from './auth.mjs';
@@ -130,6 +130,80 @@ async function hydrateAuthPayloadAvatar(payload,origin,env){
  return {...payload,user:{...payload.user,avatarUrl:signed}};
 }
 
+const HEALTH_CONSENT_GATED_ACTIONS=new Set(['generate','review','adaptation','renew_plan','comeback_restart','cycle_settings','cycle_log','cycle_gentle_session','post_feast_rebalance']);
+const AUTO_REVIEW_ACTIONS=new Set(['recovery','weight','food','food_entry','food_entry_batch','food_entry_update','food_complete','food_delete','copy_meal','dining_out_log','session','session_delete','workout','workout_delete','coaching_feedback','renew_plan','comeback_restart','timezone','confirm_health','confirm_schedule']);
+const PRESERVE_ADAPTATIONS_ACTIONS=new Set(['water','steps','activity','notification_preferences','workout_ui_mode','profile_update','food_favorite','grocery_toggle','fasting_log','ramadan_mode','seasonal_flex','cycle_gentle_session','body_measurement','streak_freeze','recipe_save','recipe_delete','cardio_log','cardio_delete','cycle_settings','cycle_log','ad_hoc_exercise','post_feast_rebalance','open_workout_session']);
+const REBASE_ADAPTATIONS_ACTIONS=new Set([...PRESERVE_ADAPTATIONS_ACTIONS,'coaching_ack','coaching_decision','coaching_outcome']);
+const MAX_BATCH_COMMANDS=25;
+const MAX_BATCH_BYTES=262144;
+const MAX_SINGLE_COMMAND_BYTES=40000;
+
+async function executeCommandStep(env,user,currentState,action,payload,currDate,healthConsentWithdrawn,pendingQuotas=null){
+ if(HEALTH_CONSENT_GATED_ACTIONS.has(action)&&healthConsentWithdrawn){
+  throw createApiError('Active health_data_processing consent is required to generate plans or compute coaching reviews.',403,{code:'HEALTH_CONSENT_REQUIRED'});
+ }
+ if(action==='streak_freeze'&&currentState.profile){
+  const {streakSummary}=computeStreakAndEngagement(currentState,clockNow());
+  const targetDate=payload?.date||currDate;
+  const targetMs=Date.parse(targetDate+'T12:00:00Z');
+  if(Number.isFinite(targetMs)&&(streakSummary.autoAppliedFreezes||[]).some(d=>Math.abs(Date.parse(d+'T12:00:00Z')-targetMs)<7*86400000)){
+   throw createApiError('Weekly streak freeze allowance has already been used.',409,{code:'STREAK_FREEZE_UNAVAILABLE'});
+  }
+ }
+ const next=command(structuredClone(currentState),action,payload);
+
+ // Server-side Free Quota & Pro Entitlement Enforcement AFTER domain validation succeeds
+ // so invalid/rejected or uncommitted commands never burn a Free user's quota (safety actions are ALWAYS 100% Free!)
+ if(env?.ENFORCE_PRO_ENTITLEMENTS==='true'){
+  const stageQuota=async opts=>{
+   if(!pendingQuotas){
+    await requireProOrConsumeQuota(env.DB,currentState,user,opts,env);
+    return;
+   }
+   const alreadyStaged=opts.quotaKey?pendingQuotas.filter(q=>q.quotaKey===opts.quotaKey&&q.windowKey===opts.windowKey).length:0;
+   const effectiveLimit=opts.freeLimit!=null?Math.max(0,opts.freeLimit-alreadyStaged):0;
+   const check=await checkProOrQuotaAvailable(env.DB,currentState,user,{...opts,freeLimit:effectiveLimit},env);
+   if(check.needsConsume&&opts.quotaKey)pendingQuotas.push({quotaKey:opts.quotaKey,windowKey:opts.windowKey});
+  };
+  if(action==='replace_meal'){
+   await stageQuota({feature:'unlimited_meal_swaps',quotaKey:'meal_swap',windowKey:currDate,freeLimit:2});
+  }else if(action==='replace_exercise'){
+   const isSafetySwap=workoutSafetyIssues(currentState).some(x=>x.dayIndex===Number(payload?.dayIndex)&&x.exerciseId===payload?.exerciseId);
+   if(!isSafetySwap){
+    await stageQuota({feature:'unlimited_exercise_swaps',quotaKey:'exercise_swap',windowKey:isoWeekKeyForDate(currDate),freeLimit:2});
+   }
+  }else if(action==='renew_plan'){
+   if(payload?.earlyRenew===true){
+    await stageQuota({feature:'unlimited_plan_renewals'});
+   }
+  }else if(action==='adaptation'&&payload?.accept===true){
+   const targetAdapt=(currentState.adaptations||[]).find(a=>a.id===payload?.id&&a.status==='pending');
+   if(targetAdapt&&['calories','weekly_volume','maintenance'].includes(targetAdapt.kind)){
+    await stageQuota({feature:'adaptive_calorie_volume'});
+   }
+  }else if(action==='post_feast_rebalance'&&payload?.mode==='gentle_spread'){
+   await stageQuota({feature:'gentle_spread_rebalance'});
+  }else if(action==='dining_out_log'&&payload?.rebalanceRestOfDay===true){
+   await stageQuota({feature:'dining_out_concierge'});
+  }else if(action==='profile_update'&&payload?.batchPrepMode===true){
+   await stageQuota({feature:'batch_prep_mode'});
+  }
+ }
+
+ if(AUTO_REVIEW_ACTIONS.has(action)){
+  review(next);
+  if(next.lastReview)next.lastReview.auto=true;
+ }
+ if(action==='review'||action==='coaching_feedback'){
+  next.lastWeeklyCheckinAt=next.lastReview?.at||isoNow();
+ }
+ reconcileCoaching(next,clockNow());
+ if(PRESERVE_ADAPTATIONS_ACTIONS.has(action))next.adaptations=structuredClone(currentState.adaptations);
+ if(REBASE_ADAPTATIONS_ACTIONS.has(action))for(const a of next.adaptations)if(a.status==='pending'&&a.baseRevision===currentState.revision)a.baseRevision=currentState.revision+1;
+ next.revision=currentState.revision+1;
+ return next;
+}
+
 export default {async fetch(request,env){
  const url=new URL(request.url);
  const reqId=request.headers.get('X-Request-Id')||crypto.randomUUID();
@@ -187,7 +261,7 @@ export default {async fetch(request,env){
     'post_feast_rebalance','pro_impact','retention_pause','clinical_summary_pdf',
     'public_challenges','friend_challenges','private_circles','badges_vault_24',
     'referrals','travel_session_override','open_workout_session','muscle_heatmap',
-    'visual_photo_diff'
+    'visual_photo_diff','command_batch','client_generated_ids'
    ],
    deferredFeatures:[],
    supportedRegions:[...SUPPORTED_REGIONS],
@@ -1076,6 +1150,181 @@ export default {async fetch(request,env){
    return json({revision:ingested>0?next.revision:s.revision,ingested,skippedCount:skippedRecords.length,skippedRecords},200,{},reqId);
   }
 
+  if(request.method==='POST'&&url.pathname==='/v1/commands/batch'){
+   if(request.headers.get('Origin')&&request.headers.get('Origin')!==url.origin)return errorJson('Cross-origin write requests are forbidden.',403,reqId,{code:'ORIGIN_FORBIDDEN'});
+   if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type')||''))return errorJson('Content-Type must be application/json.',415,reqId,{code:'UNSUPPORTED_MEDIA_TYPE'});
+
+   const raw=await requestJson(request,MAX_BATCH_BYTES);
+   const body=JSON.parse(raw);
+   if(!body||Array.isArray(body)||!Number.isSafeInteger(body.baseRevision)||body.baseRevision<0||!Array.isArray(body.commands)||body.commands.length<1||body.commands.length>MAX_BATCH_COMMANDS){
+    return errorJson('Batch command body must include integer baseRevision >= 0 and commands array (1 to 25 items).',400,reqId,{code:'INVALID_BATCH_ENVELOPE'});
+   }
+
+   const encoder=new TextEncoder();
+   const prepared=[];
+   for(let i=0;i<body.commands.length;i++){
+    const item=body.commands[i];
+    if(!item||Array.isArray(item)||typeof item!=='object'){
+     return errorJson('Each batch command must be a JSON object with idempotencyKey, action, and payload.',400,reqId,{code:'INVALID_BATCH_ENVELOPE',fieldErrors:[{field:`commands[${i}]`,code:'INVALID_BATCH_ENVELOPE',message:'Batch command must be an object.'}]});
+    }
+    const itemKey=typeof item.idempotencyKey==='string'?item.idempotencyKey.trim():'';
+    if(!itemKey||itemKey.length>100){
+     return errorJson('Each batch command requires idempotencyKey (1..100 characters).',400,reqId,{code:'INVALID_BATCH_ENVELOPE',fieldErrors:[{field:`commands[${i}].idempotencyKey`,code:'IDEMPOTENCY_KEY_REQUIRED',message:'idempotencyKey (1..100 characters) is required.'}]});
+    }
+    if(typeof item.action!=='string'||!item.action.trim()||!item.payload||typeof item.payload!=='object'||Array.isArray(item.payload)){
+     return errorJson('Each batch command requires string action and object payload.',400,reqId,{code:'INVALID_BATCH_ENVELOPE',fieldErrors:[{field:`commands[${i}]`,code:'INVALID_COMMAND_ENVELOPE',message:'String action and object payload are required.'}]});
+    }
+    const action=item.action.trim();
+    const itemBytes=encoder.encode(JSON.stringify({action,payload:item.payload})).length;
+    if(itemBytes>MAX_SINGLE_COMMAND_BYTES){
+     return errorJson('Individual batch command exceeds the 40 KB limit.',413,reqId,{code:'PAYLOAD_TOO_LARGE',fieldErrors:[{field:`commands[${i}]`,code:'PAYLOAD_TOO_LARGE',message:'Command exceeds 40 KB limit.'}]});
+    }
+    const intentDigest=await canonicalCommandDigest({action,payload:item.payload});
+    prepared.push({index:i,key:itemKey,action,payload:item.payload,intentDigest});
+   }
+
+   const uniqueKeys=[...new Set(prepared.map(p=>p.key))];
+   const placeholders=uniqueKeys.map(()=>'?').join(',');
+   const existingRows=await env.DB.prepare(`SELECT request_key,digest,response FROM coaching_requests WHERE user_id=? AND request_key IN (${placeholders})`).bind(user,...uniqueKeys).all();
+   const existingByKey=new Map();
+   for(const row of existingRows?.results||[]){
+    existingByKey.set(row.request_key,{digest:row.digest,parsed:JSON.parse(row.response)});
+   }
+
+   // Fast full-batch timeout replay: if every command already committed with matching digest, return 200 immediately without a 409 round-trip.
+   if(prepared.every(item=>{const prior=existingByKey.get(item.key);return prior&&prior.digest===item.intentDigest;})){
+    const replayedResults=prepared.map(item=>{
+     const prior=existingByKey.get(item.key).parsed;
+     const affected=prior.affected||[];
+     const primaryEntityId=affected.find(d=>d.entityType!=='coaching_review'&&d.entityType!=='food_day')?.entityId??affected[0]?.entityId??null;
+     return {index:item.index,idempotencyKey:item.key,action:item.action,status:'replayed',revision:prior.revision,...(primaryEntityId!=null?{entityId:String(primaryEntityId)}:{}),affected};
+    });
+    const tz=s.profile?.timezone||'Africa/Cairo';
+    return json({baseRevision:body.baseRevision,finalRevision:s.revision,serverNow:isoNow(),serverDate:currDate,timezone:tz,results:replayedResults,newlyUnlockedBadges:[]},200,{'Idempotency-Replayed':'true',ETag:`W/"rev-${s.revision}"`},reqId);
+   }
+
+   if(body.baseRevision!==s.revision){
+    return errorJson('Account state has changed; sync and retry with the latest revision.',409,reqId,{
+     code:'REVISION_CONFLICT',
+     params:{expectedRevision:body.baseRevision,currentRevision:s.revision},
+     currentRevision:s.revision,
+     mergeHints:{
+      expectedRevision:body.baseRevision,
+      serverRevision:s.revision,
+      syncChangesEndpoint:`/v1/sync/changes?after=${body.baseRevision}`,
+      resolutionPolicy:'fetch_sync_deltas_then_rebase_or_retry'
+     }
+    });
+   }
+
+   const healthConsentWithdrawn=await isHealthConsentWithdrawn(env.DB,user);
+   let workingState=structuredClone(s);
+   const seenInBatch=new Map();
+   const batchEntries=[];
+   const pendingQuotas=[];
+   const results=[];
+   let profileNameUpdated=false;
+   let pushMetaUpdated=false;
+
+   for(const item of prepared){
+    const priorDb=existingByKey.get(item.key);
+    if(priorDb){
+     if(priorDb.digest!==item.intentDigest){
+      results.push({index:item.index,idempotencyKey:item.key,action:item.action,status:'failed_terminal',error:{code:'IDEMPOTENCY_KEY_REUSED_MISMATCH',message:'Idempotency-Key was already used with a different request payload.',params:{},retryable:false}});
+     }else{
+      const parsed=priorDb.parsed;
+      const affected=parsed.affected||[];
+      const primaryEntityId=affected.find(d=>d.entityType!=='coaching_review'&&d.entityType!=='food_day')?.entityId??affected[0]?.entityId??null;
+      results.push({index:item.index,idempotencyKey:item.key,action:item.action,status:'replayed',revision:parsed.revision,...(primaryEntityId!=null?{entityId:String(primaryEntityId)}:{}),affected});
+     }
+     continue;
+    }
+    const priorBatch=seenInBatch.get(item.key);
+    if(priorBatch){
+     if(priorBatch.digest!==item.intentDigest){
+      results.push({index:item.index,idempotencyKey:item.key,action:item.action,status:'failed_terminal',error:{code:'IDEMPOTENCY_KEY_REUSED_MISMATCH',message:'Idempotency-Key was already used with a different request payload.',params:{},retryable:false}});
+     }else{
+      results.push({index:item.index,idempotencyKey:item.key,action:item.action,status:'replayed',revision:priorBatch.revision,...(priorBatch.entityId!=null?{entityId:priorBatch.entityId}:{}),affected:priorBatch.affected});
+     }
+     continue;
+    }
+
+    try{
+     const stepDate=localDate(clockNow(),workingState.profile?.timezone||s.profile?.timezone||'Africa/Cairo');
+     const nextState=await executeCommandStep(env,user,workingState,item.action,item.payload,stepDate,healthConsentWithdrawn,pendingQuotas);
+     const itemAt=isoNow();
+     const itemDeltas=deriveSyncDeltas(nextState,item.action,item.payload,itemAt,workingState);
+     const primaryEntityId=itemDeltas.find(d=>d.entityType!=='coaching_review'&&d.entityType!=='food_day')?.entityId??itemDeltas[0]?.entityId??null;
+     const entityIdStr=primaryEntityId!=null?String(primaryEntityId):null;
+     batchEntries.push({key:item.key,digest:item.intentDigest,action:item.action,payload:item.payload,revision:nextState.revision,at:itemAt,deltas:itemDeltas});
+     seenInBatch.set(item.key,{digest:item.intentDigest,revision:nextState.revision,entityId:entityIdStr,affected:itemDeltas});
+     results.push({index:item.index,idempotencyKey:item.key,action:item.action,status:'applied',revision:nextState.revision,...(entityIdStr!=null?{entityId:entityIdStr}:{}),affected:itemDeltas});
+     if(item.action==='profile_update'&&item.payload?.name!==undefined&&nextState.profile?.name)profileNameUpdated=true;
+     if(['timezone','generate','profile_update'].includes(item.action)&&nextState.profile?.timezone)pushMetaUpdated=true;
+     workingState=nextState;
+    }catch(err){
+     if((!err.status&&(err instanceof TypeError||err instanceof ReferenceError))||/D1_ERROR|SQLITE|no such table/i.test(err.message||'')||(err.status&&err.status>=500)||err.retryable===true){
+      throw err;
+     }
+     results.push({
+      index:item.index,
+      idempotencyKey:item.key,
+      action:item.action,
+      status:'failed_terminal',
+      error:{
+       code:err.code||'VALIDATION_ERROR',
+       message:err.message||'The request payload failed validation.',
+       params:err.params||{},
+       ...(err.fieldErrors?{fieldErrors:err.fieldErrors}:{}),
+       retryable:false
+      }
+     });
+    }
+   }
+
+   let badgeEval={newlyUnlockedBadges:[]};
+   if(batchEntries.length>0){
+    try{
+     await saveAccount(env.DB,user,workingState,s.revision,{batchEntries,previousState:s});
+    }catch(saveErr){
+     if(saveErr?.code==='CONFLICT'){
+      const fresh=await loadAccount(env.DB,user);
+      return errorJson('Account state has changed; sync and retry with the latest revision.',409,reqId,{
+       code:'REVISION_CONFLICT',
+       params:{expectedRevision:body.baseRevision,currentRevision:fresh.revision},
+       currentRevision:fresh.revision,
+       mergeHints:{
+        expectedRevision:body.baseRevision,
+        serverRevision:fresh.revision,
+        syncChangesEndpoint:`/v1/sync/changes?after=${body.baseRevision}`,
+        resolutionPolicy:'fetch_sync_deltas_then_rebase_or_retry'
+       }
+      });
+     }
+     throw saveErr;
+    }
+    if(profileNameUpdated&&workingState.profile?.name){
+     await env.DB.prepare('UPDATE coaching_users SET display_name=?, updated_at=? WHERE user_id=?').bind(workingState.profile.name,isoNow(),user).run().catch(()=>{});
+    }
+    if(pushMetaUpdated&&workingState.profile?.timezone){
+     await env.DB.prepare('UPDATE coaching_push_tokens SET timezone=?, locale=COALESCE(?,locale), updated_at=? WHERE user_id=?').bind(workingState.profile.timezone,workingState.profile.locale||null,isoNow(),user).run().catch(()=>{});
+    }
+    for(const q of pendingQuotas)await incrementQuotaUsage(env.DB,user,q.quotaKey,q.windowKey).catch(()=>{});
+    badgeEval=await syncAndEvaluateBadges(env.DB,workingState,user,clockNow()).catch(()=>({newlyUnlockedBadges:[]}));
+   }
+
+   const tz=workingState.profile?.timezone||s.profile?.timezone||'Africa/Cairo';
+   return json({
+    baseRevision:body.baseRevision,
+    finalRevision:workingState.revision,
+    serverNow:isoNow(),
+    serverDate:localDate(clockNow(),tz),
+    timezone:tz,
+    results,
+    newlyUnlockedBadges:badgeEval.newlyUnlockedBadges
+   },200,{ETag:`W/"rev-${workingState.revision}"`},reqId);
+  }
+
   if(request.method!=='POST'||url.pathname!=='/v1/commands')return errorJson('API endpoint not found.',404,reqId,{code:'ROUTE_NOT_FOUND'});
   if(request.headers.get('Origin')&&request.headers.get('Origin')!==url.origin)return errorJson('Cross-origin write requests are forbidden.',403,reqId,{code:'ORIGIN_FORBIDDEN'});
   if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type')||''))return errorJson('Content-Type must be application/json.',415,reqId,{code:'UNSUPPORTED_MEDIA_TYPE'});
@@ -1086,7 +1335,8 @@ export default {async fetch(request,env){
   if(!key||key.length>100)return errorJson('Idempotency-Key header (1..100 characters) is required.',400,reqId,{code:'IDEMPOTENCY_KEY_REQUIRED'});
 
   // Enforce withdrawn health_data_processing consent lock on personalized calculation & cycle health commands
-  if(['generate','review','adaptation','renew_plan','comeback_restart','cycle_settings','cycle_log','cycle_gentle_session','post_feast_rebalance'].includes(body.action)&&await isHealthConsentWithdrawn(env.DB,user)){
+  const healthConsentWithdrawn=HEALTH_CONSENT_GATED_ACTIONS.has(body.action)&&await isHealthConsentWithdrawn(env.DB,user);
+  if(healthConsentWithdrawn){
    return errorJson('Active health_data_processing consent is required to generate plans or compute coaching reviews.',403,reqId,{code:'HEALTH_CONSENT_REQUIRED'});
   }
 
@@ -1125,56 +1375,10 @@ export default {async fetch(request,env){
    });
   }
 
-  if(body.action==='streak_freeze'&&s.profile){
-   const {streakSummary}=computeStreakAndEngagement(s,clockNow());
-   const targetDate=body.payload?.date||currDate;
-   const targetMs=Date.parse(targetDate+'T12:00:00Z');
-   if(Number.isFinite(targetMs)&&(streakSummary.autoAppliedFreezes||[]).some(d=>Math.abs(Date.parse(d+'T12:00:00Z')-targetMs)<7*86400000)){
-    throw createApiError('Weekly streak freeze allowance has already been used.',409,{code:'STREAK_FREEZE_UNAVAILABLE'});
-   }
-  }
-  const next=command(structuredClone(s),body.action,body.payload);
-
-  // Server-side Free Quota & Pro Entitlement Enforcement AFTER domain validation succeeds
-  // so invalid/rejected commands never burn a Free user's quota (safety actions are ALWAYS 100% Free!)
-  if(env?.ENFORCE_PRO_ENTITLEMENTS==='true'){
-   if(body.action==='replace_meal'){
-    await requireProOrConsumeQuota(env.DB,s,user,{feature:'unlimited_meal_swaps',quotaKey:'meal_swap',windowKey:currDate,freeLimit:2},env);
-   }else if(body.action==='replace_exercise'){
-    const isSafetySwap=workoutSafetyIssues(s).some(x=>x.dayIndex===Number(body.payload?.dayIndex)&&x.exerciseId===body.payload?.exerciseId);
-    if(!isSafetySwap){
-     await requireProOrConsumeQuota(env.DB,s,user,{feature:'unlimited_exercise_swaps',quotaKey:'exercise_swap',windowKey:isoWeekKeyForDate(currDate),freeLimit:2},env);
-    }
-   }else if(body.action==='renew_plan'){
-    if(body.payload?.earlyRenew===true){
-     await requireProOrConsumeQuota(env.DB,s,user,{feature:'unlimited_plan_renewals'},env);
-    }
-   }else if(body.action==='adaptation'&&body.payload?.accept===true){
-    const targetAdapt=(s.adaptations||[]).find(a=>a.id===body.payload?.id&&a.status==='pending');
-    if(targetAdapt&&['calories','weekly_volume','maintenance'].includes(targetAdapt.kind)){
-     await requireProOrConsumeQuota(env.DB,s,user,{feature:'adaptive_calorie_volume'},env);
-    }
-   }else if(body.action==='post_feast_rebalance'&&body.payload?.mode==='gentle_spread'){
-    await requireProOrConsumeQuota(env.DB,s,user,{feature:'gentle_spread_rebalance'},env);
-   }else if(body.action==='dining_out_log'&&body.payload?.rebalanceRestOfDay===true){
-    await requireProOrConsumeQuota(env.DB,s,user,{feature:'dining_out_concierge'},env);
-   }else if(body.action==='profile_update'&&body.payload?.batchPrepMode===true){
-    await requireProOrConsumeQuota(env.DB,s,user,{feature:'batch_prep_mode'},env);
-   }
-  }
-
-  if(['recovery','weight','food','food_entry','food_entry_batch','food_entry_update','food_complete','food_delete','copy_meal','dining_out_log','session','session_delete','workout','workout_delete','coaching_feedback','renew_plan','comeback_restart','timezone','confirm_health','confirm_schedule'].includes(body.action)){
-   review(next);
-   if(next.lastReview)next.lastReview.auto=true;
-  }
-  if(body.action==='review'||body.action==='coaching_feedback'){
-   next.lastWeeklyCheckinAt=next.lastReview?.at||isoNow();
-  }
-  reconcileCoaching(next,clockNow());
-  if(['water','steps','activity','notification_preferences','workout_ui_mode','profile_update','food_favorite','grocery_toggle','fasting_log','ramadan_mode','seasonal_flex','cycle_gentle_session','body_measurement','streak_freeze','recipe_save','recipe_delete','cardio_log','cardio_delete','cycle_settings','cycle_log','ad_hoc_exercise','post_feast_rebalance','open_workout_session'].includes(body.action))next.adaptations=structuredClone(s.adaptations);
-  if(['water','steps','activity','notification_preferences','workout_ui_mode','profile_update','food_favorite','grocery_toggle','fasting_log','ramadan_mode','seasonal_flex','cycle_gentle_session','body_measurement','streak_freeze','recipe_save','recipe_delete','cardio_log','cardio_delete','cycle_settings','cycle_log','ad_hoc_exercise','post_feast_rebalance','open_workout_session','coaching_ack','coaching_decision','coaching_outcome'].includes(body.action))for(const a of next.adaptations)if(a.status==='pending'&&a.baseRevision===s.revision)a.baseRevision=s.revision+1;
-  next.revision=s.revision+1;
+  const singleQuotas=[];
+  const next=await executeCommandStep(env,user,s,body.action,body.payload,currDate,false,singleQuotas);
   await saveAccount(env.DB,user,next,s.revision,{key,digest:intentDigest,action:body.action,payload:body.payload,previousState:s});
+  for(const q of singleQuotas)await incrementQuotaUsage(env.DB,user,q.quotaKey,q.windowKey).catch(()=>{});
   if(body.action==='profile_update'&&body.payload?.name!==undefined&&next.profile?.name){
    await env.DB.prepare('UPDATE coaching_users SET display_name=?, updated_at=? WHERE user_id=?').bind(next.profile.name,isoNow(),user).run().catch(()=>{});
   }

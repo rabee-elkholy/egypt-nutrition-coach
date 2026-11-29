@@ -1,5 +1,5 @@
 import {clockNow,isoNow} from './clock.mjs';
-import {localDate,dateForLog,validTimeZone,plainRecord,boolean,number,integer,normalizeLocale} from '../coaching-shared.mjs';
+import {localDate,dateForLog,validTimeZone,plainRecord,boolean,number,integer,normalizeLocale,resolveClientId} from '../coaching-shared.mjs';
 import {apiError} from '../coaching-error.mjs';
 export const settingsActions=new Set(['timezone','notification_preferences','steps','activity']);
 export function applySettingsCommand(s,action,p){
@@ -71,8 +71,9 @@ export function applySettingsCommand(s,action,p){
   const externalRecordId=p.externalRecordId?String(p.externalRecordId).slice(0,120):null;
   s.activityLogs||=[];
   if(externalRecordId&&s.activityLogs.some(x=>x.externalRecordId===externalRecordId))return s;
+  const requestedId=resolveClientId(p.clientId??p.id,p.clientId!==undefined?'clientId':'id');
   s.activityLogs=s.activityLogs.filter(x=>!(x.date===date&&x.source===source&&(!externalRecordId||!x.externalRecordId)));
-  s.activityLogs.push({id:crypto.randomUUID(),date,steps,activeEnergyKcal,source,externalRecordId,at:isoNow()});
+  s.activityLogs.push({id:requestedId||crypto.randomUUID(),date,steps,activeEnergyKcal,source,externalRecordId,at:isoNow()});
   return s;
  }
 }

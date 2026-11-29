@@ -9,6 +9,7 @@ import {
   integer,
   number,
   boolean,
+  resolveClientId,
   canonicalInjuries,
   MUSCLE_REGIONS
 } from '../coaching-shared.mjs';
@@ -151,9 +152,14 @@ export function applyOpenWorkoutSession(s, p = {}, now = clockNow()) {
 
   const injuries = canonicalInjuries(s.onboarding?.workoutPrefs?.injuries || []);
   const dayIndex = new Date(`${date}T12:00:00Z`).getUTCDay();
-  const openSessionId = `open_${crypto.randomUUID()}`;
+  const requestedSessionId = resolveClientId(p?.clientId ?? p?.id, p?.clientId !== undefined ? 'clientId' : 'id');
+  if (requestedSessionId && (s.openWorkoutSessions || []).some(x => x.id === requestedSessionId)) {
+    throw apiError('DUPLICATE_CLIENT_ID', 'An entry with the provided clientId already exists.', { status: 409, params: { clientId: requestedSessionId } });
+  }
+  const openSessionId = requestedSessionId || `open_${crypto.randomUUID()}`;
   const nowIso = isoNow();
   const stagedLogs = [];
+  const seenStageIds = new Set((s.workoutLogs || []).map(l => l.id));
 
   for (const item of p.exercises) {
     const ex = EXERCISE_BY_ID.get(item?.exerciseId);
@@ -181,8 +187,14 @@ export function applyOpenWorkoutSession(s, p = {}, now = clockNow()) {
       pain: boolean(x.pain, 'pain', false),
       ...(x.setType && SET_TYPES.has(x.setType) && x.setType !== 'normal' ? { setType: x.setType } : {})
     }));
+    const requestedLogId = resolveClientId(item?.clientId ?? item?.id, item?.clientId !== undefined ? 'clientId' : 'id');
+    if (requestedLogId && seenStageIds.has(requestedLogId)) {
+      throw apiError('DUPLICATE_CLIENT_ID', 'An entry with the provided clientId already exists.', { status: 409, params: { clientId: requestedLogId } });
+    }
+    const logId = requestedLogId || crypto.randomUUID();
+    seenStageIds.add(logId);
     stagedLogs.push({
-      id: crypto.randomUUID(),
+      id: logId,
       at: nowIso,
       date,
       exerciseId: ex.id,

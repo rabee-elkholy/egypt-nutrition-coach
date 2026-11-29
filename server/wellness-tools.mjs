@@ -9,6 +9,7 @@ import {
   dateForLog as validateLogDate,
   validDate,
   integer,
+  resolveClientId,
   canonicalInjuries,
   isPregnantStatus
 } from '../coaching-shared.mjs';
@@ -96,7 +97,7 @@ export function saveCustomRecipe(s, p = {}) {
   }
 
   s.customRecipes ||= [];
-  const requestedId = typeof p?.id === 'string' && p.id.trim() ? p.id.trim().slice(0, 80) : null;
+  const requestedId = resolveClientId(p?.clientId ?? p?.id, p?.clientId !== undefined ? 'clientId' : 'id');
   const existing = requestedId ? s.customRecipes.find(r => r.id === requestedId) : null;
   if (!existing && s.customRecipes.length >= MAX_CUSTOM_RECIPES) {
     throw apiError('RECIPE_LIMIT_REACHED', `Maximum saved custom recipes limit (${MAX_CUSTOM_RECIPES}) reached.`, {
@@ -392,8 +393,9 @@ export function logCardioSession(s, p = {}) {
   if (externalRecordId) {
     existing = s.cardioLogs.find(c => c.source === source && c.externalRecordId === externalRecordId) || null;
   }
-  if (!existing && typeof p?.id === 'string' && p.id.trim()) {
-    existing = s.cardioLogs.find(c => c.id === p.id.trim()) || null;
+  const requestedId = resolveClientId(p?.clientId ?? p?.id, p?.clientId !== undefined ? 'clientId' : 'id');
+  if (!existing && requestedId) {
+    existing = s.cardioLogs.find(c => c.id === requestedId) || null;
   }
 
   const sameDayCount = s.cardioLogs.filter(c => c.date === date && c.id !== existing?.id).length;
@@ -411,7 +413,7 @@ export function logCardioSession(s, p = {}) {
   const interferenceNote = evaluateCardioInterference(s, date, intensity, modality);
   const now = isoNow();
   const record = {
-    id: existing?.id || (typeof p?.id === 'string' && p.id.trim() ? p.id.trim().slice(0, 80) : crypto.randomUUID()),
+    id: existing?.id || requestedId || crypto.randomUUID(),
     date,
     modality,
     durationMinutes: durNum,

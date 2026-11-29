@@ -163,6 +163,40 @@ paths:
           $ref: "#/components/responses/PayloadTooLargeError"
         "429":
           $ref: "#/components/responses/RateLimitedError"
+  /v1/commands/batch:
+    post:
+      operationId: postCommandBatch
+      summary: Execute an atomic batch of 1 to 25 offline-first outbox commands in a single Worker request and D1 transaction with per-item idempotency and poison-pill isolation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BatchCommandRequest"
+      responses:
+        "200":
+          description: Batch processed with per-item applied, replayed, or failed_terminal receipts
+          headers:
+            ETag:
+              schema:
+                type: string
+            Idempotency-Replayed:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BatchCommandResponse"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "409":
+          $ref: "#/components/responses/ConflictError"
+        "413":
+          $ref: "#/components/responses/PayloadTooLargeError"
+        "429":
+          $ref: "#/components/responses/RateLimitedError"
   /v1/foods:
     get:
       operationId: searchFoods
@@ -3358,6 +3392,123 @@ components:
                           - delete
                       payload:
                         type: object
+    BatchCommandItem:
+      type: object
+      required:
+        - idempotencyKey
+        - action
+        - payload
+      properties:
+        idempotencyKey:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Client-generated UUID for per-item at-least-once idempotent replay
+        action:
+          type: string
+        payload:
+          type: object
+          description: Command payload; creation actions accept optional clientId (1..64 URL-safe characters) for seamless offline create/edit/delete chains
+        clientTimestamp:
+          type: integer
+          description: Optional client epoch milliseconds captured at user tap time
+        logicalDate:
+          type: string
+          format: date
+          description: Optional client local calendar date (YYYY-MM-DD) captured at user tap time
+    BatchCommandRequest:
+      type: object
+      required:
+        - baseRevision
+        - commands
+      properties:
+        baseRevision:
+          type: integer
+          minimum: 0
+        commands:
+          type: array
+          minItems: 1
+          maxItems: 25
+          items:
+            $ref: "#/components/schemas/BatchCommandItem"
+    BatchCommandItemResult:
+      type: object
+      required:
+        - index
+        - idempotencyKey
+        - action
+        - status
+      properties:
+        index:
+          type: integer
+          minimum: 0
+        idempotencyKey:
+          type: string
+        action:
+          type: string
+        status:
+          type: string
+          enum:
+            - applied
+            - replayed
+            - failed_terminal
+        revision:
+          type: integer
+        entityId:
+          type: string
+        affected:
+          type: array
+          items:
+            type: object
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            params:
+              type: object
+            fieldErrors:
+              type: array
+              items:
+                type: object
+            retryable:
+              type: boolean
+    BatchCommandResponse:
+      allOf:
+        - $ref: "#/components/schemas/SuccessEnvelope"
+        - type: object
+          properties:
+            data:
+              type: object
+              required:
+                - baseRevision
+                - finalRevision
+                - serverNow
+                - serverDate
+                - timezone
+                - results
+              properties:
+                baseRevision:
+                  type: integer
+                finalRevision:
+                  type: integer
+                serverNow:
+                  type: string
+                  format: date-time
+                serverDate:
+                  type: string
+                  format: date
+                timezone:
+                  type: string
+                newlyUnlockedBadges:
+                  type: array
+                  items: { type: object }
+                results:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/BatchCommandItemResult"
     FoodCatalogItem:
       type: object
       required:

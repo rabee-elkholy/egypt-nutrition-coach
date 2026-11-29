@@ -225,7 +225,7 @@ async function hasWellnessTables(db){
  return result?.total===3;
 }
 
-export async function saveAccount(db,user,state,previousRevision,{key,digest,action,payload={},previousState=null,claimSource=null,responseOverride=null}){
+export async function saveAccount(db,user,state,previousRevision,{key,digest,action,payload={},previousState=null,claimSource=null,responseOverride=null,batchEntries=null}){
  const refs=new Map((state.planRefs||[]).map(p=>[p.id,p]));
  for(const p of state.plans)refs.set(p.id,reference(p));
  state.planRefs=[...refs.values()];
@@ -270,7 +270,8 @@ export async function saveAccount(db,user,state,previousRevision,{key,digest,act
  const body=JSON.stringify(stateForAggregate);
  if(new TextEncoder().encode(body).length>1500000)throw apiError('STORAGE_LIMIT_REACHED','Account history reached storage capacity; export your data before adding new logs.',{status:413});
 
- const deltas=deriveSyncDeltas(state,action,payload,nowIso,previousState);
+ const isBatchMode=Array.isArray(batchEntries)&&batchEntries.length>0;
+ const deltas=deriveSyncDeltas(state,isBatchMode?'batch':action,isBatchMode?{}:payload,nowIso,previousState);
  const receipt=responseOverride!=null?JSON.stringify(responseOverride):JSON.stringify({revision:state.revision,at:nowIso,action,affected:deltas});
 
  const sourceGuard=claimSource?" WHERE EXISTS(SELECT 1 FROM coaching_accounts WHERE user_id=? AND revision=?) AND NOT EXISTS(SELECT 1 FROM coaching_auth_sessions WHERE user_id=? AND session_id='__claimed__')":" WHERE 1";
@@ -280,14 +281,33 @@ export async function saveAccount(db,user,state,previousRevision,{key,digest,act
  const statements=[db.prepare(accountSql).bind(...accountArgs)];
  for(const plan of state.plans)statements.push(db.prepare('INSERT OR IGNORE INTO coaching_plans(user_id,plan_id,created_at,body) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM coaching_accounts WHERE user_id=? AND revision=? AND body=?)').bind(user,plan.id,plan.created_at,JSON.stringify(plan),user,state.revision,body));
  for(const plan of workouts)statements.push(db.prepare('INSERT OR IGNORE INTO coaching_workout_plans(user_id,plan_id,body) SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM coaching_accounts WHERE user_id=? AND revision=? AND body=?)').bind(user,plan.id,JSON.stringify(plan),user,state.revision,body));
- statements.push(db.prepare('INSERT OR IGNORE INTO coaching_requests(user_id,request_key,digest,response) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM coaching_accounts WHERE user_id=? AND revision=? AND body=?)').bind(user,key,digest,receipt,user,state.revision,body));
- statements.push(db.prepare('INSERT OR IGNORE INTO coaching_changes(user_id,revision,action,at) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM coaching_accounts WHERE user_id=? AND revision=? AND body=?)').bind(user,state.revision,action,nowIso,user,state.revision,body));
+ if(isBatchMode){
+  for(const entry of batchEntries){
+   const entryAt=entry.at||nowIso;
+   const entryReceipt=JSON.stringify({revision:entry.revision,at:entryAt,action:entry.action,affected:entry.deltas||[]});
+   statements.push(db.prepare('INSERT OR IGNORE INTO coaching_requests(user_id,request_key,digest,response) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM coaching_accounts WHERE user_id=? AND revision=? AND body=?)').bind(user,entry.key,entry.digest,entryReceipt,user,state.revision,body));
+   statements.push(db.prepare('INSERT OR IGNORE INTO coaching_changes(user_id,revision,action,at) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM coaching_accounts WHERE user_id=? AND revision=? AND body=?)').bind(user,entry.revision,entry.action,entryAt,user,state.revision,body));
+  }
+ }else{
+  statements.push(db.prepare('INSERT OR IGNORE INTO coaching_requests(user_id,request_key,digest,response) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM coaching_accounts WHERE user_id=? AND revision=? AND body=?)').bind(user,key,digest,receipt,user,state.revision,body));
+  statements.push(db.prepare('INSERT OR IGNORE INTO coaching_changes(user_id,revision,action,at) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM coaching_accounts WHERE user_id=? AND revision=? AND body=?)').bind(user,state.revision,action,nowIso,user,state.revision,body));
+ }
 
  if(normalizedReady){
   let seqOffset=Number((await db.prepare('SELECT MAX(seq) AS seq FROM coaching_sync_outbox WHERE user_id=?').bind(user).first())?.seq||0);
-  for(const d of deltas){
-   const seq=++seqOffset;
-   statements.push(db.prepare('INSERT OR REPLACE INTO coaching_sync_outbox(user_id,seq,revision,entity_type,entity_id,op,at,payload) SELECT ?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM coaching_accounts WHERE user_id=? AND revision=? AND body=?)').bind(user,seq,state.revision,d.entityType,String(d.entityId),d.op,nowIso,JSON.stringify(d.payload??{}),user,state.revision,body));
+  if(isBatchMode){
+   for(const entry of batchEntries){
+    const entryAt=entry.at||nowIso;
+    for(const d of entry.deltas||[]){
+     const seq=++seqOffset;
+     statements.push(db.prepare('INSERT OR REPLACE INTO coaching_sync_outbox(user_id,seq,revision,entity_type,entity_id,op,at,payload) SELECT ?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM coaching_accounts WHERE user_id=? AND revision=? AND body=?)').bind(user,seq,entry.revision,d.entityType,String(d.entityId),d.op,entryAt,JSON.stringify(d.payload??{}),user,state.revision,body));
+    }
+   }
+  }else{
+   for(const d of deltas){
+    const seq=++seqOffset;
+    statements.push(db.prepare('INSERT OR REPLACE INTO coaching_sync_outbox(user_id,seq,revision,entity_type,entity_id,op,at,payload) SELECT ?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM coaching_accounts WHERE user_id=? AND revision=? AND body=?)').bind(user,seq,state.revision,d.entityType,String(d.entityId),d.op,nowIso,JSON.stringify(d.payload??{}),user,state.revision,body));
+   }
   }
   const persistenceDeltas=(previousState._normalizedStorageVersion===1&&!claimSource)?deltas:deriveSyncDeltas(state,action,payload,nowIso,{});
   for(const d of persistenceDeltas){

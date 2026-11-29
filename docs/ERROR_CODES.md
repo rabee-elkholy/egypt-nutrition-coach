@@ -351,3 +351,6 @@ Generated automatically from [`contracts/error-codes.json`](../contracts/error-c
 | `POSE_MISMATCH` | `400` | No | `beforePose`, `afterPose` | Both photos must share the same pose (front, side, or back) for an accurate comparison. |
 | `PHOTOS_TOO_CLOSE_DAYS` | `400` | No | `minDays`, `daysBetween` | Progress photos must be at least {minDays} days apart to evaluate meaningful changes. |
 | `VISUAL_ANALYSIS_CONSENT_REQUIRED` | `403` | No | — | Explicit visual_progress_analysis consent is required before running a Specialist Visual Difference Analysis. |
+| `INVALID_BATCH_ENVELOPE` | `400` | No | — | Batch command body must include integer baseRevision >= 0 and commands array (1 to 25 items). |
+| `INVALID_CLIENT_ID` | `400` | No | `field` | clientId must be 1 to 64 URL-safe alphanumeric, underscore, or hyphen characters. |
+| `DUPLICATE_CLIENT_ID` | `409` | No | `clientId` | An entry with the provided clientId already exists. |

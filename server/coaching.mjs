@@ -14,7 +14,7 @@ import {library,activePlan,foodCommand,replaceMeal,plannedEnergyForDate,dayTotal
 import {ensureTrainingState,forkWorkout,expectedExercises,sessionCompletion,reconcileSessions} from './training-state.mjs';
 import {volumeReview} from './training-review.mjs';
 import {nutritionEvidenceKey,matchingNutritionDecline} from '../nutrition-decisions.mjs';
-import {localDate,dateOffset,dateForLog as validateLogDate,validDate,validTimeZone,number,integer,boolean,stringList,plainRecord,MUSCLE_REGIONS,SUPPORTED_LOCALES,normalizeLocale,SUPPORTED_WELLNESS_CONDITIONS,MATERNAL_STATUSES,needsHealthConfirmation,hasActiveParqRedFlag,needsScheduleConfirmation,normalizeWeekdayDraft,canonicalInjuries,SUPPORTED_WORKOUT_INJURIES,isPregnantStatus,minSafeEnergyFloor,computeAgeFromBirthDate,resolveProfileBirthDateAndAge,effectiveProfileWithLiveAge,hasConflictingDiabetesConditions,hasMultiConditionClinicalReview,assertNoConflictingDiabetes,resolveUnitSystemInput,resolveRegionInput,computeActiveProteinPillars,evaluateClinicalSafetyGate,buildCalibrationMetadata,buildSpecialistHighlights} from '../coaching-shared.mjs';
+import {localDate,dateOffset,dateForLog as validateLogDate,validDate,validTimeZone,number,integer,boolean,stringList,plainRecord,resolveClientId,MUSCLE_REGIONS,SUPPORTED_LOCALES,normalizeLocale,SUPPORTED_WELLNESS_CONDITIONS,MATERNAL_STATUSES,needsHealthConfirmation,hasActiveParqRedFlag,needsScheduleConfirmation,normalizeWeekdayDraft,canonicalInjuries,SUPPORTED_WORKOUT_INJURIES,isPregnantStatus,minSafeEnergyFloor,computeAgeFromBirthDate,resolveProfileBirthDateAndAge,effectiveProfileWithLiveAge,hasConflictingDiabetesConditions,hasMultiConditionClinicalReview,assertNoConflictingDiabetes,resolveUnitSystemInput,resolveRegionInput,computeActiveProteinPillars,evaluateClinicalSafetyGate,buildCalibrationMetadata,buildSpecialistHighlights} from '../coaching-shared.mjs';
 import {saveCustomRecipe,deleteCustomRecipe,logCardioSession,deleteCardioSession,dailyCardioMinutes,updateCycleSettings,logCycleEntry,computeCycleState} from './wellness-tools.mjs';
 import {applyDiningOutLog,applyPostFeastRebalance} from './dining-out.mjs';
 import {applyOpenWorkoutSession} from './workouts-wave2.mjs';
@@ -966,7 +966,7 @@ export function command(input,action,p){
  }else if(action==='water'){
   const date=dateForLog(p.date||currDate,s),target=dailyWaterTarget(s,date);
   const existing=(s.waterLogs||[]).find(x=>x.date===date);
-  const cups=p.addCups!=null?Math.max(0,Math.min(30,(existing?.cups||0)+integer(p.addCups,-10,20,'addCups'))):integer(p.cups,0,30,'cups');
+  const cups=p.addCups!=null?Math.max(0,Math.min(30,(existing?.cups||0)+integer(p.addCups,-30,30,'addCups'))):integer(p.cups,0,30,'cups');
   s.waterLogs=(s.waterLogs||[]).filter(x=>x.date!==date);
   s.waterLogs.push({date,cups,liters:Math.round(cups*0.25*100)/100,targetCups:target.targetCups,targetLiters:target.liters,targetMl:target.targetMl,clinicianGuided:Boolean(target.clinicianGuided),at:isoNow()});
  }else if(action==='food'){
@@ -997,8 +997,9 @@ export function command(input,action,p){
   });
   if(sets.some(x=>!Number.isInteger(x.reps)))throw apiError('WORKOUT_REPS_MUST_BE_INTEGER','Performed set reps must be whole integers.',{status:400});
   const existing=s.workoutLogs.find(l=>!l.adHoc&&l.date===date&&l.exerciseId===exercise.id&&l.dayIndex===(day?.dayIndex??null)&&l.planId===s.workoutPlan.id);
+  const requestedId=resolveClientId(p.clientId??p.id,p.clientId!==undefined?'clientId':'id');
   const wNotes=p.notes!=null?String(p.notes).trim().slice(0,300)||null:null;
-  const entry={id:existing?.id||crypto.randomUUID(),at:isoNow(),date,exerciseId:exercise.id,dayIndex:day?.dayIndex??null,planId:s.workoutPlan.id,loadMode:exercise.loadMode,progressionKey:exercise.progressionKey,laterality:exercise.laterality,bothSides:boolean(p.bothSides,'bothSides',false),entryMode,...(supersetGroupId?{supersetGroupId}:{}),...(wNotes?{notes:wNotes}:{}),sets,increment:!acceptsKg||p.increment==null||p.increment===''?null:number(p.increment,.1,20,'increment')};
+  const entry={id:existing?.id||requestedId||crypto.randomUUID(),at:isoNow(),date,exerciseId:exercise.id,dayIndex:day?.dayIndex??null,planId:s.workoutPlan.id,loadMode:exercise.loadMode,progressionKey:exercise.progressionKey,laterality:exercise.laterality,bothSides:boolean(p.bothSides,'bothSides',false),entryMode,...(supersetGroupId?{supersetGroupId}:{}),...(wNotes?{notes:wNotes}:{}),sets,increment:!acceptsKg||p.increment==null||p.increment===''?null:number(p.increment,.1,20,'increment')};
   if(existing)s.workoutLogs=s.workoutLogs.filter(l=>l.id!==existing.id);s.workoutLogs.push(entry);
   if(p.autoSession===true){
    const autoSess={id:crypto.randomUUID(),date,dayIndex,planId:s.workoutPlan.id,programId:s.workoutPlan.programId,status:'completed',expectedExercises:expectedExercises(s,day,date)};
@@ -1029,8 +1030,10 @@ export function command(input,action,p){
   const dayIndex=p.dayIndex==null?new Date(date+'T12:00:00Z').getUTCDay():integer(p.dayIndex,0,6,'dayIndex');
   const acceptsKg=usesKg(ex)||ex.supportsAddedWeight===true;
   const sets=p.sets.map(x=>({kg:acceptsKg?(x.kg==null?0:number(x.kg,0,500,'kg')):0,reps:integer(x.reps,1,100,'reps'),rir:x.rir==null?null:number(x.rir,0,10,'rir'),pain:boolean(x.pain,'pain',false),...(x.setType&&SET_TYPES.has(x.setType)&&x.setType!=='normal'?{setType:x.setType}:{})}));
+  const requestedId=resolveClientId(p.clientId??p.id,p.clientId!==undefined?'clientId':'id');
+  if(requestedId&&(s.workoutLogs||[]).some(l=>l.id===requestedId))throw apiError('DUPLICATE_CLIENT_ID','An entry with the provided clientId already exists.',{status:409,params:{clientId:requestedId}});
   const adNotes=p.notes!=null?String(p.notes).trim().slice(0,300)||null:null;
-  const entry={id:crypto.randomUUID(),at:isoNow(),date,exerciseId:ex.id,dayIndex,planId:s.workoutPlan?.id||'ad_hoc',adHoc:true,loadMode:ex.loadMode,laterality:ex.laterality,bothSides:boolean(p.bothSides,'bothSides',false),entryMode:p.entryMode==='simple'?'simple':'pro',...(p.supersetGroupId?{supersetGroupId:String(p.supersetGroupId).slice(0,64)}:{}),...(adNotes?{notes:adNotes}:{}),sets};
+  const entry={id:requestedId||crypto.randomUUID(),at:isoNow(),date,exerciseId:ex.id,dayIndex,planId:s.workoutPlan?.id||'ad_hoc',adHoc:true,loadMode:ex.loadMode,laterality:ex.laterality,bothSides:boolean(p.bothSides,'bothSides',false),entryMode:p.entryMode==='simple'?'simple':'pro',...(p.supersetGroupId?{supersetGroupId:String(p.supersetGroupId).slice(0,64)}:{}),...(adNotes?{notes:adNotes}:{}),sets};
   s.workoutLogs.push(entry);
  }else if(action==='workout_delete'){
   const idx=(s.workoutLogs||[]).findIndex(l=>p.id?l.id===p.id:(l.date===p.date&&l.exerciseId===p.exerciseId&&(p.dayIndex==null||l.dayIndex===Number(p.dayIndex))));
@@ -1170,7 +1173,8 @@ export function command(input,action,p){
   }else{
    const item=p.item||(p.foodId?{name:String(p.name||p.foodId),source:'ingredient',key:p.foodId}:null);
    if(!item||typeof item!=='object'||typeof item.name!=='string'||!item.name.trim())throw apiError('INVALID_FAVORITE_PAYLOAD','Favorite item requires a non-empty name.',{status:400});
-   const fav={id:p.id||p.foodId||item.id||crypto.randomUUID(),foodId:p.foodId||item.key||null,name:item.name.trim().slice(0,120),source:['ingredient','recipe','barcode','manual','planned'].includes(item.source)?item.source:'manual',key:item.key||null,grams:item.grams!=null?number(item.grams,1,2000,'grams'):null,snapshot:item.snapshot||null,createdAt:isoNow()};
+    const requestedFavId=p.clientId!==undefined?resolveClientId(p.clientId,'clientId'):null;
+    const fav={id:requestedFavId||p.id||p.foodId||item.id||crypto.randomUUID(),foodId:p.foodId||item.key||null,name:item.name.trim().slice(0,120),source:['ingredient','recipe','barcode','manual','planned'].includes(item.source)?item.source:'manual',key:item.key||null,grams:item.grams!=null?number(item.grams,1,2000,'grams'):null,snapshot:item.snapshot||null,createdAt:isoNow()};
    s.foodFavorites=(s.foodFavorites||[]).filter(f=>f.id!==fav.id);
    s.foodFavorites.unshift(fav);
    if(s.foodFavorites.length>200)s.foodFavorites=s.foodFavorites.slice(0,200);
@@ -1189,9 +1193,21 @@ export function command(input,action,p){
   }
   const src=(s.foodEntries||[]).filter(e=>e.date===fromDate&&(slotFilter==='all'||e.slot===slotFilter)&&(!entryIdSet||entryIdSet.has(e.id)));
   if(!src.length)throw apiError('INVALID_COPY_MEAL_PAYLOAD','No food entries found on fromDate for the selected slot.',{status:400});
-  for(const e of src){
+  if(p.clientIds!==undefined&&(!Array.isArray(p.clientIds)||p.clientIds.length!==src.length)){
+   throw apiError('INVALID_CLIENT_ID','clientIds must be an array matching the number of copied entries.',{status:400,params:{field:'clientIds'}});
+  }
+  const rawCopyClientIds=Array.isArray(p.clientIds)?p.clientIds:(p.clientId!==undefined&&src.length===1?[p.clientId]:null);
+  const existingCopyIds=new Set((s.foodEntries||[]).map(x=>x.id));
+  const stagedCopyIds=new Set();
+  for(let idx=0;idx<src.length;idx++){
+   const e=src[idx];
+   const requestedCopyId=rawCopyClientIds?resolveClientId(rawCopyClientIds[idx],p.clientIds!==undefined?`clientIds[${idx}]`:'clientId'):null;
+   if(requestedCopyId&&(existingCopyIds.has(requestedCopyId)||stagedCopyIds.has(requestedCopyId))){
+    throw apiError('DUPLICATE_CLIENT_ID','An entry with the provided clientId already exists.',{status:409,params:{clientId:requestedCopyId}});
+   }
+   if(requestedCopyId)stagedCopyIds.add(requestedCopyId);
    const nextSlot=toSlot||e.slot;
-   const copy={...structuredClone(e),id:crypto.randomUUID(),date:toDate,slot:nextSlot,mealId:null,source:e.source==='planned'?'manual':e.source,at:isoNow()};
+   const copy={...structuredClone(e),id:requestedCopyId||crypto.randomUUID(),date:toDate,slot:nextSlot,mealId:null,source:e.source==='planned'?'manual':e.source,at:isoNow()};
    if(toSlot&&toSlot!==e.slot)delete copy.displaySlot;
    s.foodEntries.push(copy);
   }
@@ -1285,7 +1301,8 @@ export function command(input,action,p){
   const date=dateForLog(p.date||currDate,s);
   const fields=['waistCm','hipsCm','chestCm','neckCm','leftArmCm','rightArmCm','leftThighCm','rightThighCm','bodyFatPct'];
   const existing=(s.bodyMeasurements||[]).find(m=>m.date===date);
-  const rec={...(existing||{id:crypto.randomUUID(),date}),date,at:isoNow()};
+  const requestedId=resolveClientId(p.clientId??p.id,p.clientId!==undefined?'clientId':'id');
+  const rec={...(existing||{id:requestedId||crypto.randomUUID(),date}),date,at:isoNow()};
   let count=0;
   for(const f of fields){
    if(p[f]!=null&&p[f]!==''){
@@ -1351,8 +1368,10 @@ export function command(input,action,p){
  }else if(action==='session'){
   const dayIndex=integer(p.dayIndex,0,6,'dayIndex'),date=dateForLog(p.date||currDate,s),day=s.workoutPlan?.days.find(d=>d.dayIndex===dayIndex);
   if(!day||!['completed','partial','missed'].includes(p.status))throw apiError('INVALID_WORKOUT_SESSION','Workout session day or status (completed, partial, missed) is invalid.',{status:400});
+  const existingSession=(s.sessions||[]).find(x=>x.date===date&&x.dayIndex===dayIndex&&x.planId===s.workoutPlan.id);
+  const requestedId=resolveClientId(p.clientId??p.id,p.clientId!==undefined?'clientId':'id');
   const sNotes=p.notes!=null?String(p.notes).trim().slice(0,300)||null:null;
-  const session={id:crypto.randomUUID(),date,dayIndex,planId:s.workoutPlan.id,programId:s.workoutPlan.programId,status:p.status,expectedExercises:expectedExercises(s,day,date),...(sNotes?{notes:sNotes}:{})};
+  const session={id:existingSession?.id||requestedId||crypto.randomUUID(),date,dayIndex,planId:s.workoutPlan.id,programId:s.workoutPlan.programId,status:p.status,expectedExercises:expectedExercises(s,day,date),...(sNotes?{notes:sNotes}:{})};
   Object.assign(session,sessionCompletion(s,session));
   if(p.status!=='missed'&&!session.actualSets)throw apiError('SESSION_REQUIRES_ACTUAL_SETS','Log at least one exercise set before marking a session completed or partial.',{status:400});
   if(session.actualSets&&session.completionRatio<.8)session.status='partial';
