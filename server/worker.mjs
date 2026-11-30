@@ -6,6 +6,7 @@ import {clockNow,isoNow} from './clock.mjs';
 import {command,review,evaluateEligibility,progressSummary,previewPlan,dailyWaterTarget} from './coaching.mjs';
 import {catalog,exerciseAlternatives,regionForMuscle,workoutSafetyIssues} from './workouts.mjs';
 import {enrichExercise,matchesExerciseQuery,enrichMuscleCatalog,computeWorkoutPrs} from './workouts-insights.mjs';
+import {enrichWorkoutPlan,composeActiveRecoverySession} from './workout-sessions-composer.mjs';
 import {accountRecovery} from './recovery.mjs';
 import {splitReview} from '../split-review.mjs';
 import {getPantryCatalog,getPantryAlternatives,getPlanGroceryList,lookupBarcode,submitBarcode,getFastingState} from './nutrition-tools.mjs';
@@ -36,28 +37,6 @@ import {evaluateProactiveSpecialistNote} from '../proactive-notes.mjs';
 import {localDate,dateOffset,integer,validDate,SUPPORTED_REGIONS,countryToRegion} from '../coaching-shared.mjs';
 
 const hasPushConfigured=env=>Boolean(env?.FCM_SERVICE_ACCOUNT_JSON||(env?.APNS_KEY_ID&&env?.APNS_TEAM_ID&&env?.APNS_PRIVATE_KEY&&env?.APNS_BUNDLE_ID));
-const WORKOUT_COMPOUND_PATTERNS=new Set(['squat','hinge','horizontal_push','horizontal_pull','vertical_push','vertical_pull','lunge']);
-const enrichWorkoutPlan=wp=>wp?{
- ...wp,
- weeklyMuscleSets:wp.weeklySets,
- days:(wp.days||[]).map(d=>{
-  let warmupAttached=false;
-  return {
-   ...d,
-   exercises:(d.exercises||[]).map(e=>{
-    const en=enrichExercise(e);
-    const attachWarmup=!warmupAttached&&WORKOUT_COMPOUND_PATTERNS.has(e.pattern);
-    if(attachWarmup)warmupAttached=true;
-    return {
-     ...en,
-     targetRepsRange:`${e.repMin}-${e.repMax}`,
-     targetRir:e.rir,
-     ...(attachWarmup?{warmupSets:[{setType:'warmup',loadPct:50,reps:8},{setType:'warmup',loadPct:75,reps:4}]}:{})
-    };
-   })
-  };
- })
-}:wp;
 
 const SECURITY_HEADERS={
  'Cache-Control':'no-store',
@@ -134,7 +113,7 @@ async function hydrateAuthPayloadAvatar(payload,origin,env){
 
 const HEALTH_CONSENT_GATED_ACTIONS=new Set(['generate','review','adaptation','renew_plan','comeback_restart','cycle_settings','cycle_log','cycle_gentle_session','post_feast_rebalance','save_custom_workout_plan','commit_custom_meal_plan']);
 const AUTO_REVIEW_ACTIONS=new Set(['recovery','weight','food','food_entry','food_entry_batch','food_entry_update','food_complete','food_delete','copy_meal','dining_out_log','session','session_delete','workout','workout_delete','coaching_feedback','renew_plan','comeback_restart','timezone','confirm_health','confirm_schedule']);
-const PRESERVE_ADAPTATIONS_ACTIONS=new Set(['water','steps','activity','notification_preferences','workout_ui_mode','profile_update','food_favorite','grocery_toggle','fasting_log','ramadan_mode','seasonal_flex','cycle_gentle_session','body_measurement','streak_freeze','recipe_save','recipe_delete','cardio_log','cardio_delete','cycle_settings','cycle_log','ad_hoc_exercise','post_feast_rebalance','open_workout_session']);
+const PRESERVE_ADAPTATIONS_ACTIONS=new Set(['water','steps','activity','notification_preferences','voice_coaching_preferences','workout_ui_mode','profile_update','food_favorite','grocery_toggle','fasting_log','ramadan_mode','seasonal_flex','cycle_gentle_session','body_measurement','streak_freeze','recipe_save','recipe_delete','cardio_log','cardio_delete','cycle_settings','cycle_log','ad_hoc_exercise','post_feast_rebalance','open_workout_session']);
 const REBASE_ADAPTATIONS_ACTIONS=new Set([...PRESERVE_ADAPTATIONS_ACTIONS,'coaching_ack','coaching_decision','coaching_outcome']);
 const MAX_BATCH_COMMANDS=25;
 const MAX_BATCH_BYTES=262144;
@@ -281,7 +260,8 @@ export default {async fetch(request,env){
     'public_challenges','friend_challenges','private_circles','badges_vault_24',
     'referrals','travel_session_override','open_workout_session','muscle_heatmap',
     'visual_photo_diff','command_batch','client_generated_ids',
-    'anatomy_2d_explorer','custom_workout_plan_builder','custom_meal_plan_builder','catalog_bundle_metadata'
+    'anatomy_2d_explorer','custom_workout_plan_builder','custom_meal_plan_builder','catalog_bundle_metadata',
+    'movekit_voice_coaching_cues','active_recovery_composer','direct_indirect_volume'
    ],
    deferredFeatures:[],
    catalogBundle:{
@@ -390,11 +370,22 @@ export default {async fetch(request,env){
    return json(enrichMuscleCatalog(),200,staticCacheHeaders(mTag),reqId);
   }
   if(request.method==='GET'&&url.pathname==='/v1/exercises'){
-   const q=(url.searchParams.get('q')||'').toLowerCase().slice(0,100),muscle=url.searchParams.get('muscle'),equipment=url.searchParams.get('equipment');const offset=cursor(url.searchParams.get('offset'),'offset');
-   const eKey=await sha256Hex(`${catalog.manifest.version}|${q}|${muscle||''}|${equipment||''}|${offset}`);
+   const q=(url.searchParams.get('q')||'').toLowerCase().slice(0,100),muscle=url.searchParams.get('muscle'),equipment=url.searchParams.get('equipment');
+   const modality=url.searchParams.get('modality')||'',difficulty=url.searchParams.get('difficulty')||'';
+   const implementsMaxRaw=url.searchParams.get('implementsMax');
+   const implementsMax=implementsMaxRaw!=null&&implementsMaxRaw!==''?integer(implementsMaxRaw,1,2,'implementsMax'):null;
+   const offset=cursor(url.searchParams.get('offset'),'offset');
+   const eKey=await sha256Hex(`${catalog.manifest.version}|${q}|${muscle||''}|${equipment||''}|${modality}|${difficulty}|${implementsMax??''}|${offset}`);
    const eTag=`W/"cat-ex-${eKey.slice(0,16)}"`;
    if(request.headers.get('If-None-Match')===eTag)return new Response(null,{status:304,headers:{...SECURITY_HEADERS,...staticCacheHeaders(eTag),'X-Request-Id':reqId}});
-   const found=catalog.exercises.filter(e=>matchesExerciseQuery(e,q)&&(!muscle||e.muscles.some(m=>m.muscle_id===muscle||regionForMuscle(m.muscle_id)===muscle))&&(!equipment||e.equipment.some(x=>x.equipment_id===equipment)));
+   const found=catalog.exercises.filter(e=>
+    matchesExerciseQuery(e,q)&&
+    (!muscle||e.muscles.some(m=>m.muscle_id===muscle||regionForMuscle(m.muscle_id)===muscle))&&
+    (!equipment||e.equipment.some(x=>x.equipment_id===equipment))&&
+    (!modality||e.modality===modality)&&
+    (!difficulty||e.difficulty===difficulty)&&
+    (implementsMax==null||(e.implementsNeeded??0)<=implementsMax)
+   );
    return json({total:found.length,items:found.slice(offset,offset+30).map(enrichExercise),nextOffset:offset+30<found.length?offset+30:null},200,staticCacheHeaders(eTag),reqId);
   }
   if(request.method==='GET'&&url.pathname.startsWith('/v1/exercises/')){
@@ -981,6 +972,10 @@ export default {async fetch(request,env){
    }
    return json(computeMuscleRecoveryHeatmap(s,url.searchParams.get('date')||null,clockNow()),200,{ETag:etag},reqId);
   }
+  if(request.method==='GET'&&url.pathname==='/v1/workouts/active-recovery'){
+   if(await isHealthConsentWithdrawn(env.DB,user))return errorJson('Active health_data_processing consent is required for personalized active recovery sessions.',403,reqId,{code:'HEALTH_CONSENT_REQUIRED'});
+   return json(composeActiveRecoverySession(s,clockNow()),200,{ETag:etag},reqId);
+  }
 
   // Pantry Alternatives (Sustainable Freemium v2: 2/week Free, unlimited Pro; empty/invalid never burns quota)
   if(request.method==='POST'&&url.pathname==='/v1/pantry/alternatives'){
@@ -1019,6 +1014,8 @@ export default {async fetch(request,env){
      bootPayload.pendingAdaptations?.length||0,
      bootPayload.unreadCoachingInboxCount||0,
      bootPayload.newlyUnlockedBadges?.length||0,
+     bootPayload.voiceCoaching?.enabled,
+     bootPayload.voiceCoaching?.resolvedDialect||'',
      s.coachingPause?.pauseUntil||''
     ]));
     const bootEtag=`W/"boot-${s.revision}-${currDate}-${fp.slice(0,12)}"`;
@@ -1139,9 +1136,10 @@ export default {async fetch(request,env){
    if(url.pathname==='/v1/workout-plans')return json({items:s.workoutPlanRefs||[]},200,{},reqId);
    if(url.pathname.startsWith('/v1/workout-plans/')){
     const id=decodeURIComponent(url.pathname.slice(18));
-    if(s.workoutPlan?.id===id)return json(enrichWorkoutPlan(s.workoutPlan),200,{},reqId);
+    const enrichCtx={prefs:s.onboarding?.workoutPrefs||{},profile:s.profile||{},goal:s.profile?.goal||'maintain'};
+    if(s.workoutPlan?.id===id)return json(enrichWorkoutPlan(s.workoutPlan,enrichCtx),200,{},reqId);
     const row=await env.DB.prepare('SELECT body FROM coaching_workout_plans WHERE user_id=? AND plan_id=?').bind(user,id).first();
-    return row?json(enrichWorkoutPlan(JSON.parse(row.body)),200,{},reqId):errorJson('Workout plan not found.',404,reqId,{code:'WORKOUT_PLAN_NOT_FOUND'});
+    return row?json(enrichWorkoutPlan(JSON.parse(row.body),enrichCtx),200,{},reqId):errorJson('Workout plan not found.',404,reqId,{code:'WORKOUT_PLAN_NOT_FOUND'});
    }
    if(url.pathname==='/v1/sync/changes'){
     const after=cursor(url.searchParams.get('after'),'after');

@@ -291,9 +291,10 @@ test('KAN-115 W2 & W6: duration-scaled exercise counts (20->4..90->8), clean Bro
 });
 
 test('KAN-115 W3: PT-curated safeForInjuries tags allow safe exercises while strictly blocking contraindicated lifts', () => {
-  const hammer = catalog.exercises.find(e => e.id === 'oedb:272');
-  const boxSquat = catalog.exercises.find(e => e.id === 'oedb:977');
-  const gluteBridge = catalog.exercises.find(e => e.id === 'oedb:265');
+  const hammer = catalog.exercises.find(e => /hammer curl/i.test(e.name));
+  const boxSquat = catalog.exercises.find(e => /box squat/i.test(e.name) && !/jump/i.test(e.name));
+  const gluteBridge = catalog.exercises.find(e => /glute bridge/i.test(e.name));
+  assert.ok(hammer && boxSquat && gluteBridge, 'Expected PT-curated safe exercises in MoveKit catalog');
   assert.equal(isFriendlyForInjuries(hammer, ['wrist_pain'], {}), true);
   assert.equal(isFriendlyForInjuries(boxSquat, ['knee_pain'], {}), true);
   assert.equal(isFriendlyForInjuries(gluteBridge, ['lower_back_pain'], {}), true);

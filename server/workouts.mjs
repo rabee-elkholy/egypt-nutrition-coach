@@ -4,6 +4,7 @@ import {apiError} from '../coaching-error.mjs';
 import catalog from '../data/exercises.json' with {type:'json'};
 export {catalog};
 const equipmentMap={
+ single_dumbbell:['dumbbell'],
  dumbbells:['dumbbell'],
  resistance_bands:['resistance_band'],
  bands:['resistance_band'],
@@ -11,16 +12,36 @@ const equipmentMap={
  chair:['flat_bench'],
  yoga_mat:['mat'],
  pullup_bar:['pullup_bar'],
- barbell:['barbell'],
+ barbell:['barbell','ez_bar','weight_plate'],
  kettlebell:['kettlebell'],
+ dip_bars:['dip_bars'],
+ suspension_trainer:['suspension_trainer'],
+ stability_ball:['swiss_ball'],
+ foam_roller:['foam_roller'],
+ medicine_ball:['medicine_ball'],
+ weight_plate:['weight_plate'],
+ sliders:['sliders'],
  jump_rope:['jump_rope'],
  cardio_machine:['cardio_machine']
 };
+export const SUPPORTED_HOME_EQUIPMENT=Object.freeze([
+ 'none','single_dumbbell','dumbbells','resistance_bands','pullup_bar','bench',
+ 'kettlebell','barbell','dip_bars','suspension_trainer','stability_ball',
+ 'foam_roller','yoga_mat','medicine_ball','weight_plate','sliders','jump_rope','cardio_machine'
+]);
+export function normalizeHomeEquipment(list){
+ const mapped=(Array.isArray(list)?list:['none']).map(e=>e==='bands'?'resistance_bands':e==='chair'?'bench':e);
+ return [...new Set(mapped)];
+}
 const byMuscle=new Map(catalog.muscles.map(m=>[m.id,m]));
 const regionAliases={quads:'quadriceps',adductors:'hips'};
 export function regionForMuscle(id){const group=byMuscle.get(id)?.group_id||id;return regionAliases[group]||group;}
 export function primaryRegions(exercise){return [...new Set(exercise.muscles.filter(m=>m.role==='primary').map(m=>regionForMuscle(m.muscle_id)))];}
 export function muscleRegions(exercise){return [...new Set(exercise.muscles.map(m=>regionForMuscle(m.muscle_id)))];}
+export function secondaryRegions(exercise){
+ const prim=new Set(primaryRegions(exercise));
+ return [...new Set(exercise.muscles.filter(m=>m.role!=='primary').map(m=>regionForMuscle(m.muscle_id)).filter(r=>!prim.has(r)))];
+}
 const schemes={
  full_body:['squat','horizontal_push','horizontal_pull','hinge','vertical_push','anti_extension','plantar_flexion','elbow_flexion'],
  upper:['horizontal_push','horizontal_pull','vertical_push','vertical_pull','shoulder_abduction','elbow_flexion','elbow_extension','scapular_elevation'],
@@ -89,8 +110,16 @@ export function workoutSafetyIssues(s){
 export function equipmentAllowed(exercise,prefs,location){
  if(!exercise.equipment.length||exercise.equipment.some(e=>e.equipment_id==='other'))return false;
  if(location==='gym')return true;
- const allowed=new Set(['bodyweight',...(prefs.homeEquipment||[]).flatMap(x=>equipmentMap[x]||[])]);
- return exercise.equipment.length>0&&exercise.equipment.every(q=>allowed.has(q.equipment_id));
+ const rawHome=Array.isArray(prefs?.homeEquipment)?prefs.homeEquipment:[];
+ const allowed=new Set(['bodyweight',...rawHome.flatMap(x=>equipmentMap[x]||[])]);
+ if(!exercise.equipment.every(q=>allowed.has(q.equipment_id)))return false;
+ // Enforce single_dumbbell implement limit (implementsNeeded <= 1) when user owns only one dumbbell
+ const hasPairDumbbells=rawHome.includes('dumbbells');
+ const hasSingleDumbbellOnly=rawHome.includes('single_dumbbell')&&!hasPairDumbbells;
+ if(hasSingleDumbbellOnly&&exercise.equipment.some(q=>q.equipment_id==='dumbbell')){
+  if((exercise.implementsNeeded??1)>1)return false;
+ }
+ return true;
 }
 function score(e,location){return (/\b(squat|push-up|push up|bench press|row|lat pulldown|deadlift|curl|calf raise)\b/i.test(e.name)?-20:0)+(eachSide(e)?15:0)+(e.loadMode==='assisted'?10:0)+e.equipment.length+(location==='gym'&&e.loadMode==='external'?-12:0);}
 // Immutable catalog index; user equipment, level and injury filters stay request-local.
@@ -108,7 +137,57 @@ function candidates(pattern,prefs,location,exclude=[],profile={}){
 export const eachSide=e=>['unilateral','alternating'].includes(e.laterality);
 export const repetitionSeconds=e=>e.repMax*3*(eachSide(e)?2:1);
 export function estimatedSessionMinutes(day){return Math.ceil((300+day.exercises.reduce((sum,e)=>sum+e.sets*repetitionSeconds(e)+(e.sets-1)*e.restSeconds+60,0))/60);}
+export function compactWorkoutExercise(e){
+ return {
+  id:e.id,
+  slug:e.slug,
+  name:e.name,
+  modality:e.modality,
+  pattern:e.pattern,
+  difficulty:e.difficulty,
+  tracking:e.tracking,
+  loadMode:e.loadMode,
+  laterality:e.laterality,
+  mechanic:e.mechanic,
+  ...(e.implementsNeeded!=null?{implementsNeeded:e.implementsNeeded}:{}),
+  supportsAddedWeight:Boolean(e.supportsAddedWeight),
+  equipment:e.equipment,
+  muscles:e.muscles,
+  ...(Array.isArray(e.safeForInjuries)&&e.safeForInjuries.length?{safeForInjuries:e.safeForInjuries}:{})
+ };
+}
 export function weeklySetTotals(days){const totals={};for(const d of days)for(const e of d.exercises)for(const r of new Set(e.muscles.filter(m=>m.role==='primary').map(m=>regionForMuscle(m.muscle_id))))totals[r]=(totals[r]||0)+e.sets;return totals;}
+export function computeWeeklyVolumeBreakdown(days){
+ const breakdown={};
+ for(const d of days||[]){
+  for(const e of d.exercises||[]){
+   const sets=Number(e.sets||0);
+   if(!sets)continue;
+   const prim=new Set();
+   const sec=new Set();
+   for(const m of e.muscles||[]){
+    const r=regionForMuscle(m.muscle_id);
+    if(m.role==='primary')prim.add(r);
+    else sec.add(r);
+   }
+   for(const r of prim){
+    breakdown[r]||={directSets:0,indirectSets:0,effectiveSets:0};
+    breakdown[r].directSets+=sets;
+   }
+   for(const r of sec){
+    if(prim.has(r))continue;
+    breakdown[r]||={directSets:0,indirectSets:0,effectiveSets:0};
+    breakdown[r].indirectSets+=sets*0.5;
+   }
+  }
+ }
+ for(const r of Object.keys(breakdown)){
+  const directSets=Math.round(breakdown[r].directSets*10)/10;
+  const indirectSets=Math.round(breakdown[r].indirectSets*10)/10;
+  breakdown[r]={directSets,indirectSets,effectiveSets:Math.round((directSets+indirectSets)*10)/10};
+ }
+ return breakdown;
+}
 export function workoutPlan(draft){
  const count=integer(draft.workoutDaysCount??3,1,7,'workoutDaysCount');
  if(draft.selectedWorkoutDays!=null&&(!Array.isArray(draft.selectedWorkoutDays)||draft.selectedWorkoutDays.length>7))throw apiError('INVALID_WORKOUT_DAYS','Selected training days list is invalid (max 7 days).',{status:400});
@@ -119,7 +198,7 @@ export function workoutPlan(draft){
  const workoutLocation=draft.workoutLocation??'gym_only';
  if(!['gym_only','home_only','home_and_gym'].includes(workoutLocation))throw apiError('INVALID_WORKOUT_LOCATION','workoutLocation must be gym_only, home_only, or home_and_gym.',{status:400});
  const rawEquipment=draft.homeEquipment==null?['none']:stringList(draft.homeEquipment,'homeEquipment',20);
- const homeEquipment=rawEquipment.map(e=>e==='bands'?'resistance_bands':e==='chair'?'bench':e);
+ const homeEquipment=normalizeHomeEquipment(rawEquipment);
  if(homeEquipment.some(e=>e!=='none'&&!Object.hasOwn(equipmentMap,e)))throw apiError('UNKNOWN_EQUIPMENT','homeEquipment contains one or more unknown equipment IDs.',{status:400});
  const dayLocations=draft.dayLocations==null?{}:plainRecord(draft.dayLocations,'dayLocations');
  if(Object.entries(dayLocations).some(([key,value])=>!/^\d$/.test(key)||Number(key)>6||!['home','gym','home_only','gym_only'].includes(value)))throw apiError('INVALID_DAY_LOCATIONS','dayLocations keys must be weekday indices 0..6 with valid location values.',{status:400});
@@ -218,7 +297,7 @@ export function workoutPlan(draft){
    if(bilateralPool.length)poolPick=bilateralPool;
    const e=poolPick[focusOccurrence%poolPick.length];
    const cost=calcCost(e,sets);
-   seconds+=cost;used.push(e.id);exercises.push({...e,regions:muscleRegions(e),sets,repMin,repMax,rir,restSeconds});
+   seconds+=cost;used.push(e.id);exercises.push({...compactWorkoutExercise(e),regions:muscleRegions(e),sets,repMin,repMax,rir,restSeconds});
    return true;
   };
   for(const pattern of fullPatternList){
@@ -233,7 +312,7 @@ export function workoutPlan(draft){
   }
   return {dayIndex,location,focus,goalNote,exercises,missing,duration,estimatedMinutes:Math.ceil(seconds/60),isTrainingDay:true};
  });
- if(sessions.some(s=>!s.exercises.length)){
+ if(sessions.some(s=>!s.exercises.length||(split==='bro_split'&&s.exercises.length<2))){
   if(split!=='full_body'){
    const fallback=workoutPlan({...draft,workoutSplitPreference:'full_body'});
    fallback.warnings.unshift('Requested split required unavailable equipment; switched to Full Body matching your equipment and time budget.');
@@ -245,6 +324,7 @@ export function workoutPlan(draft){
  if(sessions.some(s=>s.missing.length))addWarning('WORKOUT_MISSING_PATTERNS_NOTED','Some movement patterns did not fit current equipment, injuries, or session duration; gaps are noted per day.');
  if(split==='full_body'&&days.some((d,i)=>days.length>1&&(days[(i+1)%days.length]-d+7)%7===1))addWarning('WORKOUT_CONSECUTIVE_FULL_BODY_CAUTION','Consecutive Full Body training days detected; monitor recovery and prefer a rest day between sessions when possible.');
  const weeklySets=weeklySetTotals(sessions);
+ const weeklyVolumeBreakdown=computeWeeklyVolumeBreakdown(sessions);
  const totalPatternsRequested=sessions.reduce((sum,s)=>sum+s.exercises.length+s.missing.length,0);
  const totalPatternsCovered=sessions.reduce((sum,s)=>sum+s.exercises.length,0);
  return {
@@ -257,6 +337,7 @@ export function workoutPlan(draft){
   warnings,
   warningCodes,
   weeklySets,
+  weeklyVolumeBreakdown,
   coverage:{
    requestedPatterns:totalPatternsRequested,
    coveredPatterns:totalPatternsCovered,
@@ -267,31 +348,63 @@ export function workoutPlan(draft){
   sourceVersion:catalog.manifest.version
  };
 }
+function scoreAlternativeBiomechanics(source,cand,isSafetySwap){
+ const srcPrim=primaryRegions(source);
+ const candPrim=primaryRegions(cand);
+ const primOverlap=srcPrim.filter(r=>candPrim.includes(r)).length;
+ const primScore=srcPrim.length?Math.round((40*primOverlap)/srcPrim.length):0;
+ const patternMatch=cand.pattern===source.pattern;
+ const patternScore=patternMatch?30:0;
+ const srcSec=secondaryRegions(source);
+ const candSec=secondaryRegions(cand);
+ const secOverlap=srcSec.filter(r=>candSec.includes(r)).length;
+ const secScore=srcSec.length?Math.round((15*secOverlap)/srcSec.length):(candSec.length===0?15:8);
+ const srcEquipIds=new Set((source.equipment||[]).map(q=>q.equipment_id));
+ const candEquipIds=(cand.equipment||[]).map(q=>q.equipment_id);
+ const sameEquip=candEquipIds.some(id=>srcEquipIds.has(id));
+ const equipScore=sameEquip?15:cand.loadMode==='bodyweight'?12:10;
+ const matchScore=Math.min(100,Math.max(0,primScore+patternScore+secScore+equipScore));
+ const swapReasonCode=isSafetySwap
+  ?'SAME_MUSCLE_JOINT_SAFE'
+  :(patternMatch&&matchScore>=80)
+   ?'EXACT_BIOMECHANIC_MATCH'
+   :(cand.loadMode==='bodyweight'&&source.loadMode!=='bodyweight')
+    ?'SAME_MUSCLE_BODYWEIGHT_FALLBACK'
+    :'SAME_MUSCLE_EQUIPMENT_MATCH';
+ return {matchScore,swapReasonCode};
+}
 export function exerciseAlternatives(s,dayIndex,exerciseId){
  const index=integer(dayIndex,0,6,'dayIndex');
  const day=s.workoutPlan?.days.find(d=>d.dayIndex===index),exercise=day?.exercises.find(e=>e.id===exerciseId);
  if(!exercise)throw apiError('EXERCISE_NOT_IN_DAY','Exercise is not scheduled in the specified workout day.',{status:400});
  const primary=primaryRegions(exercise);
  const prefs=s.onboarding?.workoutPrefs||{};
+ const injuries=prefs.injuries||[];
+ const originalUnsafe=!isFriendlyForInjuries(exercise,injuries,s.profile);
  const usedIds=day.exercises.map(e=>e.id);
  const fitsTime=e=>{
   const next={...day,exercises:day.exercises.map(x=>x===exercise?{...e,sets:exercise.sets,repMax:exercise.repMax,restSeconds:exercise.restSeconds}:x)};
   return estimatedSessionMinutes(next)<=(day.duration??prefs.sessionDuration??45);
  };
+ const rankAndFormat=(list,isSafety)=>list
+  .map(cand=>{
+   const {matchScore,swapReasonCode}=scoreAlternativeBiomechanics(exercise,cand,isSafety);
+   return {...cand,matchScore,swapReasonCode};
+  })
+  .sort((a,b)=>b.matchScore-a.matchScore||score(a,day.location)-score(b,day.location)||a.id.localeCompare(b.id))
+  .slice(0,6);
  const samePattern=candidates(exercise.pattern,prefs,day.location,usedIds,s.profile)
   .filter(e=>primary.length>0&&primary.every(r=>primaryRegions(e).includes(r)))
   .filter(fitsTime);
- if(samePattern.length)return samePattern.slice(0,6);
+ if(samePattern.length)return rankAndFormat(samePattern,originalUnsafe);
  // If the original exercise is unsafe due to an INJURY_PATTERNS exclusion, relax pattern matching to safe exercises targeting overlapping primary regions.
- const injuries=prefs.injuries||[];
- if(!isFriendlyForInjuries(exercise,injuries,s.profile)){
+ if(originalUnsafe){
   const excluded=new Set(usedIds);
   const safeRegionMatches=catalog.exercises
    .filter(e=>e.modality==='strength'&&['weight_reps','bodyweight_reps'].includes(e.tracking)&&(prefs.fitnessLevel==='advanced'||e.difficulty!=='advanced')&&(prefs.fitnessLevel!=='beginner'||e.difficulty==='beginner')&&!excluded.has(e.id)&&equipmentAllowed(e,prefs,day.location)&&isFriendlyForInjuries(e,injuries,s.profile))
    .filter(e=>primary.some(r=>primaryRegions(e).includes(r)))
-   .filter(fitsTime)
-   .sort((a,b)=>score(a,day.location)-score(b,day.location)||a.id.localeCompare(b.id));
-  return safeRegionMatches.slice(0,6);
+   .filter(fitsTime);
+  return rankAndFormat(safeRegionMatches,true);
  }
  return [];
 }

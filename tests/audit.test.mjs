@@ -179,7 +179,7 @@ test('AUD-36: omitted or malformed alternative day cannot implicitly select Sund
 });
 test('AUD-37: legacy estimates are recomputed after source side metadata is restored',async()=>{
  const {catalog}=await import('../server/workouts.mjs');const {ensureTrainingState}=await import('../server/training-state.mjs');
- const s=clone();s.workoutPlan=workoutPlan({...draft,fitnessLevel:'intermediate',sessionDuration:20});const day=s.workoutPlan.days[0],source=catalog.exercises.find(e=>e.name==='Dumbbell Side Squat');assert.ok(source);
+ const s=clone();s.workoutPlan=workoutPlan({...draft,fitnessLevel:'intermediate',sessionDuration:20});const day=s.workoutPlan.days[0],source=catalog.exercises.find(e=>e.laterality==='unilateral'&&e.loadMode==='external');assert.ok(source);
  day.exercises[0]={...source,sets:3,repMin:8,repMax:12,rir:2,restSeconds:120};delete day.exercises[0].laterality;day.estimatedMinutes=estimatedSessionMinutes(day);
  const before=day.estimatedMinutes;ensureTrainingState(s);assert.ok(day.estimatedMinutes>before);assert.equal(day.estimatedMinutes,estimatedSessionMinutes(day));assert.ok(s.workoutPlan.warnings.some(w=>/time budget|unilateral/i.test(w)));
 });

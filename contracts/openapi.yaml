@@ -504,10 +504,11 @@ paths:
   /v1/exercises:
     get:
       operationId: listExercises
-      summary: Search and filter the 868 OpenExerciseDB catalog
+      summary: Search and filter the 588 licensed MoveKit exercise catalog (100% HD video, WebP poster, and coaching cues)
       parameters:
         - name: q
           in: query
+          description: Search across English name, Arabic name, aliases (e.g. RDL, OHP), and MoveKit tags
           schema:
             type: string
         - name: muscle
@@ -518,6 +519,23 @@ paths:
           in: query
           schema:
             type: string
+        - name: modality
+          in: query
+          schema:
+            type: string
+            enum: [strength, cardio, mobility, stretch, plyometric]
+        - name: difficulty
+          in: query
+          schema:
+            type: string
+            enum: [beginner, intermediate, advanced]
+        - name: implementsMax
+          in: query
+          description: Filter exercises requiring at most N implements (e.g. 1 for single-dumbbell home training)
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 2
         - name: offset
           in: query
           schema:
@@ -526,7 +544,7 @@ paths:
             default: 0
       responses:
         "200":
-          description: Paginated exercises (30 per page)
+          description: Paginated exercises (30 per page) with full MoveKit metadata and coachingCues
           content:
             application/json:
               schema:
@@ -2629,6 +2647,23 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/workouts/active-recovery:
+    get:
+      operationId: getActiveRecoverySession
+      summary: Compose a safe 8-10 minute MoveKit mobility and stretch session targeting muscles trained in the last 48 hours or showing elevated soreness
+      responses:
+        "200":
+          description: Personalized active recovery session (countsTowardVolume is false; respects pain regions and clinical safety)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope"
+        "403":
+          description: Active health_data_processing consent required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/progress/photos/analyze-diff:
     post:
       operationId: analyzeProgressPhotoDiff
@@ -3386,6 +3421,7 @@ components:
             - adaptation
             - timezone
             - notification_preferences
+            - voice_coaching_preferences
             - coaching_feedback
             - coaching_decision
             - coaching_outcome

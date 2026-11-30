@@ -21,7 +21,9 @@ import {
   isFriendlyForInjuries,
   equipmentAllowed,
   estimatedSessionMinutes,
-  weeklySetTotals
+  weeklySetTotals,
+  computeWeeklyVolumeBreakdown,
+  compactWorkoutExercise
 } from './workouts.mjs';
 import { enrichExercise } from './workouts-insights.mjs';
 import { forkWorkout } from './training-state.mjs';
@@ -126,7 +128,7 @@ function parseCustomWorkoutDays(body, s) {
       const rir = item.rir == null ? 2 : number(item.rir, 0, 5, 'rir');
       const restSeconds = integer(item.restSeconds ?? 90, 15, 300, 'restSeconds');
       exercises.push({
-        ...ex,
+        ...compactWorkoutExercise(ex),
         regions: muscleRegions(ex),
         sets,
         repMin,
@@ -256,6 +258,7 @@ export function validateCustomWorkoutPlan(s, body = {}) {
     estimatedMinutesPerDay,
     conflicts,
     weeklyMuscleVolume,
+    weeklyVolumeBreakdown: computeWeeklyVolumeBreakdown(days),
     imbalanceWarnings,
     days
   };
@@ -319,6 +322,7 @@ export function applySaveCustomWorkoutPlan(s, p = {}, now = clockNow()) {
     acknowledgedConflictExerciseIds: [...acknowledged],
     days: validation.days,
     weeklySets: weeklySetTotals(validation.days),
+    weeklyVolumeBreakdown: computeWeeklyVolumeBreakdown(validation.days),
     warnings: validation.imbalanceWarnings.map(w => w.message),
     warningCodes: [...new Set(validation.imbalanceWarnings.map(w => w.code))],
     created_at: isoNow()

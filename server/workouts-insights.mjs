@@ -110,22 +110,35 @@ const byExerciseId = new Map(catalog.exercises.map(e => [e.id, e]));
 
 export function enrichExercise(e) {
   if (!e) return null;
-  const meta = exercisesI18n.exercises[e.id] || {};
+  const base = byExerciseId.get(e.id) || {};
+  const merged = { ...base, ...e };
+  const meta = exercisesI18n.exercises[merged.id] || {};
   return {
-    ...e,
+    ...merged,
     nameAr: meta.nameAr || null,
-    instructionsEn: meta.instructionsEn || (e.description ? [e.description] : []),
+    implementsNeeded: merged.implementsNeeded ?? null,
+    aliases: Array.isArray(merged.aliases) ? merged.aliases : [],
+    tags: Array.isArray(merged.tags) ? merged.tags : [],
+    useCases: Array.isArray(merged.useCases) ? merged.useCases : [],
+    shortDescriptionEn: meta.shortDescriptionEn || merged.description || null,
+    shortDescriptionAr: meta.shortDescriptionAr || null,
+    benefitsEn: Array.isArray(meta.benefitsEn) ? meta.benefitsEn : [],
+    benefitsAr: Array.isArray(meta.benefitsAr) ? meta.benefitsAr : [],
+    instructionsEn: meta.instructionsEn || (merged.description ? [merged.description] : []),
     instructionsAr: meta.instructionsAr || [],
     commonMistakesEn: meta.commonMistakesEn || [],
     commonMistakesAr: meta.commonMistakesAr || [],
-    mediaUrl: meta.mediaUrl ?? null,
-    thumbnailUrl: meta.thumbnailUrl ?? null
+    coachingCues: meta.coachingCues || null,
+    mediaUrl: meta.mediaUrl ?? merged.mediaUrl ?? null,
+    thumbnailUrl: meta.thumbnailUrl ?? merged.thumbnailUrl ?? null
   };
 }
 
 export function matchesExerciseQuery(e, qLower) {
   if (!qLower) return true;
   if (e.name.toLowerCase().includes(qLower)) return true;
+  if (Array.isArray(e.aliases) && e.aliases.some(a => String(a).toLowerCase().includes(qLower))) return true;
+  if (Array.isArray(e.tags) && e.tags.some(t => String(t).toLowerCase().includes(qLower))) return true;
   const ar = exercisesI18n.exercises[e.id]?.nameAr;
   return Boolean(ar && ar.toLowerCase().includes(qLower));
 }

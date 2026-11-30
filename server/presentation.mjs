@@ -2,7 +2,9 @@ import {clockNow,isoNow} from './clock.mjs';
 import {assertDietDay} from '../diet-patterns.mjs';
 import {nutritionQualityIssues} from '../planner-core.mjs';
 import {progressSummary,dailyWaterTarget} from './coaching.mjs';
+import {resolveVoiceCoachingState} from './coaching-settings.mjs';
 import {workoutSafetyIssues,scheduledSessions} from './workouts.mjs';
+import {summarizeActiveRecoveryForBootstrap} from './workout-sessions-composer.mjs';
 import {accountRecovery} from './recovery.mjs';
 import {deriveSyncDeltas} from './store.mjs';
 import {dayTotals} from './food.mjs';
@@ -69,6 +71,7 @@ export const present=s=>{
   planQuality:plan?.days.flatMap(d=>nutritionQualityIssues(d.summary,d.targets||plan.targets).map(message=>({date:d.date,message})))||[],
   scheduledSessions:scheduledSessions(s,currDate),
   progressSummary:progressSummary(s),
+  voiceCoaching:resolveVoiceCoachingState(s),
   recovery:{...ready,progressionAllowed:ready.progressionAllowed&&!parqBlocked&&!needsHealth&&!needsSchedule}
  };
 };
@@ -154,6 +157,7 @@ export const presentBootstrap=(s,extras={})=>{
   plansGenerated:(s.plans||[]).length,
   adaptationsAccepted:(s.adaptations||[]).filter(a=>a.status==='accepted').length
  };
+ const activeRecoverySummary=summarizeActiveRecoveryForBootstrap(s,clockNow());
  return {
   schemaVersion:s.schemaVersion||3,
   revision:s.revision,
@@ -176,8 +180,8 @@ export const presentBootstrap=(s,extras={})=>{
   preferences:s.preferences?{...s.preferences,dashboardDensity,region:resolvedRegion,region_id:resolvedRegion,unitSystem:resolvedUnitSystem,unit_system:resolvedUnitSystem}:null,
   consents:extras.consents||[],
   cycleState,
-  coachingPause:s.coachingPause||null,
-  todayWorkoutOverride:s.todayWorkoutOverrides?.[currDate]||null,
+  ...(s.coachingPause?{coachingPause:s.coachingPause}:{}),
+  ...(s.todayWorkoutOverrides?.[currDate]?{todayWorkoutOverride:s.todayWorkoutOverrides[currDate]}:{}),
   newlyUnlockedBadges:extras.newlyUnlockedBadges||[],
   eligibility:buildEligibilityStatusBlock(needsHealth,parqBlocked,needsSchedule),
   ...(calibrationMetadata?{calibrationMetadata}:{}),
@@ -232,11 +236,12 @@ export const presentBootstrap=(s,extras={})=>{
    latestWeight,
    fastingState:compactFastingState,
    ramadanMode:fastingRamadanMode,
-   seasonalContext:fastingSeasonalContext,
+   ...(fastingSeasonalContext?{seasonalContext:fastingSeasonalContext}:{}),
    cycleState,
-   maternalContext,
+   ...(maternalContext?{maternalContext}:{}),
    recovery:{status:safety.length?(ready.status==='stop'?'stop':'hold'):ready.status,reasonCode:safety.length&&ready.status!=='stop'?'WORKOUT_SAFETY_EXCLUSION_HOLD':ready.reasonCode,progressionAllowed:ready.progressionAllowed&&!parqBlocked&&!needsHealth&&!needsSchedule&&!safety.length},
-   scheduledWorkout:todaySched?{...todaySched,status:todaySess?.status||'scheduled'}:null
+   scheduledWorkout:todaySched?{...todaySched,status:todaySess?.status||'scheduled'}:null,
+   ...(activeRecoverySummary.recommendedToday||activeRecoverySummary.blocked?{activeRecovery:activeRecoverySummary}:{})
   },
   streakSummary,
   engagementState,
@@ -245,7 +250,8 @@ export const presentBootstrap=(s,extras={})=>{
   pendingAdaptations:(s.adaptations||[]).filter(a=>a.status==='pending'),
   workoutSafetyIssues:safety,
   entitlements:extras.entitlements||s.entitlements||{tier:'free',status:'none',features:[...FREE_FEATURES]},
-  notificationPreferences:s.notificationPreferences
+  notificationPreferences:s.notificationPreferences,
+  voiceCoaching:(()=>{const vc=resolveVoiceCoachingState(s);return {enabled:vc.enabled,dialect:vc.dialect,resolvedDialect:vc.resolvedDialect};})()
  };
 };
 

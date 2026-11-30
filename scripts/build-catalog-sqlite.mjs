@@ -1,0 +1,307 @@
+#!/usr/bin/env node
+/**
+ * Versioned Offline SQLite + FTS5 Reference Catalog Packager (KAN-127)
+ *
+ * Packages CuraFit's complete bilingual food catalog (3,291 foods & recipes),
+ * 100%-video-backed MoveKit exercise catalog (588 exercises), and 14-region
+ * 2D anatomy metadata into a compact gzipped SQLite FTS5 database
+ * (`catalog-v1.sqlite.gz`) for Cloudflare R2 public CDN distribution.
+ *
+ * Uses Node 24's built-in `node:sqlite` (`DatabaseSync`) with zero native dependencies.
+ */
+
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { DatabaseSync } from 'node:sqlite';
+
+const DIST_ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
+const OUTPUT_DIR = process.env.CATALOG_BUNDLE_OUT_DIR || 'E:\\Workouts videos\\r2-optimized-catalog\\bundles';
+const BUNDLE_FILENAME = 'catalog-v1.sqlite.gz';
+
+import { enrichExercise, enrichMuscleCatalog } from '../server/workouts-insights.mjs';
+import { catalog, primaryRegions, muscleRegions } from '../server/workouts.mjs';
+
+function loadJson(relPath) {
+  return JSON.parse(fs.readFileSync(path.join(DIST_ROOT, relPath), 'utf8'));
+}
+
+function main() {
+  fs.mkdirSync(OUTPUT_DIR, { recursive: true });
+  const rawDbPath = path.join(OUTPUT_DIR, 'catalog-v1.sqlite');
+  const gzPath = path.join(OUTPUT_DIR, BUNDLE_FILENAME);
+  if (fs.existsSync(rawDbPath)) fs.unlinkSync(rawDbPath);
+
+  const foodsIndex = loadJson('data/index.json');
+  const foodsMeta = loadJson('data/meta.json');
+  const muscleCatalog = enrichMuscleCatalog();
+  const regions = muscleCatalog.regions || [];
+
+  const db = new DatabaseSync(rawDbPath);
+  db.exec(`
+    PRAGMA journal_mode = OFF;
+    PRAGMA synchronous = OFF;
+    PRAGMA page_size = 4096;
+
+    CREATE TABLE catalog_meta (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
+
+    CREATE TABLE muscle_regions (
+      id TEXT PRIMARY KEY,
+      name_en TEXT NOT NULL,
+      name_ar TEXT NOT NULL,
+      body_side TEXT NOT NULL,
+      description_en TEXT NOT NULL,
+      description_ar TEXT NOT NULL,
+      exercise_count INTEGER NOT NULL
+    );
+
+    CREATE TABLE exercises (
+      rowid INTEGER PRIMARY KEY AUTOINCREMENT,
+      id TEXT UNIQUE NOT NULL,
+      slug TEXT NOT NULL,
+      name_en TEXT NOT NULL,
+      name_ar TEXT NOT NULL,
+      aliases TEXT NOT NULL,
+      tags TEXT NOT NULL,
+      modality TEXT NOT NULL,
+      pattern TEXT NOT NULL,
+      difficulty TEXT NOT NULL,
+      tracking TEXT NOT NULL,
+      load_mode TEXT NOT NULL,
+      laterality TEXT NOT NULL,
+      mechanic TEXT NOT NULL,
+      implements_needed INTEGER,
+      primary_regions_json TEXT NOT NULL,
+      all_regions_json TEXT NOT NULL,
+      muscles_json TEXT NOT NULL,
+      equipment_json TEXT NOT NULL,
+      equipment_text TEXT NOT NULL,
+      muscles_text TEXT NOT NULL,
+      short_description_en TEXT,
+      short_description_ar TEXT,
+      benefits_en_json TEXT NOT NULL,
+      benefits_ar_json TEXT NOT NULL,
+      use_cases_json TEXT NOT NULL,
+      instructions_en_json TEXT NOT NULL,
+      instructions_ar_json TEXT NOT NULL,
+      common_mistakes_en_json TEXT NOT NULL,
+      common_mistakes_ar_json TEXT NOT NULL,
+      coaching_cues_json TEXT NOT NULL,
+      safe_for_injuries_json TEXT NOT NULL,
+      media_url TEXT NOT NULL,
+      thumbnail_url TEXT NOT NULL,
+      duration_seconds REAL
+    );
+
+    CREATE VIRTUAL TABLE exercises_fts USING fts5(
+      id UNINDEXED,
+      name_en,
+      name_ar,
+      aliases,
+      tags,
+      muscles_text,
+      equipment_text,
+      content='exercises',
+      content_rowid='rowid',
+      tokenize='unicode61 remove_diacritics 2'
+    );
+
+    CREATE TABLE foods (
+      rowid INTEGER PRIMARY KEY AUTOINCREMENT,
+      id TEXT UNIQUE NOT NULL,
+      name_en TEXT NOT NULL,
+      name_ar TEXT NOT NULL,
+      category TEXT NOT NULL,
+      regions_json TEXT NOT NULL,
+      serving_unit TEXT,
+      serving_grams REAL,
+      kcal REAL NOT NULL,
+      protein REAL NOT NULL,
+      carbs REAL NOT NULL,
+      fat REAL NOT NULL,
+      fiber REAL,
+      is_recipe INTEGER NOT NULL,
+      source TEXT NOT NULL
+    );
+
+    CREATE VIRTUAL TABLE foods_fts USING fts5(
+      id UNINDEXED,
+      name_en,
+      name_ar,
+      category,
+      content='foods',
+      content_rowid='rowid',
+      tokenize='unicode61 remove_diacritics 2'
+    );
+  `);
+
+  const insertMeta = db.prepare('INSERT INTO catalog_meta (key, value) VALUES (?, ?)');
+  const insertRegion = db.prepare(`
+    INSERT INTO muscle_regions (id, name_en, name_ar, body_side, description_en, description_ar, exercise_count)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `);
+  const insertExercise = db.prepare(`
+    INSERT INTO exercises (
+      id, slug, name_en, name_ar, aliases, tags, modality, pattern, difficulty,
+      tracking, load_mode, laterality, mechanic, implements_needed,
+      primary_regions_json, all_regions_json, muscles_json, equipment_json,
+      equipment_text, muscles_text,
+      short_description_en, short_description_ar,
+      benefits_en_json, benefits_ar_json, use_cases_json,
+      instructions_en_json, instructions_ar_json,
+      common_mistakes_en_json, common_mistakes_ar_json,
+      coaching_cues_json, safe_for_injuries_json,
+      media_url, thumbnail_url, duration_seconds
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+  const insertFood = db.prepare(`
+    INSERT INTO foods (
+      id, name_en, name_ar, category, regions_json, serving_unit, serving_grams,
+      kcal, protein, carbs, fat, fiber, is_recipe, source
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+
+  db.exec('BEGIN');
+  for (const r of regions) {
+    const rid = r.regionId || r.id;
+    insertRegion.run(
+      rid,
+      r.nameEn || rid,
+      r.nameAr || rid,
+      r.bodySide || 'both',
+      r.descriptionEn || '',
+      r.descriptionAr || '',
+      Number(r.primaryExerciseCount ?? r.exerciseCount ?? 0)
+    );
+  }
+
+  for (const ex of catalog.exercises) {
+    const en = enrichExercise(ex);
+    const primRegs = primaryRegions(ex);
+    const allRegs = muscleRegions(ex);
+    const equipText = (ex.equipment || []).map(e => e.equipment_id).join(' ');
+    const musclesText = [...new Set([...allRegs, ...(ex.muscles || []).map(m => m.muscle_id)])].join(' ');
+    insertExercise.run(
+      ex.id,
+      ex.slug,
+      ex.name,
+      en?.nameAr || ex.name,
+      (ex.aliases || []).join(' | '),
+      (ex.tags || []).join(' | '),
+      ex.modality || 'strength',
+      ex.pattern || 'other',
+      ex.difficulty || 'intermediate',
+      ex.tracking || 'weight_reps',
+      ex.loadMode || 'external',
+      ex.laterality || 'bilateral',
+      ex.mechanic || 'compound',
+      ex.implementsNeeded ?? null,
+      JSON.stringify(primRegs),
+      JSON.stringify(allRegs),
+      JSON.stringify(ex.muscles || []),
+      JSON.stringify(ex.equipment || []),
+      equipText,
+      musclesText,
+      en?.shortDescriptionEn || ex.description || null,
+      en?.shortDescriptionAr || null,
+      JSON.stringify(en?.benefitsEn || []),
+      JSON.stringify(en?.benefitsAr || []),
+      JSON.stringify(ex.useCases || []),
+      JSON.stringify(en?.instructionsEn || []),
+      JSON.stringify(en?.instructionsAr || []),
+      JSON.stringify(en?.commonMistakesEn || []),
+      JSON.stringify(en?.commonMistakesAr || []),
+      JSON.stringify(en?.coachingCues || null),
+      JSON.stringify(ex.safeForInjuries || []),
+      en?.mediaUrl || ex.mediaUrl || '',
+      en?.thumbnailUrl || ex.thumbnailUrl || '',
+      ex.durationSeconds ?? null
+    );
+  }
+
+  for (const f of foodsIndex) {
+    const foodId = String(f.id ?? f.slug ?? '');
+    if (!foodId) continue;
+    const nutrients = f.nutrients || f.per100g || f;
+    insertFood.run(
+      foodId,
+      String(f.name_en || f.nameEn || f.name || foodId),
+      String(f.name_ar || f.nameAr || f.ar || f.name || foodId),
+      String(f.category || f.group || 'general'),
+      JSON.stringify(Array.isArray(f.regions) ? f.regions : []),
+      f.serving_unit || f.servingUnit || 'g',
+      Number(f.serving_grams || f.servingGrams || 100),
+      Number(nutrients.kcal ?? nutrients.energy ?? f.kcal ?? 0),
+      Number(nutrients.protein ?? f.protein ?? 0),
+      Number(nutrients.carbs ?? nutrients.carbohydrates ?? f.carbs ?? 0),
+      Number(nutrients.fat ?? f.fat ?? 0),
+      nutrients.fiber != null ? Number(nutrients.fiber) : null,
+      f.source === 'editorial-estimates' ? 1 : 0,
+      String(f.source || 'reference')
+    );
+  }
+
+  // Populate FTS5 virtual tables from content tables
+  db.exec(`
+    INSERT INTO exercises_fts(exercises_fts) VALUES('rebuild');
+    INSERT INTO foods_fts(foods_fts) VALUES('rebuild');
+  `);
+
+  const metaEntries = {
+    schemaVersion: '2',
+    catalogVersion: catalog.manifest.version,
+    foodCatalogVersion: String(foodsMeta.version || '0.6.0-data.4'),
+    exerciseCount: String(catalog.exercises.length),
+    foodCount: String(foodsIndex.length),
+    regionCount: String(regions.length),
+    mediaBaseUrl: String(catalog.manifest.mediaBaseUrl || 'https://pub-2c247a5ddc9243d291db0b2dfa9d79c9.r2.dev'),
+    builtAt: new Date().toISOString()
+  };
+  for (const [k, v] of Object.entries(metaEntries)) {
+    insertMeta.run(k, v);
+  }
+  db.exec('COMMIT');
+
+  // Verify FTS5 works for both Arabic and English queries before closing
+  const sampleEn = db.prepare("SELECT count(*) AS c FROM exercises_fts WHERE exercises_fts MATCH 'bench'").get();
+  const sampleAr = db.prepare("SELECT count(*) AS c FROM exercises_fts WHERE exercises_fts MATCH 'صدر'").get();
+  const sampleFoodAr = db.prepare("SELECT count(*) AS c FROM foods_fts WHERE foods_fts MATCH 'فول'").get();
+  db.exec('VACUUM');
+  db.close();
+
+  const rawBuf = fs.readFileSync(rawDbPath);
+  const gzBuf = zlib.gzipSync(rawBuf, { level: 9 });
+  fs.writeFileSync(gzPath, gzBuf);
+
+  const sha256 = crypto.createHash('sha256').update(gzBuf).digest('hex');
+  const rawSha256 = crypto.createHash('sha256').update(rawBuf).digest('hex');
+
+  const manifest = {
+    bundleFilename: BUNDLE_FILENAME,
+    bundlePath: gzPath,
+    rawSizeBytes: rawBuf.length,
+    gzipSizeBytes: gzBuf.length,
+    sha256,
+    rawSha256,
+    counts: {
+      regions: regions.length,
+      exercises: catalog.exercises.length,
+      foods: foodsIndex.length
+    },
+    ftsSmokeCheck: {
+      exerciseEnBenchHits: sampleEn.c,
+      exerciseArChestHits: sampleAr.c,
+      foodArFoulHits: sampleFoodAr.c
+    },
+    catalogVersion: catalog.manifest.version,
+    foodCatalogVersion: String(foodsMeta.version || '0.6.0-data.4')
+  };
+  fs.writeFileSync(path.join(OUTPUT_DIR, 'catalog-bundle-manifest.json'), JSON.stringify(manifest, null, 2));
+  console.log(JSON.stringify(manifest, null, 2));
+}
+
+main();

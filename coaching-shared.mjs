@@ -609,11 +609,13 @@ export function buildSpecialistHighlights({
   const exclSet = new Set((excludedGroups || []).map(x => String(x || '').trim()).filter(Boolean));
   const warnSet = new Set((warningCodes || []).map(x => String(x || '').trim()).filter(Boolean));
   const pregnant = isPregnantStatus(maternalStatus);
+  const hasNutrition = serviceTrack !== 'workouts_only';
   const trains = serviceTrack !== 'nutrition_only' && Number(workoutDaysCount) > 0;
+  const hasTrainingDays = trains || Number(workoutDaysCount) > 0;
   const hasBothTracks = serviceTrack === 'nutrition_and_workouts' || serviceTrack === 'both';
 
   // Priority 1: Maternal & Senior safety
-  if (maternalStatus === 'pregnant_t1') {
+  if (hasNutrition && maternalStatus === 'pregnant_t1') {
     push({
       id: 'maternal_t1',
       domain: 'clinical',
@@ -621,7 +623,7 @@ export function buildSpecialistHighlights({
       code: 'PLAN_PREGNANCY_T1_CALIBRATION',
       message: 'First-trimester pregnancy nutrition active: deficit goals are blocked and protein is elevated.'
     });
-  } else if (maternalStatus === 'pregnant_t2') {
+  } else if (hasNutrition && maternalStatus === 'pregnant_t2') {
     push({
       id: 'maternal_t2',
       domain: 'clinical',
@@ -629,7 +631,7 @@ export function buildSpecialistHighlights({
       code: 'PLAN_PREGNANCY_T2_CALIBRATION',
       message: `Second-trimester pregnancy nutrition active: +${CLINICAL_CONSTANTS.PREGNANCY_T2_EXTRA_KCAL} kcal daily allowance and elevated protein applied.`
     });
-  } else if (maternalStatus === 'pregnant_t3') {
+  } else if (hasNutrition && maternalStatus === 'pregnant_t3') {
     push({
       id: 'maternal_t3',
       domain: 'clinical',
@@ -637,7 +639,7 @@ export function buildSpecialistHighlights({
       code: 'PLAN_PREGNANCY_T3_CALIBRATION',
       message: `Third-trimester pregnancy nutrition active: +${CLINICAL_CONSTANTS.PREGNANCY_T3_EXTRA_KCAL} kcal daily allowance and elevated protein applied.`
     });
-  } else if (maternalStatus === 'breastfeeding') {
+  } else if (hasNutrition && maternalStatus === 'breastfeeding') {
     push({
       id: 'maternal_bf',
       domain: 'clinical',
@@ -648,13 +650,15 @@ export function buildSpecialistHighlights({
   }
 
   if (pregnant) {
-    push({
-      id: 'pregnancy_food_safety',
-      domain: 'nutrition',
-      priority: 1,
-      code: 'PLAN_PREGNANCY_FOOD_SAFETY',
-      message: `Pregnancy food safety active: organ meats (liver) are excluded, tuna is capped at <= ${CLINICAL_CONSTANTS.PREGNANCY_TUNA_MAX_WEEKLY_SERVINGS} servings/week for mercury safety, choose pasteurized dairy and thoroughly cooked proteins, and minimum carbohydrate intake is maintained.`
-    });
+    if (hasNutrition) {
+      push({
+        id: 'pregnancy_food_safety',
+        domain: 'nutrition',
+        priority: 1,
+        code: 'PLAN_PREGNANCY_FOOD_SAFETY',
+        message: `Pregnancy food safety active: organ meats (liver) are excluded, tuna is capped at <= ${CLINICAL_CONSTANTS.PREGNANCY_TUNA_MAX_WEEKLY_SERVINGS} servings/week for mercury safety, choose pasteurized dairy and thoroughly cooked proteins, and minimum carbohydrate intake is maintained.`
+      });
+    }
     if (trains) {
       push({
         id: 'pregnancy_workout_safety',
@@ -679,14 +683,16 @@ export function buildSpecialistHighlights({
   // Priority 2: Medical conditions & dietary exclusions
   const hasGlycemic = ['diabetes', 'diabetes_t1', 'diabetes_t2', 'diabetes_type1', 'diabetes_type2', 'insulin_resistance', 'pcos'].some(d => diseaseSet.has(d));
   if (hasGlycemic) {
-    const carbPct = Math.round(CLINICAL_CONSTANTS.DIABETES_MAX_CARB_SHARE * 100);
-    push({
-      id: 'diabetes_sugar_filter',
-      domain: 'nutrition',
-      priority: 2,
-      code: 'HIGHLIGHT_DIABETES_SUGAR_FILTER',
-      message: `Glycemic control active: dates, honey, added sugars, and high-glycemic spikes are filtered out and carbs are capped at ${carbPct}% of calories.`
-    });
+    if (hasNutrition) {
+      const carbPct = Math.round(CLINICAL_CONSTANTS.DIABETES_MAX_CARB_SHARE * 100);
+      push({
+        id: 'diabetes_sugar_filter',
+        domain: 'nutrition',
+        priority: 2,
+        code: 'HIGHLIGHT_DIABETES_SUGAR_FILTER',
+        message: `Glycemic control active: dates, honey, added sugars, and high-glycemic spikes are filtered out and carbs are capped at ${carbPct}% of calories.`
+      });
+    }
     if (trains && ['diabetes', 'diabetes_t1', 'diabetes_t2', 'diabetes_type1', 'diabetes_type2'].some(d => diseaseSet.has(d))) {
       push({
         id: 'diabetes_training_guidance',
@@ -699,14 +705,16 @@ export function buildSpecialistHighlights({
   }
 
   if (diseaseSet.has('hypertension')) {
-    push({
-      id: 'hypertension_sodium',
-      domain: 'nutrition',
-      priority: 2,
-      code: 'PLAN_HYPERTENSION_SODIUM_CEILING',
-      params: [CLINICAL_CONSTANTS.HYPERTENSION_SODIUM_LIMIT_MG],
-      message: `Hypertension safety applied: sodium is limited to ${CLINICAL_CONSTANTS.HYPERTENSION_SODIUM_LIMIT_MG} mg/day and high-sodium options are filtered.`
-    });
+    if (hasNutrition) {
+      push({
+        id: 'hypertension_sodium',
+        domain: 'nutrition',
+        priority: 2,
+        code: 'PLAN_HYPERTENSION_SODIUM_CEILING',
+        params: [CLINICAL_CONSTANTS.HYPERTENSION_SODIUM_LIMIT_MG],
+        message: `Hypertension safety applied: sodium is limited to ${CLINICAL_CONSTANTS.HYPERTENSION_SODIUM_LIMIT_MG} mg/day and high-sodium options are filtered.`
+      });
+    }
     if (trains) {
       push({
         id: 'hypertension_training',
@@ -719,26 +727,46 @@ export function buildSpecialistHighlights({
   }
 
   if (diseaseSet.has('kidney') || diseaseSet.has('kidney_disease')) {
-    push({
-      id: 'kidney_protein_cap',
-      domain: 'clinical',
-      priority: 2,
-      code: 'PLAN_KIDNEY_PROTEIN_CAP',
-      message: `Clinician-guided kidney support active: protein capped at <= ${CLINICAL_CONSTANTS.PROTEIN_CAP_KIDNEY} g/kg, sodium capped at <= ${CLINICAL_CONSTANTS.CKD_SODIUM_LIMIT_MG} mg/day, high-potassium/phosphorus foods filtered, and training volume moderated.`
-    });
+    if (hasNutrition) {
+      push({
+        id: 'kidney_protein_cap',
+        domain: 'clinical',
+        priority: 2,
+        code: 'PLAN_KIDNEY_PROTEIN_CAP',
+        message: `Clinician-guided kidney support active: protein capped at <= ${CLINICAL_CONSTANTS.PROTEIN_CAP_KIDNEY} g/kg, sodium capped at <= ${CLINICAL_CONSTANTS.CKD_SODIUM_LIMIT_MG} mg/day, high-potassium/phosphorus foods filtered, and training volume moderated.`
+      });
+    } else if (trains) {
+      push({
+        id: 'renal_gout_training',
+        domain: 'training',
+        priority: 2,
+        code: 'WORKOUT_RENAL_GOUT_GUIDANCE',
+        message: 'Renal safety guidance active: training volume is capped conservatively; follow your physician\'s personalized daily fluid guidance.'
+      });
+    }
   }
 
   if (diseaseSet.has('gout')) {
-    push({
-      id: 'gout_protection',
-      domain: 'clinical',
-      priority: 2,
-      code: 'PLAN_GOUT_PROTEIN_CAP',
-      message: `Protein capped at <= ${CLINICAL_CONSTANTS.PROTEIN_CAP_GOUT} g/kg with high-purine organ meats, red meat, tuna, and salmon excluded for gout management and elevated hydration.`
-    });
+    if (hasNutrition) {
+      push({
+        id: 'gout_protection',
+        domain: 'clinical',
+        priority: 2,
+        code: 'PLAN_GOUT_PROTEIN_CAP',
+        message: `Protein capped at <= ${CLINICAL_CONSTANTS.PROTEIN_CAP_GOUT} g/kg with high-purine organ meats, red meat, tuna, and salmon excluded for gout management and elevated hydration.`
+      });
+    } else if (trains) {
+      push({
+        id: 'renal_gout_training',
+        domain: 'training',
+        priority: 2,
+        code: 'WORKOUT_RENAL_GOUT_GUIDANCE',
+        message: 'Gout guidance active: training volume is capped conservatively and extra workout-day hydration is enabled.'
+      });
+    }
   }
 
-  if (diseaseSet.has('cholesterol')) {
+  if (hasNutrition && diseaseSet.has('cholesterol')) {
     push({
       id: 'cholesterol_lipids',
       domain: 'nutrition',
@@ -748,7 +776,7 @@ export function buildSpecialistHighlights({
     });
   }
 
-  if (diseaseSet.has('hypothyroid')) {
+  if (hasNutrition && diseaseSet.has('hypothyroid')) {
     push({
       id: 'hypothyroid_ree',
       domain: 'clinical',
@@ -758,7 +786,7 @@ export function buildSpecialistHighlights({
     });
   }
 
-  if (diseaseSet.has('celiac') || allergySet.has('gluten') || exclSet.has('gluten')) {
+  if (hasNutrition && (diseaseSet.has('celiac') || allergySet.has('gluten') || exclSet.has('gluten'))) {
     push({
       id: 'celiac_gluten_free',
       domain: 'nutrition',
@@ -768,7 +796,7 @@ export function buildSpecialistHighlights({
     });
   }
 
-  if (diseaseSet.has('favism')) {
+  if (hasNutrition && diseaseSet.has('favism')) {
     push({
       id: 'favism_filter',
       domain: 'nutrition',
@@ -778,7 +806,7 @@ export function buildSpecialistHighlights({
     });
   }
 
-  if (diseaseSet.has('lactose_intolerance') || allergySet.has('dairy') || exclSet.has('dairy')) {
+  if (hasNutrition && (diseaseSet.has('lactose_intolerance') || allergySet.has('dairy') || exclSet.has('dairy'))) {
     push({
       id: 'lactose_filter',
       domain: 'nutrition',
@@ -788,7 +816,7 @@ export function buildSpecialistHighlights({
     });
   }
 
-  if (diseaseSet.has('ibs')) {
+  if (hasNutrition && diseaseSet.has('ibs')) {
     push({
       id: 'ibs_filter',
       domain: 'nutrition',
@@ -887,7 +915,7 @@ export function buildSpecialistHighlights({
       message: 'Energy safety floor active: calories cannot safely drop lower, so gentle daily movement will support your pace.'
     });
   }
-  if (warnSet.has('PLAN_ABW_PROTEIN_SCALING')) {
+  if (hasNutrition && warnSet.has('PLAN_ABW_PROTEIN_SCALING')) {
     push({
       id: 'abw_protein',
       domain: 'nutrition',
@@ -896,7 +924,7 @@ export function buildSpecialistHighlights({
       message: 'Adjusted Body Weight protein scaling applied to prevent excess protein load while supporting fat loss.'
     });
   }
-  if (warnSet.has('PLAN_UNDERWEIGHT_NUTRIENT_CARE')) {
+  if (hasNutrition && warnSet.has('PLAN_UNDERWEIGHT_NUTRIENT_CARE')) {
     push({
       id: 'underweight_care',
       domain: 'clinical',
@@ -945,7 +973,7 @@ export function buildSpecialistHighlights({
     });
   }
   const restGuides = new Set(restDayWaterTarget?.guidanceCodes || []);
-  if (!isKidney && restGuides.has('KETO_HYDRATION_BONUS')) {
+  if (hasNutrition && !isKidney && restGuides.has('KETO_HYDRATION_BONUS')) {
     push({
       id: 'hydration_keto',
       domain: 'hydration',
@@ -953,7 +981,7 @@ export function buildSpecialistHighlights({
       code: 'KETO_HYDRATION_BONUS',
       message: 'Keto hydration bonus (+500 ml) applied to replenish glycogen-linked fluid and electrolyte loss.'
     });
-  } else if (!isKidney && restGuides.has('HIGH_PROTEIN_HYDRATION_BONUS')) {
+  } else if (hasNutrition && !isKidney && restGuides.has('HIGH_PROTEIN_HYDRATION_BONUS')) {
     push({
       id: 'hydration_high_protein',
       domain: 'hydration',
@@ -961,7 +989,7 @@ export function buildSpecialistHighlights({
       code: 'HIGH_PROTEIN_HYDRATION_BONUS',
       message: 'High-protein hydration bonus (+300 ml) applied to support protein metabolism.'
     });
-  } else if (!isKidney && restGuides.has('LOW_CARB_HYDRATION_BONUS')) {
+  } else if (hasNutrition && !isKidney && restGuides.has('LOW_CARB_HYDRATION_BONUS')) {
     push({
       id: 'hydration_low_carb',
       domain: 'hydration',
@@ -971,7 +999,7 @@ export function buildSpecialistHighlights({
     });
   }
   const trainingMl = Number(workoutDayWaterTarget?.bonuses?.trainingMl || 0);
-  if (trains && trainingMl > 0 && !isKidney) {
+  if (hasTrainingDays && trainingMl > 0 && !isKidney) {
     push({
       id: 'hydration_training_boost',
       domain: 'hydration',
@@ -1022,7 +1050,7 @@ export function normalizeWeekdayDraft(draft) {
 export function onboardingState(state) {
   if (state.profile?.weekdayConvention !== 'js_sunday_0') return state;
   const wp = state.onboarding?.workoutPrefs || {}, convert = d => (Number(d) + 1) % 7;
-  return { ...state, profile: { ...state.profile, weekdayConvention: 'saturday_0', workoutDays: state.profile.workoutDays?.map(convert) }, onboarding: { ...state.onboarding, workoutPrefs: { ...wp, weekdayConvention: 'saturday_0', selectedWorkoutDays: wp.selectedWorkoutDays?.map(convert), dayLocations: wp.dayLocations ? Object.fromEntries(Object.entries(wp.dayLocations).map(([d, p]) => [convert(d), p])) : null } } };
+  return { ...state, profile: { ...state.profile, weekdayConvention: 'saturday_0', workoutDays: state.profile.workoutDays?.map(convert), ...(Array.isArray(state.profile.externalTrainingDays) ? { externalTrainingDays: state.profile.externalTrainingDays.map(convert) } : {}) }, onboarding: { ...state.onboarding, workoutPrefs: { ...wp, weekdayConvention: 'saturday_0', selectedWorkoutDays: wp.selectedWorkoutDays?.map(convert), ...(Array.isArray(wp.externalTrainingDays) ? { externalTrainingDays: wp.externalTrainingDays.map(convert) } : {}), dayLocations: wp.dayLocations ? Object.fromEntries(Object.entries(wp.dayLocations).map(([d, p]) => [convert(d), p])) : null } } };
 }
 
 export const needsScheduleConfirmation = s => !!s.workoutPlan && s.profile?.weekdayConvention !== 'js_sunday_0';
