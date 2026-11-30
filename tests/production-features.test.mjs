@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Miniflare } from 'miniflare';
 import { migrateLocal } from '../scripts/local-migrations.mjs';
+import { localDate } from '../coaching-shared.mjs';
 import cloudflareEntry from '../server/cloudflare-entry.mjs';
 
 const ARABIC_RE = /[\u0600-\u06FF]/;
@@ -1730,11 +1731,12 @@ test('CuraFit Production Suite: OAuth, Onboarding, Nutrition/Workouts, Analytics
         selectedWorkoutDays: [1, 3, 5], healthConfirmed: true,
       }), 400, 'INVALID_BIRTH_DATE');
 
+      const cairoTodayDow = new Date(`${localDate(Date.now(), 'Africa/Cairo')}T12:00:00Z`).getUTCDay();
       const fGen = await okJson(await postCmd(fToken, 0, 'generate', {
         name: 'Salma MG', birthDate: '1996-05-14', sex: 'female', weight: 65, height: 165,
         goal: 'lose', targetWeight: 60, activity: 'light', dietType: 'balanced',
         serviceTrack: 'nutrition_and_workouts', workoutLocation: 'gym_only',
-        selectedWorkoutDays: [new Date().getUTCDay(), (new Date().getUTCDay() + 2) % 7, (new Date().getUTCDay() + 4) % 7],
+        selectedWorkoutDays: [cairoTodayDow, (cairoTodayDow + 2) % 7, (cairoTodayDow + 4) % 7],
         healthConfirmed: true,
       }));
       assert.equal(fGen.profile.birthDate, '1996-05-14');
@@ -1820,7 +1822,8 @@ test('CuraFit Production Suite: OAuth, Onboarding, Nutrition/Workouts, Analytics
       const wpEnriched = await okJson(await call(`/v1/workout-plans/${encodeURIComponent(wpId)}`, { headers: fHdr }));
       assert.ok(wpEnriched.days[0].exercises[0].nameAr);
       const todayDayIndex = new Date(`${todayDate}T12:00:00Z`).getUTCDay();
-      const day0 = wpEnriched.days.find((d) => d.dayIndex === todayDayIndex) || wpEnriched.days[0];
+      const day0 = wpEnriched.days.find((d) => d.dayIndex === todayDayIndex);
+      assert.ok(day0, 'Active workout plan must include todayDate weekday in Africa/Cairo timezone');
       for (const ex of day0.exercises) {
         fRev = (await okJson(await postCmd(fToken, fRev, 'workout', {
           date: todayDate, dayIndex: day0.dayIndex, exerciseId: ex.id,
@@ -1835,8 +1838,16 @@ test('CuraFit Production Suite: OAuth, Onboarding, Nutrition/Workouts, Analytics
       assert.equal(exLogs.total, 1);
       assert.equal(exLogs.items[0].exerciseId, day0.exercises[0].id);
 
-      const restDayDate = new Date(Date.parse(`${todayDate}T12:00:00Z`) + 86400000).toISOString().slice(0, 10);
+      const scheduledDaySet = new Set(wpEnriched.days.map((d) => d.dayIndex));
+      const nextWeekDates = Array.from({ length: 6 }, (_, i) => new Date(Date.parse(`${todayDate}T12:00:00Z`) + (i + 1) * 86400000).toISOString().slice(0, 10));
+      const restDayDate = nextWeekDates.find((d) => !scheduledDaySet.has(new Date(`${d}T12:00:00Z`).getUTCDay()));
+      const occupiedDayDate = nextWeekDates.find((d) => scheduledDaySet.has(new Date(`${d}T12:00:00Z`).getUTCDay()));
+      assert.ok(restDayDate && occupiedDayDate);
       await errJson(await postCmd(fToken, fRev, 'reschedule', { dayIndex: day0.dayIndex, toDate: restDayDate }, { minimal: true }), 409, 'SESSION_ALREADY_COMPLETED');
+      await errJson(await postCmd(fToken, fRev, 'reschedule', { dayIndex: day0.dayIndex, toDate: occupiedDayDate }, { minimal: true }), 409, 'SESSION_ALREADY_COMPLETED');
+      const nextScheduledDayIndex = new Date(`${occupiedDayDate}T12:00:00Z`).getUTCDay();
+      await errJson(await postCmd(fToken, fRev, 'reschedule', { dayIndex: nextScheduledDayIndex, toDate: occupiedDayDate }, { minimal: true }), 400, 'RESCHEDULE_DATE_UNCHANGED');
+      await errJson(await postCmd(fToken, fRev, 'reschedule', { dayIndex: nextScheduledDayIndex, toDate: todayDate }, { minimal: true }), 409, 'RESCHEDULE_DAY_OCCUPIED');
       const splitRev = await okJson(await call('/v1/workouts/split-review', { headers: fHdr }));
       assert.equal(splitRev.due, false);
       assert.equal(splitRev.code, 'SPLIT_REVIEW_NOT_DUE');
