@@ -1,8 +1,110 @@
 // Workouts services: Exercise & Muscle i18n enrichment (868 exercises + 69 muscles) and PR computation
 import exercisesI18n from '../data/exercises-i18n.json' with { type: 'json' };
-import { catalog } from './workouts.mjs';
+import { MUSCLE_REGIONS } from '../coaching-shared.mjs';
+import { catalog, regionForMuscle, primaryRegions } from './workouts.mjs';
 import { workingSetsOf } from './training-state.mjs';
 import { usesKg } from '../exercise-load.mjs';
+
+const ANATOMY_2D_REGION_META = Object.freeze({
+  chest: {
+    nameEn: 'Chest',
+    nameAr: 'الصدر',
+    bodySide: 'front',
+    descriptionEn: 'Pectoralis major and minor; drives horizontal pushing, pressing, and arm adduction.',
+    descriptionAr: 'عضلات الصدر الكبرى والصغرى؛ مسؤولة عن الدفع الأفقي والضم للأمام.'
+  },
+  back: {
+    nameEn: 'Upper & Mid Back',
+    nameAr: 'الظهر العلوي والأوسط',
+    bodySide: 'back',
+    descriptionEn: 'Lats, rhomboids, and mid/upper traps; powers pulling strength, scapular stability, and posture.',
+    descriptionAr: 'عضلات اللاتس والرومبويد والترابيس؛ مسؤولة عن السحب واستقرار لوح الكتف واستقامة القوام.'
+  },
+  lower_back: {
+    nameEn: 'Lower Back',
+    nameAr: 'أسفل الظهر',
+    bodySide: 'back',
+    descriptionEn: 'Erector spinae and spinal stabilizers; supports hip hinging and neutral spine integrity.',
+    descriptionAr: 'العضلات الناصبة للعمود الفقري؛ تحمي استقامة الظهر أثناء الثني والرفع.'
+  },
+  shoulders: {
+    nameEn: 'Shoulders',
+    nameAr: 'الأكتاف',
+    bodySide: 'both',
+    descriptionEn: 'Anterior, lateral, and posterior deltoids plus rotator cuff; enables overhead pressing and arm elevation.',
+    descriptionAr: 'الدالية الأمامية والجانبية والخلفية؛ مسؤولة عن الدفع العلوي وحركة الذراع في كل الاتجاهات.'
+  },
+  biceps: {
+    nameEn: 'Biceps',
+    nameAr: 'البايسبس',
+    bodySide: 'front',
+    descriptionEn: 'Biceps brachii and brachialis; drives elbow flexion and forearm supination.',
+    descriptionAr: 'العضلة ذات الرأسين الأمامية للذراع؛ مسؤولة عن ثني الكوع وسحب الأوزان.'
+  },
+  triceps: {
+    nameEn: 'Triceps',
+    nameAr: 'الترايسبس',
+    bodySide: 'back',
+    descriptionEn: 'Long, lateral, and medial heads; extends the elbow and locks out pressing movements.',
+    descriptionAr: 'العضلة ذات الثلاث رؤوس خلف الذراع؛ مسؤولة عن فرد الكوع وتثبيت تمارين الدفع.'
+  },
+  forearms: {
+    nameEn: 'Forearms',
+    nameAr: 'الساعدان',
+    bodySide: 'both',
+    descriptionEn: 'Wrist flexors, extensors, and brachioradialis; builds grip strength and wrist stability.',
+    descriptionAr: 'عضلات الساعد والقبضة؛ تعزز قوة المسكة وثبات الرسغ في تمارين السحب والحمل.'
+  },
+  abs: {
+    nameEn: 'Abs & Core',
+    nameAr: 'البطن والجذع',
+    bodySide: 'front',
+    descriptionEn: 'Rectus abdominis, obliques, and transverse abdominis; stabilizes the trunk and transfers force.',
+    descriptionAr: 'عضلات البطن المستقيمة والمائلة والعميقة؛ تثبت الجذع وتنقل القوة بين الجزء العلوي والسفلي.'
+  },
+  glutes: {
+    nameEn: 'Glutes',
+    nameAr: 'الأرداف',
+    bodySide: 'back',
+    descriptionEn: 'Gluteus maximus, medius, and minimus; powers hip extension, squatting, sprinting, and pelvic stability.',
+    descriptionAr: 'العضلات الألوية الكبرى والمتوسطة؛ مسؤولة عن فرد الحوض والقوة السفلية وتوازن الحوض.'
+  },
+  quadriceps: {
+    nameEn: 'Quadriceps',
+    nameAr: 'الفخذ الأمامي',
+    bodySide: 'front',
+    descriptionEn: 'Four anterior thigh muscles; drives knee extension in squats, lunges, and step-ups.',
+    descriptionAr: 'العضلة رباعية الرؤوس أمام الفخذ؛ مسؤولة عن فرد الركبة في السكوات واللانجز.'
+  },
+  hamstrings: {
+    nameEn: 'Hamstrings',
+    nameAr: 'الفخذ الخلفي',
+    bodySide: 'back',
+    descriptionEn: 'Posterior thigh muscles; powers hip hinging, knee flexion, and knee joint protection.',
+    descriptionAr: 'عضلات الفخذ الخلفية؛ مسؤولة عن ثني الركبة وفرد الحوض وحماية مفصل الركبة.'
+  },
+  calves: {
+    nameEn: 'Calves',
+    nameAr: 'السمانة',
+    bodySide: 'back',
+    descriptionEn: 'Gastrocnemius and soleus; drives ankle plantar flexion for walking, running, and jumping.',
+    descriptionAr: 'عضلات الساق الخلفية؛ مسؤولة عن دفع القدم وثبات الكاحل أثناء المشي والجري.'
+  },
+  hips: {
+    nameEn: 'Hips & Adductors',
+    nameAr: 'الحوض والضامة',
+    bodySide: 'front',
+    descriptionEn: 'Hip flexors, adductors, and abductors; supports lateral stability and full lower-body mobility.',
+    descriptionAr: 'عضلات ثني الحوض والضامة؛ تدعم الثبات الجانبي والمرونة الحركية للجزء السفلي.'
+  },
+  neck: {
+    nameEn: 'Neck & Upper Traps',
+    nameAr: 'الرقبة والعلوي',
+    bodySide: 'both',
+    descriptionEn: 'Cervical stabilizers and upper trapezius; supports head posture and shoulder elevation.',
+    descriptionAr: 'عضلات الرقبة والترابيس العلوية؛ تدعم ثبات الرأس ورفع الكتفين.'
+  }
+});
 
 const byExerciseId = new Map(catalog.exercises.map(e => [e.id, e]));
 
@@ -38,10 +140,32 @@ export function enrichMuscleCatalog() {
   }
   const items = (catalog.muscles || []).map(m => ({
     ...m,
+    region: regionForMuscle(m.id),
     nameEn: exercisesI18n.muscles[m.id]?.nameEn || m.name || m.id,
     nameAr: exercisesI18n.muscles[m.id]?.nameAr || null
   }));
-  return { items, translations: bilingualTranslations };
+  const primaryCounts = Object.fromEntries(Object.keys(MUSCLE_REGIONS).map(r => [r, 0]));
+  for (const ex of catalog.exercises || []) {
+    for (const r of primaryRegions(ex)) {
+      if (Object.hasOwn(primaryCounts, r)) primaryCounts[r]++;
+    }
+  }
+  const regions = Object.keys(MUSCLE_REGIONS).map(regionId => {
+    const meta = ANATOMY_2D_REGION_META[regionId] || {
+      nameEn: MUSCLE_REGIONS[regionId],
+      nameAr: MUSCLE_REGIONS[regionId],
+      bodySide: 'both',
+      descriptionEn: `${MUSCLE_REGIONS[regionId]} muscle group.`,
+      descriptionAr: MUSCLE_REGIONS[regionId]
+    };
+    return {
+      regionId,
+      ...meta,
+      primaryExerciseCount: primaryCounts[regionId] || 0,
+      muscleIds: items.filter(m => m.region === regionId).map(m => m.id)
+    };
+  });
+  return { items, translations: bilingualTranslations, regions };
 }
 
 export function computeWorkoutPrs(s, { since = null, exerciseId = null } = {}) {

@@ -2106,6 +2106,65 @@
         "clientId"
       ],
       "retryable": false
+    },
+    "CUSTOM_RECIPE_NOT_FOUND": {
+      "httpStatus": 404,
+      "message": "Custom recipe was not found.",
+      "params": [
+        "customRecipeId"
+      ],
+      "retryable": false
+    },
+    "CUSTOM_WORKOUT_INVALID": {
+      "httpStatus": 400,
+      "message": "Custom workout split days or exercise entries are invalid.",
+      "params": [
+        "dayIndex",
+        "exerciseId"
+      ],
+      "retryable": false
+    },
+    "WORKOUT_CUSTOM_MATERNAL_BLOCKED": {
+      "httpStatus": 422,
+      "message": "One or more selected exercises are contraindicated during pregnancy and must be replaced with maternal-safe alternatives.",
+      "params": [
+        "count",
+        "exerciseIds"
+      ],
+      "retryable": false
+    },
+    "WORKOUT_CUSTOM_INJURY_CONFLICT": {
+      "httpStatus": 409,
+      "message": "One or more selected exercises conflict with your declared safety profile; replace them with safe alternatives or confirm them explicitly.",
+      "params": [
+        "count",
+        "exerciseIds"
+      ],
+      "retryable": false
+    },
+    "CUSTOM_MEAL_INVALID": {
+      "httpStatus": 400,
+      "message": "Custom meal plan slots or item selections are invalid.",
+      "params": [
+        "slot"
+      ],
+      "retryable": false
+    },
+    "CUSTOM_MEAL_CLINICAL_BLOCKED": {
+      "httpStatus": 422,
+      "message": "One or more chosen foods conflict with your declared medical conditions or allergies and must be replaced before saving.",
+      "params": [
+        "count"
+      ],
+      "retryable": false
+    },
+    "CUSTOM_MEAL_PLAN_INFEASIBLE": {
+      "httpStatus": 422,
+      "message": "Your selected dishes do not meet minimum safe calorie, protein, or sodium limits. Enable gap fill or add balanced dishes.",
+      "params": [
+        "count"
+      ],
+      "retryable": false
     }
   }
 }

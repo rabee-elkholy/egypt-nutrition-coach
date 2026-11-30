@@ -371,11 +371,13 @@ test('KAN-116 P2 & P3: locale normalization (en-* -> en, ar-* -> ar), bilingual 
   assert.equal(isFastingFoodHydrationSuppressed(ifAcc, '14:00', today()), false);
 });
 
-test('KAN-116 P4 & Bootstrap Addendum: Value-Peak Freemium limits and additive bootstrap DTO fields', () => {
-  assert.ok(FREE_FEATURES.includes('standard_plan_renewals'));
-  assert.equal(FREE_LIMITS.barcodeScansDailyLimit, 3);
-  assert.equal(FREE_LIMITS.mealCaptureMonthlyLimit, 3);
-  assert.equal(FREE_LIMITS.specialistConsultationMonthlyLimit, 5);
+test('KAN-116 P4 & Bootstrap Addendum: Sustainable Freemium v2 limits and additive bootstrap DTO fields', () => {
+  assert.ok(!FREE_FEATURES.includes('standard_plan_renewals'));
+  assert.ok(FREE_FEATURES.includes('anatomy_2d_explorer'));
+  assert.equal(FREE_LIMITS.weeklyBarcodeScansLimit, 3);
+  assert.equal(FREE_LIMITS.mealCaptureLifetimeLimit, 3);
+  assert.equal(FREE_LIMITS.specialistConsultationLifetimeLimit, 3);
+  assert.equal(FREE_LIMITS.photoDiffStarterLimit, 0);
 
   const s = generate(empty(), { ...BASE_USER, batchPrepMode: true }, 'p4-boot');
   const boot = presentBootstrap(s);

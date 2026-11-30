@@ -2681,6 +2681,69 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SuccessEnvelope"
+  /v1/workout-plans/custom/validate:
+    post:
+      operationId: validateCustomWorkoutPlan
+      summary: Validate a user-built custom weekly workout split against injuries, maternal/senior safety, and 14-region MEV/MAV volume balance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [days]
+              properties:
+                name: { type: string, maxLength: 80 }
+                days:
+                  type: array
+                  minItems: 1
+                  maxItems: 7
+                  items: { type: object }
+      responses:
+        "200":
+          description: Validation summary with conflicts, safe alternatives, and 14-region MEV/MAV analysis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "403":
+          description: Active health_data_processing consent required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /v1/plans/custom-builder/preview:
+    post:
+      operationId: previewCustomHybridMealPlan
+      summary: Preview a hybrid meal plan built from user household dishes with portion balancing, optional gap filling, and live clinical/allergy guards (1 day Free, 7 days Pro)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [slots]
+              properties:
+                slots: { type: object }
+                autoFillGaps: { type: boolean }
+                startDate: { type: string, format: date }
+      responses:
+        "200":
+          description: Solved preview days, clinical warnings with safe swaps, and gap summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "403":
+          description: Active health_data_processing consent required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /v1/progress/photos/analyses/{analysisId}:
     delete:
       operationId: deletePhotoAnalysis
@@ -3309,6 +3372,8 @@ components:
             - session
             - session_delete
             - replace_exercise
+            - save_custom_workout_plan
+            - commit_custom_meal_plan
             - ad_hoc_exercise
             - open_workout_session
             - workout_ui_mode

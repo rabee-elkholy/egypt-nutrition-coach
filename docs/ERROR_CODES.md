@@ -354,3 +354,10 @@ Generated automatically from [`contracts/error-codes.json`](../contracts/error-c
 | `INVALID_BATCH_ENVELOPE` | `400` | No | — | Batch command body must include integer baseRevision >= 0 and commands array (1 to 25 items). |
 | `INVALID_CLIENT_ID` | `400` | No | `field` | clientId must be 1 to 64 URL-safe alphanumeric, underscore, or hyphen characters. |
 | `DUPLICATE_CLIENT_ID` | `409` | No | `clientId` | An entry with the provided clientId already exists. |
+| `CUSTOM_RECIPE_NOT_FOUND` | `404` | No | `customRecipeId` | Custom recipe was not found. |
+| `CUSTOM_WORKOUT_INVALID` | `400` | No | `dayIndex`, `exerciseId` | Custom workout split days or exercise entries are invalid. |
+| `WORKOUT_CUSTOM_MATERNAL_BLOCKED` | `422` | No | `count`, `exerciseIds` | One or more selected exercises are contraindicated during pregnancy and must be replaced with maternal-safe alternatives. |
+| `WORKOUT_CUSTOM_INJURY_CONFLICT` | `409` | No | `count`, `exerciseIds` | One or more selected exercises conflict with your declared safety profile; replace them with safe alternatives or confirm them explicitly. |
+| `CUSTOM_MEAL_INVALID` | `400` | No | `slot` | Custom meal plan slots or item selections are invalid. |
+| `CUSTOM_MEAL_CLINICAL_BLOCKED` | `422` | No | `count` | One or more chosen foods conflict with your declared medical conditions or allergies and must be replaced before saving. |
+| `CUSTOM_MEAL_PLAN_INFEASIBLE` | `422` | No | `count` | Your selected dishes do not meet minimum safe calorie, protein, or sodium limits. Enable gap fill or add balanced dishes. |

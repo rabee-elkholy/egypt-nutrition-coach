@@ -18,6 +18,8 @@ import {localDate,dateOffset,dateForLog as validateLogDate,validDate,validTimeZo
 import {saveCustomRecipe,deleteCustomRecipe,logCardioSession,deleteCardioSession,dailyCardioMinutes,updateCycleSettings,logCycleEntry,computeCycleState} from './wellness-tools.mjs';
 import {applyDiningOutLog,applyPostFeastRebalance} from './dining-out.mjs';
 import {applyOpenWorkoutSession} from './workouts-adaptive-sessions.mjs';
+import {applySaveCustomWorkoutPlan} from './custom-workout-builder.mjs';
+import {applyCommitCustomMealPlan} from './custom-meal-builder.mjs';
 import {apiError} from '../coaching-error.mjs';
 
 const userTz=s=>s?.profile?.timezone||clockTimeZone()||'Africa/Cairo';
@@ -1378,6 +1380,10 @@ export function command(input,action,p){
   if(session.actualSets){session.duration=p.duration==null||p.duration===''?null:number(p.duration,1,240,'duration');session.rpe=p.rpe==null||p.rpe===''?null:number(p.rpe,0,10,'rpe');session.metricsSource='user_report';}
   else{session.duration=null;session.rpe=null;}
   s.sessions=s.sessions.filter(x=>!(x.date===date&&x.dayIndex===dayIndex&&x.planId===s.workoutPlan.id));s.sessions.push(session);
+ }else if(action==='save_custom_workout_plan'){
+  applySaveCustomWorkoutPlan(s,p,clockNow());
+ }else if(action==='commit_custom_meal_plan'){
+  applyCommitCustomMealPlan(s,p,clockNow());
  }else if(action==='replace_exercise'){
   if(hasActiveParqRedFlag(s))throw apiError('PARQ_CLEARANCE_REQUIRED','Physician clearance is required before workout modifications after a positive PAR-Q screening response.',{status:422});
   const alternatives=exerciseAlternatives(s,p.dayIndex,p.exerciseId),choice=alternatives.find(e=>e.id===p.alternativeId);if(!choice)throw apiError('EXERCISE_ALTERNATIVE_INVALID','Alternative exercise is incompatible with movement pattern, injuries, or equipment.',{status:400});

@@ -132,8 +132,7 @@ export const presentBootstrap=(s,extras={})=>{
    targetCups:dt.targetCups,
    targetLiters:dt.liters,
    targetMl:dt.targetMl,
-   boostMl:dt.boostMl,
-   boostReason:dt.boostReason
+   ...(dt.boostMl?{boostMl:dt.boostMl,boostReason:dt.boostReason}:{})
   };
  }
  const mat=s.profile?.maternalStatus||'none';

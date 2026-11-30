@@ -47,8 +47,10 @@ export function getPantryAlternatives(s, body = {}) {
     meal = found.meal;
   } else {
     const slot = ['breakfast', 'lunch', 'dinner', 'snack'].includes(body?.slot) ? body.slot : 'lunch';
-    const targetEnergy = plan?.targets?.energy ? Math.round(Number(plan.targets.energy) * (slot === 'snack' ? 0.15 : 0.3)) : 500;
-    meal = { id: null, slot, target_energy: targetEnergy, snapshot: { template_id: null, name: '', values: { energy: String(targetEnergy) }, ingredients: [] } };
+    const share = slot === 'snack' ? 0.15 : (slot === 'lunch' ? 0.35 : 0.25);
+    const targetEnergy = plan?.targets?.energy ? Math.round(Number(plan.targets.energy) * share) : 500;
+    const targetProtein = plan?.targets?.protein ? Math.round(Number(plan.targets.protein) * share) : 30;
+    meal = { id: null, slot, target_energy: targetEnergy, snapshot: { template_id: null, name: '', values: { energy: String(targetEnergy), protein: String(targetProtein) }, ingredients: [] } };
   }
   const accept = (day && plan)
     ? (alt => {

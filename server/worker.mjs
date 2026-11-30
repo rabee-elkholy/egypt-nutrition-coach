@@ -20,6 +20,8 @@ import {computeProImpactLedger,recordRetentionIntent,buildClinicalSummaryReport}
 import {syncAndEvaluateBadges,acknowledgeBadges} from './badges.mjs';
 import {listPublicChallenges,joinPublicChallenge,getPublicChallengeProgress,createFriendChallenge,joinFriendChallenge,listFriendChallenges,getFriendChallengeDetail,cheerFriendChallenge,leaveFriendChallenge,blockFriendChallengeUser,createPrivateCircle,joinPrivateCircle,listPrivateCircles,getPrivateCircleFeed,cheerPrivateCircle,leavePrivateCircle,blockPrivateCircleUser,resolveActiveChallengeForWidget,getOrCreateReferralCode,redeemReferralCode} from './social-challenges.mjs';
 import {createTodaySessionOverride,computeMuscleRecoveryHeatmap} from './workouts-adaptive-sessions.mjs';
+import {validateCustomWorkoutPlan} from './custom-workout-builder.mjs';
+import {buildCustomHybridMealPlan} from './custom-meal-builder.mjs';
 import {parseMealCapture,consultSpecialistTeam,listConsultationHistory} from './specialist-care.mjs';
 import {analyzeProgressPhotoDiff,listPhotoAnalyses,deletePhotoAnalysis} from './photo-analysis.mjs';
 
@@ -130,7 +132,7 @@ async function hydrateAuthPayloadAvatar(payload,origin,env){
  return {...payload,user:{...payload.user,avatarUrl:signed}};
 }
 
-const HEALTH_CONSENT_GATED_ACTIONS=new Set(['generate','review','adaptation','renew_plan','comeback_restart','cycle_settings','cycle_log','cycle_gentle_session','post_feast_rebalance']);
+const HEALTH_CONSENT_GATED_ACTIONS=new Set(['generate','review','adaptation','renew_plan','comeback_restart','cycle_settings','cycle_log','cycle_gentle_session','post_feast_rebalance','save_custom_workout_plan','commit_custom_meal_plan']);
 const AUTO_REVIEW_ACTIONS=new Set(['recovery','weight','food','food_entry','food_entry_batch','food_entry_update','food_complete','food_delete','copy_meal','dining_out_log','session','session_delete','workout','workout_delete','coaching_feedback','renew_plan','comeback_restart','timezone','confirm_health','confirm_schedule']);
 const PRESERVE_ADAPTATIONS_ACTIONS=new Set(['water','steps','activity','notification_preferences','workout_ui_mode','profile_update','food_favorite','grocery_toggle','fasting_log','ramadan_mode','seasonal_flex','cycle_gentle_session','body_measurement','streak_freeze','recipe_save','recipe_delete','cardio_log','cardio_delete','cycle_settings','cycle_log','ad_hoc_exercise','post_feast_rebalance','open_workout_session']);
 const REBASE_ADAPTATIONS_ACTIONS=new Set([...PRESERVE_ADAPTATIONS_ACTIONS,'coaching_ack','coaching_decision','coaching_outcome']);
@@ -165,17 +167,34 @@ async function executeCommandStep(env,user,currentState,action,payload,currDate,
    const check=await checkProOrQuotaAvailable(env.DB,currentState,user,{...opts,freeLimit:effectiveLimit},env);
    if(check.needsConsume&&opts.quotaKey)pendingQuotas.push({quotaKey:opts.quotaKey,windowKey:opts.windowKey});
   };
+  const weekKey=isoWeekKeyForDate(currDate);
+  const monthKey=currDate.slice(0,7);
   if(action==='replace_meal'){
-   await stageQuota({feature:'unlimited_meal_swaps',quotaKey:'meal_swap',windowKey:currDate,freeLimit:2});
+   await stageQuota({feature:'unlimited_meal_swaps',quotaKey:'meal_swap',windowKey:weekKey,freeLimit:2});
   }else if(action==='replace_exercise'){
    const isSafetySwap=workoutSafetyIssues(currentState).some(x=>x.dayIndex===Number(payload?.dayIndex)&&x.exerciseId===payload?.exerciseId);
    if(!isSafetySwap){
-    await stageQuota({feature:'unlimited_exercise_swaps',quotaKey:'exercise_swap',windowKey:isoWeekKeyForDate(currDate),freeLimit:2});
+    await stageQuota({feature:'unlimited_exercise_swaps',quotaKey:'exercise_swap',windowKey:weekKey,freeLimit:1});
    }
   }else if(action==='renew_plan'){
-   if(payload?.earlyRenew===true){
-    await stageQuota({feature:'unlimited_plan_renewals'});
+   await stageQuota({feature:payload?.earlyRenew===true?'unlimited_plan_renewals':'weekly_plan_renewals'});
+  }else if(action==='recipe_save'){
+   const existingIds=new Set((currentState.customRecipes||[]).map(r=>r.id));
+   const reqRecipeId=payload?.id!=null?String(payload.id).trim():'';
+   const isUpdate=Boolean(reqRecipeId&&existingIds.has(reqRecipeId));
+   if(!isUpdate&&(currentState.customRecipes||[]).length>=3){
+    await stageQuota({feature:'custom_recipes_unlimited'});
    }
+  }else if(action==='seasonal_flex'&&payload?.enabled===true){
+   await stageQuota({feature:'seasonal_flex'});
+  }else if(action==='cycle_gentle_session'&&payload?.enabled===true){
+   await stageQuota({feature:'cycle_gentle_session'});
+  }else if(action==='streak_freeze'){
+   await stageQuota({feature:'weekly_streak_freeze',quotaKey:'streak_freeze',windowKey:monthKey,freeLimit:1});
+  }else if(action==='save_custom_workout_plan'&&Array.isArray(payload?.days)&&payload.days.length>1){
+   await stageQuota({feature:'custom_workout_plan_builder'});
+  }else if(action==='commit_custom_meal_plan'){
+   await stageQuota({feature:'custom_meal_plan_builder'});
   }else if(action==='adaptation'&&payload?.accept===true){
    const targetAdapt=(currentState.adaptations||[]).find(a=>a.id===payload?.id&&a.status==='pending');
    if(targetAdapt&&['calories','weekly_volume','maintenance'].includes(targetAdapt.kind)){
@@ -261,9 +280,17 @@ export default {async fetch(request,env){
     'post_feast_rebalance','pro_impact','retention_pause','clinical_summary_pdf',
     'public_challenges','friend_challenges','private_circles','badges_vault_24',
     'referrals','travel_session_override','open_workout_session','muscle_heatmap',
-    'visual_photo_diff','command_batch','client_generated_ids'
+    'visual_photo_diff','command_batch','client_generated_ids',
+    'anatomy_2d_explorer','custom_workout_plan_builder','custom_meal_plan_builder','catalog_bundle_metadata'
    ],
    deferredFeatures:[],
+   catalogBundle:{
+    catalogVersion:catalog.manifest.version,
+    foodCatalogVersion:getFoodCatalogManifest().version,
+    sqliteBundleUrl:env?.CATALOG_SQLITE_BUNDLE_URL||null,
+    sha256:env?.CATALOG_SQLITE_BUNDLE_SHA256||null,
+    sizeBytes:env?.CATALOG_SQLITE_BUNDLE_SIZE_BYTES?Number(env.CATALOG_SQLITE_BUNDLE_SIZE_BYTES):null
+   },
    supportedRegions:[...SUPPORTED_REGIONS],
    detectedGeo:{
     countryCode:detectedCountry,
@@ -350,19 +377,35 @@ export default {async fetch(request,env){
   if(request.method!=='GET'&&request.method!=='OPTIONS'&&request.headers.get('Origin')&&request.headers.get('Origin')!==url.origin)throw createApiError('Cross-origin write requests are forbidden.',403,{code:'ORIGIN_FORBIDDEN'});
   if(!auth.scopes.includes(request.method==='GET'?'coach:read':'coach:write'))throw createApiError('Token lacks required authorization scope.',403,{code:'AUTH_SCOPE_REQUIRED'});
 
-  // Catalog Reads (require auth)
-  if(request.method==='GET'&&url.pathname==='/v1/catalog/manifest')return json({...catalog.manifest,foodCatalog:getFoodCatalogManifest()},200,{},reqId);
-  if(request.method==='GET'&&url.pathname==='/v1/catalog/muscles')return json(enrichMuscleCatalog(),200,{},reqId);
+  // Catalog Reads (require auth; ETag + Cache-Control for low-friction edge & mobile caching)
+  const staticCacheHeaders=tag=>({ETag:tag,'Cache-Control':'private, max-age=300'});
+  if(request.method==='GET'&&url.pathname==='/v1/catalog/manifest'){
+   const mTag=`W/"cat-manifest-${catalog.manifest.version}-${getFoodCatalogManifest().version}"`;
+   if(request.headers.get('If-None-Match')===mTag)return new Response(null,{status:304,headers:{...SECURITY_HEADERS,...staticCacheHeaders(mTag),'X-Request-Id':reqId}});
+   return json({...catalog.manifest,foodCatalog:getFoodCatalogManifest()},200,staticCacheHeaders(mTag),reqId);
+  }
+  if(request.method==='GET'&&url.pathname==='/v1/catalog/muscles'){
+   const mTag=`W/"cat-muscles-${catalog.manifest.version}-v2"`;
+   if(request.headers.get('If-None-Match')===mTag)return new Response(null,{status:304,headers:{...SECURITY_HEADERS,...staticCacheHeaders(mTag),'X-Request-Id':reqId}});
+   return json(enrichMuscleCatalog(),200,staticCacheHeaders(mTag),reqId);
+  }
   if(request.method==='GET'&&url.pathname==='/v1/exercises'){
    const q=(url.searchParams.get('q')||'').toLowerCase().slice(0,100),muscle=url.searchParams.get('muscle'),equipment=url.searchParams.get('equipment');const offset=cursor(url.searchParams.get('offset'),'offset');
+   const eKey=await sha256Hex(`${catalog.manifest.version}|${q}|${muscle||''}|${equipment||''}|${offset}`);
+   const eTag=`W/"cat-ex-${eKey.slice(0,16)}"`;
+   if(request.headers.get('If-None-Match')===eTag)return new Response(null,{status:304,headers:{...SECURITY_HEADERS,...staticCacheHeaders(eTag),'X-Request-Id':reqId}});
    const found=catalog.exercises.filter(e=>matchesExerciseQuery(e,q)&&(!muscle||e.muscles.some(m=>m.muscle_id===muscle||regionForMuscle(m.muscle_id)===muscle))&&(!equipment||e.equipment.some(x=>x.equipment_id===equipment)));
-   return json({total:found.length,items:found.slice(offset,offset+30).map(enrichExercise),nextOffset:offset+30<found.length?offset+30:null},200,{},reqId);
+   return json({total:found.length,items:found.slice(offset,offset+30).map(enrichExercise),nextOffset:offset+30<found.length?offset+30:null},200,staticCacheHeaders(eTag),reqId);
   }
   if(request.method==='GET'&&url.pathname.startsWith('/v1/exercises/')){
    const e=catalog.exercises.find(e=>e.id===decodeURIComponent(url.pathname.slice(14)));
-   return e?json(enrichExercise(e),200,{},reqId):errorJson('Exercise not found in catalog.',404,reqId,{code:'EXERCISE_NOT_FOUND'});
+   return e?json(enrichExercise(e),200,staticCacheHeaders(`W/"cat-ex-id-${catalog.manifest.version}-${e.id}"`),reqId):errorJson('Exercise not found in catalog.',404,reqId,{code:'EXERCISE_NOT_FOUND'});
   }
-  if(request.method==='GET'&&url.pathname==='/v1/pantry/catalog')return json(getPantryCatalog(),200,{},reqId);
+  if(request.method==='GET'&&url.pathname==='/v1/pantry/catalog'){
+   const pTag=`W/"cat-pantry-${getFoodCatalogManifest().version}"`;
+   if(request.headers.get('If-None-Match')===pTag)return new Response(null,{status:304,headers:{...SECURITY_HEADERS,...staticCacheHeaders(pTag),'X-Request-Id':reqId}});
+   return json(getPantryCatalog(),200,staticCacheHeaders(pTag),reqId);
+  }
 
   // IMPORTANT: Register specific /v1/foods/* routes BEFORE generic /v1/foods/{id}
   if(request.method==='GET'&&url.pathname==='/v1/foods/recent'){
@@ -414,33 +457,33 @@ export default {async fetch(request,env){
   }
   if(request.method==='GET'&&url.pathname.startsWith('/v1/foods/barcode/')){
    const ean=decodeURIComponent(url.pathname.slice('/v1/foods/barcode/'.length));
-   let barcodeQuotaDay=null,shouldConsumeQuota=false;
+   let barcodeQuotaWeek=null,shouldConsumeQuota=false;
    if(env?.ENFORCE_PRO_ENTITLEMENTS==='true'){
     const acc=await loadAccount(env.DB,user);
-    barcodeQuotaDay=localDate(clockNow(),acc?.profile?.timezone||'Africa/Cairo');
-    const qCheck=await checkProOrQuotaAvailable(env.DB,acc,user,{feature:'barcode_scanner',quotaKey:'barcode_scan',windowKey:barcodeQuotaDay,freeLimit:3},env);
+    barcodeQuotaWeek=isoWeekKeyForDate(localDate(clockNow(),acc?.profile?.timezone||'Africa/Cairo'));
+    const qCheck=await checkProOrQuotaAvailable(env.DB,acc,user,{feature:'barcode_scanner',quotaKey:'barcode_scan',windowKey:barcodeQuotaWeek,freeLimit:3},env);
     shouldConsumeQuota=qCheck.needsConsume;
    }
    const result=await lookupBarcode(env.DB,env,ean);
-   if(shouldConsumeQuota&&barcodeQuotaDay){
-    await incrementQuotaUsage(env.DB,user,'barcode_scan',barcodeQuotaDay);
+   if(shouldConsumeQuota&&barcodeQuotaWeek){
+    await incrementQuotaUsage(env.DB,user,'barcode_scan',barcodeQuotaWeek);
    }
    return json(result,200,{},reqId);
   }
   if(request.method==='POST'&&url.pathname==='/v1/foods/barcode'){
    if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type')||''))return errorJson('Content-Type must be application/json.',415,reqId,{code:'UNSUPPORTED_MEDIA_TYPE'});
-   let barcodeQuotaDay=null,shouldConsumeQuota=false;
+   let barcodeQuotaWeek=null,shouldConsumeQuota=false;
    if(env?.ENFORCE_PRO_ENTITLEMENTS==='true'){
     const acc=await loadAccount(env.DB,user);
-    barcodeQuotaDay=localDate(clockNow(),acc?.profile?.timezone||'Africa/Cairo');
-    const qCheck=await checkProOrQuotaAvailable(env.DB,acc,user,{feature:'barcode_scanner',quotaKey:'barcode_scan',windowKey:barcodeQuotaDay,freeLimit:3},env);
+    barcodeQuotaWeek=isoWeekKeyForDate(localDate(clockNow(),acc?.profile?.timezone||'Africa/Cairo'));
+    const qCheck=await checkProOrQuotaAvailable(env.DB,acc,user,{feature:'barcode_scanner',quotaKey:'barcode_scan',windowKey:barcodeQuotaWeek,freeLimit:3},env);
     shouldConsumeQuota=qCheck.needsConsume;
    }
    const body=JSON.parse(await requestJson(request));
    if(!body||typeof body!=='object'||Array.isArray(body))return errorJson('Request body must be a JSON object.',400,reqId,{code:'INVALID_REQUEST_BODY'});
    const created=await submitBarcode(env.DB,user,body);
-   if(shouldConsumeQuota&&barcodeQuotaDay){
-    await incrementQuotaUsage(env.DB,user,'barcode_scan',barcodeQuotaDay);
+   if(shouldConsumeQuota&&barcodeQuotaWeek){
+    await incrementQuotaUsage(env.DB,user,'barcode_scan',barcodeQuotaWeek);
    }
    return json(created,201,{},reqId);
   }
@@ -914,6 +957,23 @@ export default {async fetch(request,env){
    await saveAccount(env.DB,user,next,s.revision,{key:oKey,digest:oDigest,action:'session_override_today',payload:body,previousState:s,responseOverride:overrideResp});
    return json(overrideResp,200,{},reqId);
   }
+  if(request.method==='POST'&&url.pathname==='/v1/workout-plans/custom/validate'){
+   if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type')||''))return errorJson('Content-Type must be application/json.',415,reqId,{code:'UNSUPPORTED_MEDIA_TYPE'});
+   if(await isHealthConsentWithdrawn(env.DB,user))return errorJson('Active health_data_processing consent is required to validate custom workout plans.',403,reqId,{code:'HEALTH_CONSENT_REQUIRED'});
+   const body=JSON.parse(await requestJson(request));
+   return json(validateCustomWorkoutPlan(s,body),200,{},reqId);
+  }
+  if(request.method==='POST'&&url.pathname==='/v1/plans/custom-builder/preview'){
+   if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type')||''))return errorJson('Content-Type must be application/json.',415,reqId,{code:'UNSUPPORTED_MEDIA_TYPE'});
+   if(await isHealthConsentWithdrawn(env.DB,user))return errorJson('Active health_data_processing consent is required to preview custom meal plans.',403,reqId,{code:'HEALTH_CONSENT_REQUIRED'});
+   const body=JSON.parse(await requestJson(request));
+   let previewOnly=false;
+   if(env?.ENFORCE_PRO_ENTITLEMENTS==='true'){
+    const ent=await resolveEntitlements(env.DB,s,user,currDate,env);
+    previewOnly=ent.tier!=='pro';
+   }
+   return json(buildCustomHybridMealPlan(s,body,{previewOnly,now:clockNow()}),200,{},reqId);
+  }
   if(request.method==='GET'&&url.pathname==='/v1/workouts/muscle-status'){
    if(await isHealthConsentWithdrawn(env.DB,user))return errorJson('Active health_data_processing consent is required for personalized muscle recovery status.',403,reqId,{code:'HEALTH_CONSENT_REQUIRED'});
    if(env?.ENFORCE_PRO_ENTITLEMENTS==='true'){
@@ -922,11 +982,21 @@ export default {async fetch(request,env){
    return json(computeMuscleRecoveryHeatmap(s,url.searchParams.get('date')||null,clockNow()),200,{ETag:etag},reqId);
   }
 
-  // Pantry Alternatives (Free)
+  // Pantry Alternatives (Sustainable Freemium v2: 2/week Free, unlimited Pro; empty/invalid never burns quota)
   if(request.method==='POST'&&url.pathname==='/v1/pantry/alternatives'){
    if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type')||''))return errorJson('Content-Type must be application/json.',415,reqId,{code:'UNSUPPORTED_MEDIA_TYPE'});
    const body=JSON.parse(await requestJson(request));
-   return json(getPantryAlternatives(s,body),200,{},reqId);
+   let pantryWeekKey=null,shouldConsumePantry=false;
+   if(env?.ENFORCE_PRO_ENTITLEMENTS==='true'){
+    pantryWeekKey=isoWeekKeyForDate(currDate);
+    const pCheck=await checkProOrQuotaAvailable(env.DB,s,user,{feature:'pantry_finder_unlimited',quotaKey:'pantry_query',windowKey:pantryWeekKey,freeLimit:2},env);
+    shouldConsumePantry=pCheck.needsConsume;
+   }
+   const pantryResult=getPantryAlternatives(s,body);
+   if(shouldConsumePantry&&pantryWeekKey&&Array.isArray(pantryResult.items)&&pantryResult.items.length>0){
+    await incrementQuotaUsage(env.DB,user,'pantry_query',pantryWeekKey);
+   }
+   return json(pantryResult,200,{},reqId);
   }
 
   if(request.method==='GET'){

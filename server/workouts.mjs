@@ -63,21 +63,24 @@ const PREGNANCY_ALL_TRIMESTERS_UNSAFE_RE=/crunch|sit.?up|v.?up|leg raise|jump|pl
 const PREGNANCY_POST_T1_SUPINE_RE=/supine|flat bench|barbell bench|bench press|floor press|chest fly|fly with dumbbells|lying|laying|prone|superman|decline|skull.?crusher|hip thrust|bridge|push.?up|pushup/i;
 const HYPERTENSION_UNSAFE_RE=/handstand|headstand|decline|barbell back squat|conventional deadlift|snatch|clean|jerk|dragon.?flag/i;
 
-export function isFriendlyForInjuries(e,injuries=[],profile={}){
- const injuryOk=canonicalInjuries(injuries).every(injury=>{
-  if(!Object.hasOwn(INJURY_PATTERNS,injury))return false;
-  if(Array.isArray(e.safeForInjuries)&&e.safeForInjuries.includes(injury))return true;
-  return !INJURY_PATTERNS[injury].includes(e.pattern)&&!INJURY_NAMES[injury].test(e.name);
- });
- if(!injuryOk)return false;
- if(profile?.seniorMode&&SENIOR_UNSAFE_RE.test(e.name))return false;
- if(Array.isArray(profile?.diseases)&&profile.diseases.includes('hypertension')&&HYPERTENSION_UNSAFE_RE.test(e.name))return false;
- if(isPregnantStatus(profile?.maternalStatus)){
-  if(['spinal_flexion','hip_flexion'].includes(e.pattern))return false;
-  if(PREGNANCY_ALL_TRIMESTERS_UNSAFE_RE.test(e.name))return false;
-  if(profile.maternalStatus!=='pregnant_t1'&&PREGNANCY_POST_T1_SUPINE_RE.test(e.name))return false;
+export function exerciseSafetyConflictDetails(e,injuries=[],profile={}){
+ const reasons=[];
+ let blocked=false;
+ for(const injury of canonicalInjuries(injuries)){
+  if(!Object.hasOwn(INJURY_PATTERNS,injury)){reasons.push(injury);continue;}
+  if(Array.isArray(e.safeForInjuries)&&e.safeForInjuries.includes(injury))continue;
+  if(INJURY_PATTERNS[injury].includes(e.pattern)||INJURY_NAMES[injury].test(e.name))reasons.push(injury);
  }
- return true;
+ if(profile?.seniorMode&&SENIOR_UNSAFE_RE.test(e.name))reasons.push('senior_mode');
+ if(Array.isArray(profile?.diseases)&&profile.diseases.includes('hypertension')&&HYPERTENSION_UNSAFE_RE.test(e.name))reasons.push('hypertension');
+ if(isPregnantStatus(profile?.maternalStatus)){
+  const maternalHit=['spinal_flexion','hip_flexion'].includes(e.pattern)||PREGNANCY_ALL_TRIMESTERS_UNSAFE_RE.test(e.name)||(profile.maternalStatus!=='pregnant_t1'&&PREGNANCY_POST_T1_SUPINE_RE.test(e.name));
+  if(maternalHit){reasons.push('maternal_pregnancy');blocked=true;}
+ }
+ return {safe:reasons.length===0,blocked,severity:blocked?'blocked':(reasons.length?'warning':'none'),reasons};
+}
+export function isFriendlyForInjuries(e,injuries=[],profile={}){
+ return exerciseSafetyConflictDetails(e,injuries,profile).safe;
 }
 export function workoutSafetyIssues(s){
  const injuries=s.onboarding?.workoutPrefs?.injuries||[];

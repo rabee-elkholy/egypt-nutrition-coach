@@ -115,7 +115,11 @@ export function saveCustomRecipe(s, p = {}) {
     if (!raw || typeof raw !== 'object') {
       throw apiError('INVALID_RECIPE_PAYLOAD', 'Each recipe ingredient must be an object with foodId and grams or ml.', { status: 400 });
     }
-    const foodId = typeof raw.foodId === 'string' ? raw.foodId.trim() : (typeof raw.key === 'string' ? raw.key.trim() : (typeof raw.id === 'string' ? raw.id.trim() : ''));
+    const foodId = typeof raw.foodId === 'string'
+      ? raw.foodId.trim()
+      : (typeof raw.ingredientKey === 'string'
+        ? raw.ingredientKey.trim()
+        : (typeof raw.key === 'string' ? raw.key.trim() : (typeof raw.id === 'string' ? raw.id.trim() : '')));
     const hasMl = raw.ml != null && raw.ml !== '';
     const amountNum = Number(hasMl ? raw.ml : raw.grams);
     if (!foodId || !Number.isFinite(amountNum) || amountNum < 1 || amountNum > 5000) {
@@ -159,7 +163,11 @@ export function saveCustomRecipe(s, p = {}) {
     throw apiError('INVALID_RECIPE_PAYLOAD', 'Recipe can include at most 15 additions.', { status: 400 });
   }
   for (const raw of rawAdditions) {
-    const foodId = typeof raw?.foodId === 'string' ? raw.foodId.trim() : (typeof raw?.key === 'string' ? raw.key.trim() : (typeof raw?.id === 'string' ? raw.id.trim() : ''));
+    const foodId = typeof raw?.foodId === 'string'
+      ? raw.foodId.trim()
+      : (typeof raw?.ingredientKey === 'string'
+        ? raw.ingredientKey.trim()
+        : (typeof raw?.key === 'string' ? raw.key.trim() : (typeof raw?.id === 'string' ? raw.id.trim() : '')));
     const hasMl = raw?.ml != null && raw?.ml !== '';
     const amountNum = Number(hasMl ? raw.ml : raw?.grams);
     if (!foodId || !Number.isFinite(amountNum) || amountNum < 1 || amountNum > 5000) {

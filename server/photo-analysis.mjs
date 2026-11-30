@@ -13,7 +13,7 @@ import {
 import { apiError } from '../coaching-error.mjs';
 import { fetchWithTimeout } from './external-crypto.mjs';
 import { workingSetsOf } from './training-state.mjs';
-import { consumeFeatureAccess, FREE_LIMITS, PRO_FAIR_USE_LIMITS } from './subscriptions.mjs';
+import { consumeFeatureAccess, FREE_LIMITS, TRIAL_FAIR_USE_LIMITS, PRO_FAIR_USE_LIMITS } from './subscriptions.mjs';
 
 const VALID_POSES = new Set(['front', 'side', 'back']);
 const MIN_DAYS_BETWEEN_PHOTOS = 7;
@@ -171,7 +171,7 @@ export async function analyzeProgressPhotoDiff(db, env, s, userId, body = {}, no
     );
   }
 
-  // 3. Value-Peak Starter (1 Free lifetime) + Pro Fair-Use Cap (4/month)
+  // 3. Sustainable Freemium v2: Trial (1 total) + Paid Pro (4/month), 0 Free credits
   const tz = s?.profile?.timezone || clockTimeZone() || 'Africa/Cairo';
   const today = localDate(now, tz);
   const access = await consumeFeatureAccess(
@@ -184,6 +184,7 @@ export async function analyzeProgressPhotoDiff(db, env, s, userId, body = {}, no
       today,
       freeWindowKey: 'lifetime',
       freeLimit: FREE_LIMITS.photoDiffStarterLimit,
+      trialTotalLimit: TRIAL_FAIR_USE_LIMITS.photo_diff_analysis.total,
       proDailyLimit: null,
       proMonthlyLimit: PRO_FAIR_USE_LIMITS.photo_diff_analysis.monthly,
       enforceEntitlements: env?.ENFORCE_PRO_ENTITLEMENTS === 'true'

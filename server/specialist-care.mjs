@@ -18,7 +18,7 @@ import { accountRecovery } from './recovery.mjs';
 import { computeCycleState } from './wellness-tools.mjs';
 import { getFastingState } from './nutrition-tools.mjs';
 import { getDiningOutOptions } from './dining-out.mjs';
-import { consumeFeatureAccess, FREE_LIMITS, PRO_FAIR_USE_LIMITS } from './subscriptions.mjs';
+import { consumeFeatureAccess, resolveEntitlements, FREE_LIMITS, TRIAL_FAIR_USE_LIMITS, PRO_FAIR_USE_LIMITS } from './subscriptions.mjs';
 
 const FORBIDDEN_VOICE_RE = /\b(AI|AI Coach|Smart Coach|Smart|automated|automatic|automatically|algorithm|algorithmic|engine|bot|LLM)\b|\u0622\u0644\u064A|\u0627\u0644\u0630\u0643\u064A|\u0645\u062D\u0631\u0643/i;
 const GEMINI_MODEL = 'gemini-2.5-flash';
@@ -331,7 +331,6 @@ function parseFreeTextToGroundedItems(rawText) {
 export async function parseMealCapture(db, env, s, userId, request, bodyOrNull = null, now = clockNow()) {
   const tz = s?.profile?.timezone || clockTimeZone() || 'Africa/Cairo';
   const today = localDate(now, tz);
-  const monthKey = today.slice(0, 7);
 
   let payload = bodyOrNull;
   let hasImageBytes = false;
@@ -416,7 +415,7 @@ export async function parseMealCapture(db, env, s, userId, request, bodyOrNull =
     );
   }
 
-  // Enforce Value-Peak Free Starter (3/month) & Pro Fair-Use Ceiling (15/day & 300/month)
+  // Enforce Sustainable Freemium v2: 3 lifetime Free, 15 Trial total, 8/day & 150/month Paid Pro
   const access = await consumeFeatureAccess(
     db,
     s,
@@ -425,8 +424,9 @@ export async function parseMealCapture(db, env, s, userId, request, bodyOrNull =
       feature: 'meal_capture_unlimited',
       quotaKey: 'meal_capture',
       today,
-      freeWindowKey: monthKey,
-      freeLimit: FREE_LIMITS.mealCaptureMonthlyLimit,
+      freeWindowKey: 'lifetime',
+      freeLimit: FREE_LIMITS.mealCaptureLifetimeLimit,
+      trialTotalLimit: TRIAL_FAIR_USE_LIMITS.meal_capture.total,
       proDailyLimit: PRO_FAIR_USE_LIMITS.meal_capture.daily,
       proMonthlyLimit: PRO_FAIR_USE_LIMITS.meal_capture.monthly,
       enforceEntitlements: env?.ENFORCE_PRO_ENTITLEMENTS === 'true'
@@ -454,9 +454,11 @@ export async function parseMealCapture(db, env, s, userId, request, bodyOrNull =
     remainingFreePreviews: access.remainingFree,
     quota: {
       tier: access.tier,
+      fairUseTier: access.fairUseTier || access.tier,
       remainingFree: access.remainingFree,
       fairUseDailyRemaining: access.dailyRemaining,
-      fairUseMonthlyRemaining: access.monthlyRemaining
+      fairUseMonthlyRemaining: access.monthlyRemaining,
+      fairUseTrialRemaining: access.trialRemaining ?? null
     }
   };
 }
@@ -507,27 +509,42 @@ export async function consultSpecialistTeam(db, env, s, userId, body = {}, now =
 
   const tz = s?.profile?.timezone || clockTimeZone() || 'Africa/Cairo';
   const today = localDate(now, tz);
-  const monthKey = today.slice(0, 7);
   const threadId = String(body?.threadId || 'default').trim().slice(0, 64) || 'default';
   const locale = normalizeLocale(String(body?.locale || s?.profile?.locale || 'en'), 'en') || 'en';
 
-  // Enforce Value-Peak Free (5/month) & Pro Fair-Use Ceiling (40/day & 600/month)
-  const access = await consumeFeatureAccess(
-    db,
-    s,
-    userId,
-    {
-      feature: 'specialist_consultation_unlimited',
-      quotaKey: 'specialist_consultation',
-      today,
-      freeWindowKey: monthKey,
-      freeLimit: FREE_LIMITS.specialistConsultationMonthlyLimit,
-      proDailyLimit: PRO_FAIR_USE_LIMITS.specialist_consultation.daily,
-      proMonthlyLimit: PRO_FAIR_USE_LIMITS.specialist_consultation.monthly,
-      enforceEntitlements: env?.ENFORCE_PRO_ENTITLEMENTS === 'true'
-    },
-    env
-  );
+  // Urgent clinical safety intercepts ALWAYS run BEFORE consuming any Free lifetime or Trial/Pro quota!
+  const isUrgentClinicalIntercept = URGENT_SYMPTOM_RE.test(rawMessage) || MEDICATION_DOSING_RE.test(rawMessage) || CRISIS_ED_RE.test(rawMessage);
+  let access;
+  if (isUrgentClinicalIntercept) {
+    const ent = await resolveEntitlements(db, s, userId, today, env);
+    access = {
+      tier: ent.tier,
+      fairUseTier: ent.fairUseTier || ent.tier,
+      remainingFree: ent.quotas?.specialistConsultationLifetime?.remaining ?? null,
+      dailyRemaining: null,
+      monthlyRemaining: null,
+      trialRemaining: ent.quotas?.trialLimits?.active ? ent.quotas.trialLimits.specialistConsultation.remaining : null
+    };
+  } else {
+    // Enforce Sustainable Freemium v2: 3 lifetime Free, 20 Trial total, 20/day & 250/month Paid Pro
+    access = await consumeFeatureAccess(
+      db,
+      s,
+      userId,
+      {
+        feature: 'specialist_consultation_unlimited',
+        quotaKey: 'specialist_consultation',
+        today,
+        freeWindowKey: 'lifetime',
+        freeLimit: FREE_LIMITS.specialistConsultationLifetimeLimit,
+        trialTotalLimit: TRIAL_FAIR_USE_LIMITS.specialist_consultation.total,
+        proDailyLimit: PRO_FAIR_USE_LIMITS.specialist_consultation.daily,
+        proMonthlyLimit: PRO_FAIR_USE_LIMITS.specialist_consultation.monthly,
+        enforceEntitlements: env?.ENFORCE_PRO_ENTITLEMENTS === 'true'
+      },
+      env
+    );
+  }
 
   // Build read-only live grounding snapshot from D1 state
   const plan = activePlan(s);
@@ -766,9 +783,11 @@ export async function consultSpecialistTeam(db, env, s, userId, body = {}, now =
     remainingFreeMessages: access.remainingFree,
     quota: {
       tier: access.tier,
+      fairUseTier: access.fairUseTier || access.tier,
       remainingFree: access.remainingFree,
       fairUseDailyRemaining: access.dailyRemaining,
-      fairUseMonthlyRemaining: access.monthlyRemaining
+      fairUseMonthlyRemaining: access.monthlyRemaining,
+      fairUseTrialRemaining: access.trialRemaining ?? null
     },
     createdAt: nowIso
   };

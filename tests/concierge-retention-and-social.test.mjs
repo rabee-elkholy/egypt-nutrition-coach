@@ -199,17 +199,20 @@ test('Backend Wave 2: End-to-End Verification (KAN-116, 119, 121, 123, 120, 124,
       assert.equal(typeof boot.todaySummary.eidFlexActive, 'boolean');
       assert.ok('cycleState' in boot);
       assert.ok(Array.isArray(boot.newlyUnlockedBadges));
-      assert.equal(boot.entitlements.quotas.dailyBarcodeScansLimit, 3);
+      assert.equal(boot.entitlements.quotas.weeklyBarcodeScansLimit, 3);
       assert.equal(boot.entitlements.quotas.mealCaptureStarterLimit, 3);
-      assert.equal(boot.entitlements.quotas.specialistConsultationMonthly.limit, 5);
-      assert.equal(boot.entitlements.quotas.specialistConsultationMonthly.remaining, 5);
-      assert.equal(boot.entitlements.quotas.photoDiffStarterLimit, 1);
+      assert.equal(boot.entitlements.quotas.specialistConsultationLifetime.limit, 3);
+      assert.equal(boot.entitlements.quotas.specialistConsultationLifetime.remaining, 3);
+      assert.equal(boot.entitlements.quotas.photoDiffStarterLimit, 0);
       assert.equal(boot.entitlements.quotas.activeHostedFriendChallengesLimit, 1);
-      assert.equal(boot.entitlements.quotas.fairUseCaps.mealCapture.dailyLimit, 15);
-      assert.equal(boot.entitlements.quotas.fairUseCaps.mealCapture.monthlyLimit, 300);
-      assert.equal(boot.entitlements.quotas.fairUseCaps.specialistConsultation.dailyLimit, 40);
-      assert.equal(boot.entitlements.quotas.fairUseCaps.specialistConsultation.monthlyLimit, 600);
+      assert.equal(boot.entitlements.quotas.fairUseCaps.mealCapture.dailyLimit, 8);
+      assert.equal(boot.entitlements.quotas.fairUseCaps.mealCapture.monthlyLimit, 150);
+      assert.equal(boot.entitlements.quotas.fairUseCaps.specialistConsultation.dailyLimit, 20);
+      assert.equal(boot.entitlements.quotas.fairUseCaps.specialistConsultation.monthlyLimit, 250);
       assert.equal(boot.entitlements.quotas.fairUseCaps.photoDiffAnalysis.monthlyLimit, 4);
+      assert.equal(boot.entitlements.quotas.trialLimits.mealCapture.totalLimit, 15);
+      assert.equal(boot.entitlements.quotas.trialLimits.specialistConsultation.totalLimit, 20);
+      assert.equal(boot.entitlements.quotas.trialLimits.photoDiffAnalysis.totalLimit, 1);
     });
 
     // 2. KAN-119: Dining-Out Concierge, Batch Meal Prep Mode & Post-Feast Zero-Guilt Rebalance

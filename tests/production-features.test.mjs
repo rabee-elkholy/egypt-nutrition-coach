@@ -843,24 +843,22 @@ test('CuraFit Production Suite: OAuth, Onboarding, Nutrition/Workouts, Analytics
       // Reusing same Idempotency-Key with different payload -> 409 IDEMPOTENCY_KEY_REUSED_MISMATCH
       await errJson(await postCmd(hijacker.accessToken, hRev, 'water', { cups: 5 }, { idempotencyKey: 'mismatch-key-01', minimal: true }), 409, 'IDEMPOTENCY_KEY_REUSED_MISMATCH');
 
-      // Failed renew_plan while plan is still active returns 400 PLAN_STILL_ACTIVE; standard weekly renewals are unlimited (null) for Free users
+      // Failed renew_plan while plan is still active returns 400 PLAN_STILL_ACTIVE; Week-2+ renewals require Pro under Sustainable Freemium v2
       await errJson(await postCmd(hijacker.accessToken, hRev, 'renew_plan', {}, { minimal: true, envExtra: { ENFORCE_PRO_ENTITLEMENTS: 'true' } }), 400, 'PLAN_STILL_ACTIVE');
       const hEnt = await okJson(await call('/v1/entitlements', { headers: hijackHdr }));
-      assert.equal(hEnt.quotas.freePlanRenewalsRemaining, null, 'Standard weekly renewals are unlimited for Free users');
-      assert.equal(hEnt.quotas.barcodeScansDailyLimit, 3);
-      assert.equal(hEnt.quotas.mealCaptureMonthly?.limit, 3);
-      assert.equal(hEnt.quotas.specialistConsultationMonthly?.limit, 5);
+      assert.equal(hEnt.quotas.freePlanRenewalsRemaining, 0, 'Week-2+ plan renewals require Pro under Sustainable Freemium v2');
+      assert.equal(hEnt.quotas.weeklyBarcodeScansLimit, 3);
+      assert.equal(hEnt.quotas.mealCaptureLifetime?.limit, 3);
+      assert.equal(hEnt.quotas.specialistConsultationLifetime?.limit, 3);
 
-      // Voluntary replace_exercise free quota: 2 swaps/week succeed, 3rd returns 402 PRO_ENTITLEMENT_REQUIRED
+      // Voluntary replace_exercise free quota: 1 swap/week succeeds, 2nd returns 402 PRO_ENTITLEMENT_REQUIRED
       const hDay = hGen.workoutPlan.days[0];
       const hEx = hDay.exercises[0];
       const exAlts = await okJson(await call(`/v1/exercise-alternatives?dayIndex=${hDay.dayIndex}&exerciseId=${encodeURIComponent(hEx.id)}`, { headers: hijackHdr }));
       if (exAlts.items.length >= 2) {
         const swap1 = await okJson(await postCmd(hijacker.accessToken, hRev, 'replace_exercise', { dayIndex: hDay.dayIndex, exerciseId: hEx.id, alternativeId: exAlts.items[0].id }, { minimal: true, envExtra: { ENFORCE_PRO_ENTITLEMENTS: 'true' } }));
         hRev = swap1.revision;
-        const swap2 = await okJson(await postCmd(hijacker.accessToken, hRev, 'replace_exercise', { dayIndex: hDay.dayIndex, exerciseId: exAlts.items[0].id, alternativeId: exAlts.items[1].id }, { minimal: true, envExtra: { ENFORCE_PRO_ENTITLEMENTS: 'true' } }));
-        hRev = swap2.revision;
-        await errJson(await postCmd(hijacker.accessToken, hRev, 'replace_exercise', { dayIndex: hDay.dayIndex, exerciseId: exAlts.items[1].id, alternativeId: exAlts.items[0].id }, { minimal: true, envExtra: { ENFORCE_PRO_ENTITLEMENTS: 'true' } }), 402, 'PRO_ENTITLEMENT_REQUIRED');
+        await errJson(await postCmd(hijacker.accessToken, hRev, 'replace_exercise', { dayIndex: hDay.dayIndex, exerciseId: exAlts.items[0].id, alternativeId: exAlts.items[1].id }, { minimal: true, envExtra: { ENFORCE_PRO_ENTITLEMENTS: 'true' } }), 402, 'PRO_ENTITLEMENT_REQUIRED');
       }
 
       // 9g. Assisted exercise PR inversion unit check (less assistance weight = new PR)

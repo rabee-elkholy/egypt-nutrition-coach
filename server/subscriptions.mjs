@@ -20,10 +20,11 @@ export const FREE_FEATURES = [
   'custom_recipes',
   'cardio_tracking',
   'cycle_awareness',
-  'seasonal_flex',
-  'standard_plan_renewals',
   'zero_guilt_reset',
   'open_workout_session',
+  'anatomy_2d_explorer',
+  'custom_workout_single_day',
+  'custom_meal_builder_preview',
   'public_challenges',
   'friend_challenges_join',
   'badges_vault_24',
@@ -32,9 +33,17 @@ export const FREE_FEATURES = [
 
 export const PRO_FEATURES = [
   ...FREE_FEATURES,
+  'weekly_plan_renewals',
   'unlimited_meal_swaps',
   'unlimited_exercise_swaps',
   'unlimited_plan_renewals',
+  'custom_recipes_unlimited',
+  'pantry_finder_unlimited',
+  'seasonal_flex',
+  'cycle_gentle_session',
+  'weekly_streak_freeze',
+  'custom_workout_plan_builder',
+  'custom_meal_plan_builder',
   'grocery_list',
   'barcode_scanner',
   'adaptive_calorie_volume',
@@ -56,23 +65,37 @@ export const PRO_FEATURES = [
 const ACTIVE_SUB_STATUSES = new Set(['active', 'trialing', 'grace_period', 'cancelled_active']);
 const KNOWN_SUB_STATUSES = new Set(['active', 'trialing', 'grace_period', 'cancelled_active', 'account_hold', 'paused', 'billing_retry', 'expired']);
 export const FREE_LIMITS = {
+  weeklyMealSwapsLimit: 2,
   dailyMealSwapsLimit: 2,
-  weeklyExerciseSwapsLimit: 2,
+  weeklyExerciseSwapsLimit: 1,
+  weeklyBarcodeScansLimit: 3,
   barcodeScansDailyLimit: 3,
   dailyBarcodeScansLimit: 3,
+  weeklyPantryQueriesLimit: 2,
+  customRecipesLimit: 3,
+  monthlyStreakFreezesLimit: 1,
+  customWorkoutDaysLimit: 1,
+  mealCaptureLifetimeLimit: 3,
   mealCaptureMonthlyLimit: 3,
   mealCaptureStarterLimit: 3,
-  specialistConsultationMonthlyLimit: 5,
-  photoDiffStarterLimit: 1,
+  specialistConsultationLifetimeLimit: 3,
+  specialistConsultationMonthlyLimit: 3,
+  photoDiffStarterLimit: 0,
   activeHostedFriendChallengesLimit: 1,
   // Backward-compatible keys
   aiParsesFreeTotal: 3,
-  aiCoachMessagesFreeTotal: 5
+  aiCoachMessagesFreeTotal: 3
 };
 
+export const TRIAL_FAIR_USE_LIMITS = Object.freeze({
+  meal_capture: { total: 15 },
+  specialist_consultation: { total: 20 },
+  photo_diff_analysis: { total: 1 }
+});
+
 export const PRO_FAIR_USE_LIMITS = Object.freeze({
-  meal_capture: { daily: 15, monthly: 300 },
-  specialist_consultation: { daily: 40, monthly: 600 },
+  meal_capture: { daily: 8, monthly: 150 },
+  specialist_consultation: { daily: 20, monthly: 250 },
   photo_diff_analysis: { daily: null, monthly: 4 }
 });
 
@@ -300,29 +323,48 @@ export async function resolveEntitlements(db, s, userId, todayDate = null, env =
   // Only fall back to aggregate state when no subscription rows exist in D1 (prevents sticky Pro after downgrade/refund webhooks)
   const isProFromState = !hasSubRows && (s?.entitlements?.tier === 'pro' || s?.entitlements?.tier === 'premium');
   const isPro = isProFromSub || isProFromState;
+  const isTrialOrBonus = Boolean(isProFromSub && (sub.status === 'trialing' || sub.provider === 'referral'));
+  const fairUseTier = !isPro ? 'free' : (isTrialOrBonus ? 'trial' : 'pro');
+  const trialWindowKey = isTrialOrBonus
+    ? `trial:${sub.provider || 'store'}:${sub.external_tx_id || String(sub.expires_at || '').slice(0, 10)}`
+    : null;
 
   const monthKey = today.slice(0, 7);
   const [
     mealSwapsUsed,
     exerciseSwapsUsed,
     barcodeScansUsed,
+    pantryQueriesUsed,
+    streakFreezesMonthUsed,
+    mealCaptureLifetimeUsed,
     mealCaptureMonthUsed,
     mealCaptureDayUsed,
+    mealCaptureTrialUsed,
+    specialistConsultLifetimeUsed,
     specialistConsultMonthUsed,
     specialistConsultDayUsed,
+    specialistConsultTrialUsed,
     photoDiffLifetimeUsed,
     photoDiffMonthUsed,
+    photoDiffTrialUsed,
     hostedFriendChallengesActive
   ] = await Promise.all([
-    getQuotaUsage(db, userId, 'meal_swap', today),
+    getQuotaUsage(db, userId, 'meal_swap', weekKey),
     getQuotaUsage(db, userId, 'exercise_swap', weekKey),
-    getQuotaUsage(db, userId, 'barcode_scan', today),
+    getQuotaUsage(db, userId, 'barcode_scan', weekKey),
+    getQuotaUsage(db, userId, 'pantry_query', weekKey),
+    getQuotaUsage(db, userId, 'streak_freeze', monthKey),
+    getQuotaUsage(db, userId, 'meal_capture', 'lifetime'),
     getQuotaUsage(db, userId, 'meal_capture', monthKey),
     getQuotaUsage(db, userId, 'meal_capture_daily', today),
+    trialWindowKey ? getQuotaUsage(db, userId, 'meal_capture', trialWindowKey) : Promise.resolve(0),
+    getQuotaUsage(db, userId, 'specialist_consultation', 'lifetime'),
     getQuotaUsage(db, userId, 'specialist_consultation', monthKey),
     getQuotaUsage(db, userId, 'specialist_consultation_daily', today),
+    trialWindowKey ? getQuotaUsage(db, userId, 'specialist_consultation', trialWindowKey) : Promise.resolve(0),
     getQuotaUsage(db, userId, 'photo_diff_analysis', 'lifetime'),
     getQuotaUsage(db, userId, 'photo_diff_analysis', monthKey),
+    trialWindowKey ? getQuotaUsage(db, userId, 'photo_diff_analysis', trialWindowKey) : Promise.resolve(0),
     (async () => {
       try {
         const r = await db.prepare(
@@ -354,14 +396,21 @@ export async function resolveEntitlements(db, s, userId, todayDate = null, env =
         : 'https://play.google.com/store/account/subscriptions')
       : null;
 
-  const mealCaptureRemaining = isPro ? null : Math.max(0, FREE_LIMITS.mealCaptureMonthlyLimit - mealCaptureMonthUsed);
-  const specialistConsultRemaining = isPro ? null : Math.max(0, FREE_LIMITS.specialistConsultationMonthlyLimit - specialistConsultMonthUsed);
-  const barcodeScansRemaining = isPro ? null : Math.max(0, FREE_LIMITS.barcodeScansDailyLimit - barcodeScansUsed);
+  const customRecipesSaved = Array.isArray(s?.customRecipes) ? s.customRecipes.length : 0;
+  const mealCaptureRemaining = isPro ? null : Math.max(0, FREE_LIMITS.mealCaptureLifetimeLimit - mealCaptureLifetimeUsed);
+  const specialistConsultRemaining = isPro ? null : Math.max(0, FREE_LIMITS.specialistConsultationLifetimeLimit - specialistConsultLifetimeUsed);
+  const barcodeScansRemaining = isPro ? null : Math.max(0, FREE_LIMITS.weeklyBarcodeScansLimit - barcodeScansUsed);
+  const mealSwapsRemaining = isPro ? null : Math.max(0, FREE_LIMITS.weeklyMealSwapsLimit - mealSwapsUsed);
+  const exerciseSwapsRemaining = isPro ? null : Math.max(0, FREE_LIMITS.weeklyExerciseSwapsLimit - exerciseSwapsUsed);
+  const pantryQueriesRemaining = isPro ? null : Math.max(0, FREE_LIMITS.weeklyPantryQueriesLimit - pantryQueriesUsed);
+  const customRecipesRemaining = isPro ? null : Math.max(0, FREE_LIMITS.customRecipesLimit - customRecipesSaved);
+  const monthlyStreakFreezesRemaining = isPro ? null : Math.max(0, FREE_LIMITS.monthlyStreakFreezesLimit - streakFreezesMonthUsed);
   const photoDiffRemainingFree = isPro ? null : Math.max(0, FREE_LIMITS.photoDiffStarterLimit - photoDiffLifetimeUsed);
   const hostedFriendChallengesRemaining = isPro ? null : Math.max(0, FREE_LIMITS.activeHostedFriendChallengesLimit - hostedFriendChallengesActive);
 
-  return {
+  const result = {
     tier: isPro ? 'pro' : 'free',
+    fairUseTier,
     status,
     provider,
     productId: sub?.product_id || null,
@@ -374,53 +423,113 @@ export async function resolveEntitlements(db, s, userId, todayDate = null, env =
     managementUrl,
     features: isPro ? PRO_FEATURES : FREE_FEATURES,
     quotas: {
-      dailyBarcodeScansLimit: isPro ? null : FREE_LIMITS.dailyBarcodeScansLimit,
+      weeklyBarcodeScansLimit: isPro ? null : FREE_LIMITS.weeklyBarcodeScansLimit,
+      weeklyBarcodeScansRemaining: barcodeScansRemaining,
+      weeklyMealSwapsLimit: isPro ? null : FREE_LIMITS.weeklyMealSwapsLimit,
+      weeklyMealSwapsRemaining: mealSwapsRemaining,
+      weeklyPantryQueriesLimit: isPro ? null : FREE_LIMITS.weeklyPantryQueriesLimit,
+      weeklyPantryQueriesRemaining: pantryQueriesRemaining,
+      customRecipesLimit: isPro ? null : FREE_LIMITS.customRecipesLimit,
+      customRecipesSaved,
+      customRecipesRemaining,
+      monthlyStreakFreezesLimit: isPro ? null : FREE_LIMITS.monthlyStreakFreezesLimit,
+      monthlyStreakFreezesRemaining,
+      customWorkoutDaysLimit: isPro ? null : FREE_LIMITS.customWorkoutDaysLimit,
+      dailyBarcodeScansLimit: isPro ? null : FREE_LIMITS.weeklyBarcodeScansLimit,
       dailyBarcodeScansRemaining: barcodeScansRemaining,
-      barcodeScansDailyLimit: isPro ? null : FREE_LIMITS.barcodeScansDailyLimit,
+      barcodeScansDailyLimit: isPro ? null : FREE_LIMITS.weeklyBarcodeScansLimit,
       barcodeScansDailyRemaining: barcodeScansRemaining,
-      mealCaptureStarterLimit: isPro ? null : FREE_LIMITS.mealCaptureStarterLimit,
+      mealCaptureStarterLimit: isPro ? null : FREE_LIMITS.mealCaptureLifetimeLimit,
+      mealCaptureLifetime: isPro
+        ? { limit: null, used: mealCaptureLifetimeUsed, remaining: null }
+        : { limit: FREE_LIMITS.mealCaptureLifetimeLimit, used: mealCaptureLifetimeUsed, remaining: mealCaptureRemaining },
       mealCaptureMonthly: isPro
-        ? { limit: null, used: mealCaptureMonthUsed, remaining: null, fairUseDailyLimit: PRO_FAIR_USE_LIMITS.meal_capture.daily, fairUseMonthlyLimit: PRO_FAIR_USE_LIMITS.meal_capture.monthly }
-        : { limit: FREE_LIMITS.mealCaptureMonthlyLimit, used: mealCaptureMonthUsed, remaining: mealCaptureRemaining },
+        ? (isTrialOrBonus
+          ? { limit: null, used: mealCaptureTrialUsed, remaining: null, trialTotalLimit: TRIAL_FAIR_USE_LIMITS.meal_capture.total, trialRemaining: Math.max(0, TRIAL_FAIR_USE_LIMITS.meal_capture.total - mealCaptureTrialUsed), fairUseDailyLimit: PRO_FAIR_USE_LIMITS.meal_capture.daily, fairUseMonthlyLimit: PRO_FAIR_USE_LIMITS.meal_capture.monthly }
+          : { limit: null, used: mealCaptureMonthUsed, remaining: null, fairUseDailyLimit: PRO_FAIR_USE_LIMITS.meal_capture.daily, fairUseMonthlyLimit: PRO_FAIR_USE_LIMITS.meal_capture.monthly })
+        : { limit: FREE_LIMITS.mealCaptureLifetimeLimit, used: mealCaptureLifetimeUsed, remaining: mealCaptureRemaining },
+      specialistConsultationLifetime: isPro
+        ? { limit: null, used: specialistConsultLifetimeUsed, remaining: null }
+        : { limit: FREE_LIMITS.specialistConsultationLifetimeLimit, used: specialistConsultLifetimeUsed, remaining: specialistConsultRemaining },
       specialistConsultationMonthly: isPro
-        ? { limit: null, used: specialistConsultMonthUsed, remaining: null, fairUseDailyLimit: PRO_FAIR_USE_LIMITS.specialist_consultation.daily, fairUseMonthlyLimit: PRO_FAIR_USE_LIMITS.specialist_consultation.monthly }
-        : { limit: FREE_LIMITS.specialistConsultationMonthlyLimit, used: specialistConsultMonthUsed, remaining: specialistConsultRemaining },
+        ? (isTrialOrBonus
+          ? { limit: null, used: specialistConsultTrialUsed, remaining: null, trialTotalLimit: TRIAL_FAIR_USE_LIMITS.specialist_consultation.total, trialRemaining: Math.max(0, TRIAL_FAIR_USE_LIMITS.specialist_consultation.total - specialistConsultTrialUsed), fairUseDailyLimit: PRO_FAIR_USE_LIMITS.specialist_consultation.daily, fairUseMonthlyLimit: PRO_FAIR_USE_LIMITS.specialist_consultation.monthly }
+          : { limit: null, used: specialistConsultMonthUsed, remaining: null, fairUseDailyLimit: PRO_FAIR_USE_LIMITS.specialist_consultation.daily, fairUseMonthlyLimit: PRO_FAIR_USE_LIMITS.specialist_consultation.monthly })
+        : { limit: FREE_LIMITS.specialistConsultationLifetimeLimit, used: specialistConsultLifetimeUsed, remaining: specialistConsultRemaining },
       photoDiffStarterLimit: isPro ? null : FREE_LIMITS.photoDiffStarterLimit,
       photoDiffRemainingFree,
-      photoDiffMonthly: isPro
-        ? { limit: PRO_FAIR_USE_LIMITS.photo_diff_analysis.monthly, used: photoDiffMonthUsed, remaining: Math.max(0, PRO_FAIR_USE_LIMITS.photo_diff_analysis.monthly - photoDiffMonthUsed) }
-        : { limit: FREE_LIMITS.photoDiffStarterLimit, used: photoDiffLifetimeUsed, remaining: photoDiffRemainingFree },
+      ...(isPro ? {
+        photoDiffMonthly: isTrialOrBonus
+          ? { limit: TRIAL_FAIR_USE_LIMITS.photo_diff_analysis.total, used: photoDiffTrialUsed, remaining: Math.max(0, TRIAL_FAIR_USE_LIMITS.photo_diff_analysis.total - photoDiffTrialUsed), window: 'trial' }
+          : { limit: PRO_FAIR_USE_LIMITS.photo_diff_analysis.monthly, used: photoDiffMonthUsed, remaining: Math.max(0, PRO_FAIR_USE_LIMITS.photo_diff_analysis.monthly - photoDiffMonthUsed) }
+      } : {}),
       activeHostedFriendChallengesLimit: isPro ? null : FREE_LIMITS.activeHostedFriendChallengesLimit,
       activeHostedFriendChallengesActive: hostedFriendChallengesActive,
       activeHostedFriendChallengesRemaining: hostedFriendChallengesRemaining,
+      trialLimits: isTrialOrBonus
+        ? {
+            active: true,
+            mealCapture: { totalLimit: TRIAL_FAIR_USE_LIMITS.meal_capture.total, used: mealCaptureTrialUsed, remaining: Math.max(0, TRIAL_FAIR_USE_LIMITS.meal_capture.total - mealCaptureTrialUsed) },
+            specialistConsultation: { totalLimit: TRIAL_FAIR_USE_LIMITS.specialist_consultation.total, used: specialistConsultTrialUsed, remaining: Math.max(0, TRIAL_FAIR_USE_LIMITS.specialist_consultation.total - specialistConsultTrialUsed) },
+            photoDiffAnalysis: { totalLimit: TRIAL_FAIR_USE_LIMITS.photo_diff_analysis.total, used: photoDiffTrialUsed, remaining: Math.max(0, TRIAL_FAIR_USE_LIMITS.photo_diff_analysis.total - photoDiffTrialUsed) }
+          }
+        : {
+            active: false,
+            mealCapture: { totalLimit: TRIAL_FAIR_USE_LIMITS.meal_capture.total },
+            specialistConsultation: { totalLimit: TRIAL_FAIR_USE_LIMITS.specialist_consultation.total },
+            photoDiffAnalysis: { totalLimit: TRIAL_FAIR_USE_LIMITS.photo_diff_analysis.total }
+          },
       fairUseCaps: {
         mealCapture: {
           dailyLimit: PRO_FAIR_USE_LIMITS.meal_capture.daily,
-          dailyUsed: mealCaptureDayUsed,
+          ...(mealCaptureDayUsed ? { dailyUsed: mealCaptureDayUsed } : {}),
           monthlyLimit: PRO_FAIR_USE_LIMITS.meal_capture.monthly,
-          monthlyUsed: mealCaptureMonthUsed
+          ...(mealCaptureMonthUsed ? { monthlyUsed: mealCaptureMonthUsed } : {})
         },
         specialistConsultation: {
           dailyLimit: PRO_FAIR_USE_LIMITS.specialist_consultation.daily,
-          dailyUsed: specialistConsultDayUsed,
+          ...(specialistConsultDayUsed ? { dailyUsed: specialistConsultDayUsed } : {}),
           monthlyLimit: PRO_FAIR_USE_LIMITS.specialist_consultation.monthly,
-          monthlyUsed: specialistConsultMonthUsed
+          ...(specialistConsultMonthUsed ? { monthlyUsed: specialistConsultMonthUsed } : {})
         },
         photoDiffAnalysis: {
           monthlyLimit: PRO_FAIR_USE_LIMITS.photo_diff_analysis.monthly,
-          monthlyUsed: photoDiffMonthUsed
+          ...(photoDiffMonthUsed ? { monthlyUsed: photoDiffMonthUsed } : {})
         }
       },
       // Backward-compatible quota aliases
       aiParsesRemainingFree: mealCaptureRemaining,
       aiCoachMessagesRemainingFree: specialistConsultRemaining,
-      freePlanRenewalsRemaining: null,
-      dailyMealSwapsLimit: isPro ? null : FREE_LIMITS.dailyMealSwapsLimit,
-      dailyMealSwapsRemaining: isPro ? null : Math.max(0, FREE_LIMITS.dailyMealSwapsLimit - mealSwapsUsed),
+      freePlanRenewalsRemaining: isPro ? null : 0,
+      dailyMealSwapsLimit: isPro ? null : FREE_LIMITS.weeklyMealSwapsLimit,
+      dailyMealSwapsRemaining: mealSwapsRemaining,
       weeklyExerciseSwapsLimit: isPro ? null : FREE_LIMITS.weeklyExerciseSwapsLimit,
-      weeklyExerciseSwapsRemaining: isPro ? null : Math.max(0, FREE_LIMITS.weeklyExerciseSwapsLimit - exerciseSwapsUsed)
+      weeklyExerciseSwapsRemaining: exerciseSwapsRemaining
     },
     updatedAt: sub?.updated_at || s?.entitlements?.updatedAt || null
+  };
+  Object.defineProperty(result, '_trialWindowKey', { value: trialWindowKey, enumerable: false });
+  return result;
+}
+
+export async function enforceTrialFairUseCap(db, userId, { feature, quotaKey, trialWindowKey, totalLimit }) {
+  const usedTrial = await getQuotaUsage(db, userId, quotaKey, trialWindowKey);
+  if (totalLimit != null && usedTrial >= totalLimit) {
+    throw createApiError(
+      'You have reached the 7-day trial fair-use allowance for this feature. Full paid CuraFit Pro unlocks expanded monthly ceilings immediately.',
+      429,
+      {
+        code: 'FAIR_USE_LIMIT_REACHED',
+        retryable: false,
+        params: { feature, window: 'trial', limit: totalLimit }
+      }
+    );
+  }
+  await incrementQuotaUsage(db, userId, quotaKey, trialWindowKey);
+  return {
+    dailyRemaining: null,
+    monthlyRemaining: null,
+    trialRemaining: totalLimit != null ? Math.max(0, totalLimit - usedTrial - 1) : null
   };
 }
 
@@ -457,7 +566,8 @@ export async function enforceProFairUseCap(db, userId, { feature, quotaKey, toda
   if (monthlyLimit != null) await incrementQuotaUsage(db, userId, quotaKey, monthKey);
   return {
     dailyRemaining: dailyLimit != null ? Math.max(0, dailyLimit - usedDay - 1) : null,
-    monthlyRemaining: monthlyLimit != null ? Math.max(0, monthlyLimit - usedMonth - 1) : null
+    monthlyRemaining: monthlyLimit != null ? Math.max(0, monthlyLimit - usedMonth - 1) : null,
+    trialRemaining: null
   };
 }
 
@@ -469,8 +579,9 @@ export async function consumeFeatureAccess(
     feature,
     quotaKey,
     today,
-    freeWindowKey,
+    freeWindowKey = 'lifetime',
     freeLimit = 0,
+    trialTotalLimit = null,
     proDailyLimit = null,
     proMonthlyLimit = null,
     enforceEntitlements = true
@@ -478,8 +589,16 @@ export async function consumeFeatureAccess(
   env = null
 ) {
   const ent = await resolveEntitlements(db, s, userId, today, env);
-  const monthKey = String(today || isoNow().slice(0, 10)).slice(0, 7);
   if (ent.tier === 'pro') {
+    if (ent.fairUseTier === 'trial' && ent._trialWindowKey && trialTotalLimit != null) {
+      const cap = await enforceTrialFairUseCap(db, userId, {
+        feature,
+        quotaKey,
+        trialWindowKey: ent._trialWindowKey,
+        totalLimit: trialTotalLimit
+      });
+      return { tier: 'pro', fairUseTier: 'trial', remainingFree: null, ...cap };
+    }
     const cap = await enforceProFairUseCap(db, userId, {
       feature,
       quotaKey,
@@ -487,28 +606,24 @@ export async function consumeFeatureAccess(
       dailyLimit: proDailyLimit,
       monthlyLimit: proMonthlyLimit
     });
-    return { tier: 'pro', remainingFree: null, ...cap };
+    return { tier: 'pro', fairUseTier: 'pro', remainingFree: null, ...cap };
   }
-  const winKey = freeWindowKey || monthKey;
+  const winKey = freeWindowKey || 'lifetime';
   const used = await getQuotaUsage(db, userId, quotaKey, winKey);
-  if (enforceEntitlements && used >= freeLimit) {
+  if (enforceEntitlements && (freeLimit <= 0 || used >= freeLimit)) {
     throw createApiError('This feature requires an active CuraFit Pro subscription.', 402, {
       code: 'PRO_ENTITLEMENT_REQUIRED',
       params: { feature }
     });
   }
   await incrementQuotaUsage(db, userId, quotaKey, winKey);
-  if (proDailyLimit != null) {
-    await incrementQuotaUsage(db, userId, `${quotaKey}_daily`, today);
-  }
-  if (winKey !== monthKey && proMonthlyLimit != null) {
-    await incrementQuotaUsage(db, userId, quotaKey, monthKey);
-  }
   return {
     tier: 'free',
+    fairUseTier: 'free',
     remainingFree: Math.max(0, freeLimit - used - 1),
     dailyRemaining: null,
-    monthlyRemaining: null
+    monthlyRemaining: null,
+    trialRemaining: null
   };
 }
 
