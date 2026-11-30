@@ -10,12 +10,12 @@ CuraFit uses **strictly two Git branches (`dev` and `main`)** mapped 1:1 to **tw
 
 | Environment | Git Branch | Cloudflare Worker | Cloudflare D1 Database (`database_id`) | Base URL |
 | :--- | :---: | :--- | :--- | :--- |
-| **Cloud Dev** | `dev` | `curafit-api-dev` | `curafit-db-dev` (`0a6b8bf6-8491-4ca1-95fd-e1c00430e3d0`, full clone of Prod D1) | `https://curafit-api-dev.egypt-nutrition-coach.workers.dev` |
-| **Production** | `main` | `curafit-api` | `egypt-nutrition-coaching` (`90fa62f1-7866-4156-ac29-f0aec4814bab`) | `https://curafit-api.egypt-nutrition-coach.workers.dev` |
+| **Cloud Dev** | `dev` | `curafit-api-dev` | `curafit-db-dev` (`db5e6b09-33eb-45b5-8d65-fb06ec157d94`) | `https://curafit-api-dev.bright-ideas.workers.dev` |
+| **Production** | `main` | `curafit-api` | `curafit-db-prod` (`f26f9086-7346-43e4-8da4-e6ad41f21774`) | `https://curafit-api.bright-ideas.workers.dev` |
 | **Local Dev** | `dev` | Miniflare (`npm.cmd run dev`) | Local SQLite (`.wrangler/local-d1`) | `http://127.0.0.1:8787` |
 
 - **Repository Root:** `e:\Egypt_Nutrition_Local\website\dist`
-- **Remote Repository:** `https://github.com/rabee-elkholy/egypt-nutrition-coach.git`
+- **Remote Repository:** `https://github.com/BrightIdeasMR/curafit-api.git`
 - **Worker Entrypoint:** `server/cloudflare-entry.mjs` (built into `dist/server/cloudflare.js` by `npm.cmd run build`)
 - **Canonical API Specification:** `contracts/openapi.yaml` (Postman is permanently retired)
 
@@ -48,7 +48,7 @@ Keep every API contract, error & coaching catalog, and database schema synchroni
    - Apply and test on `curafit-db-dev` (`npm.cmd run deploy:d1:dev`) before touching Production.
    - Before running `npm.cmd run deploy:d1:prod`, always export a fresh Production D1 snapshot:
      ```powershell
-     npx.cmd wrangler d1 export egypt-nutrition-coaching --remote --config wrangler.jsonc --output backup-pre-deploy.sql
+     npx.cmd wrangler d1 export curafit-db-prod --remote --config wrangler.jsonc --output backup-pre-deploy.sql
      ```
 4. **Local Miniflare Iteration (Optional):**
    ```powershell
@@ -83,7 +83,7 @@ cd e:\Egypt_Nutrition_Local\website\dist
 # Only if new D1 SQL migrations were added:
 npm.cmd run deploy:d1:dev
 
-# Deploy Worker to https://curafit-api-dev.egypt-nutrition-coach.workers.dev:
+# Deploy Worker to https://curafit-api-dev.bright-ideas.workers.dev:
 npm.cmd run deploy:dev
 
 # Commit & push dev branch (triggers GitHub Actions CI):
@@ -93,7 +93,7 @@ git push origin dev
 ```
 Verification checklist before promotion:
 1. Wait for `.github/workflows/check.yml` (`Verify coaching engines`) on `dev` to finish with `conclusion: success`.
-2. Smoke-test changed endpoints against `https://curafit-api-dev.egypt-nutrition-coach.workers.dev` via `contracts/openapi.yaml` examples or KMM `debug` builds.
+2. Smoke-test changed endpoints against `https://curafit-api-dev.bright-ideas.workers.dev` via `contracts/openapi.yaml` examples or KMM `debug` builds.
 
 ### Phase 5 — Promote to Production (`main`)
 Only promote `dev` -> `main` via **fast-forward merge** once `dev` CI and Cloud Dev checks are completely green:
@@ -111,7 +111,7 @@ npm.cmd run deploy:prod       # deploys curafit-api
 
 git push origin main
 ```
-Confirm `.github/workflows/check.yml` (`Verify coaching engines`) on `main` finishes with `conclusion: success` and `GET https://curafit-api.egypt-nutrition-coach.workers.dev/v1/health` returns `200`.
+Confirm `.github/workflows/check.yml` (`Verify coaching engines`) on `main` finishes with `conclusion: success` and `GET https://curafit-api.bright-ideas.workers.dev/v1/health` returns `200`.
 
 ---
 

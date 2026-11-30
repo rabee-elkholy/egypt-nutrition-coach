@@ -1,5 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
+  "account_id": "92fd9fe3297cce200bf249c9f168b311",
   "name": "curafit-api",
   "main": "dist/server/cloudflare.js",
   "compatibility_date": "2025-10-11",
@@ -17,16 +18,20 @@
     "MIN_ANDROID_VERSION": "1.0.0",
     "MIN_IOS_VERSION": "1.0.0",
     "LATEST_ANDROID_VERSION": "1.0.0",
-    "LATEST_IOS_VERSION": "1.0.0"
+    "LATEST_IOS_VERSION": "1.0.0",
+    "CATALOG_PUBLIC_BASE_URL": "https://pub-2c247a5ddc9243d291db0b2dfa9d79c9.r2.dev"
   },
-  // Prerequisite: enable R2 in Cloudflare Dashboard (account 7a3acfb886853d23106e93102fb81731),
-  // then run `wrangler r2 bucket create curafit-media-prod` & `curafit-media-dev` and uncomment below:
-  // "r2_buckets": [{ "binding": "CURAFIT_MEDIA_BUCKET", "bucket_name": "curafit-media-prod" }],
+  "r2_buckets": [
+    {
+      "binding": "CURAFIT_MEDIA_BUCKET",
+      "bucket_name": "curafit-media-prod"
+    }
+  ],
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "egypt-nutrition-coaching",
-      "database_id": "90fa62f1-7866-4156-ac29-f0aec4814bab",
+      "database_name": "curafit-db-prod",
+      "database_id": "f26f9086-7346-43e4-8da4-e6ad41f21774",
       "migrations_dir": "drizzle"
     }
   ],
@@ -46,15 +51,20 @@
         "MIN_ANDROID_VERSION": "1.0.0",
         "MIN_IOS_VERSION": "1.0.0",
         "LATEST_ANDROID_VERSION": "1.0.0",
-        "LATEST_IOS_VERSION": "1.0.0"
+        "LATEST_IOS_VERSION": "1.0.0",
+        "CATALOG_PUBLIC_BASE_URL": "https://pub-2c247a5ddc9243d291db0b2dfa9d79c9.r2.dev"
       },
-      // Uncomment after enabling R2 in Cloudflare Dashboard and creating `curafit-media-dev`:
-      // "r2_buckets": [{ "binding": "CURAFIT_MEDIA_BUCKET", "bucket_name": "curafit-media-dev" }],
+      "r2_buckets": [
+        {
+          "binding": "CURAFIT_MEDIA_BUCKET",
+          "bucket_name": "curafit-media-dev"
+        }
+      ],
       "d1_databases": [
         {
           "binding": "DB",
           "database_name": "curafit-db-dev",
-          "database_id": "0a6b8bf6-8491-4ca1-95fd-e1c00430e3d0",
+          "database_id": "db5e6b09-33eb-45b5-8d65-fb06ec157d94",
           "migrations_dir": "drizzle"
         }
       ]

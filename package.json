@@ -11,7 +11,7 @@
     "deploy:prod": "npm run build && npx wrangler deploy --config wrangler.jsonc",
     "deploy": "npm run deploy:prod",
     "deploy:d1:dev": "npx wrangler d1 migrations apply curafit-db-dev --remote --env dev --config wrangler.jsonc",
-    "deploy:d1:prod": "npx wrangler d1 migrations apply egypt-nutrition-coaching --remote --config wrangler.jsonc",
+    "deploy:d1:prod": "npx wrangler d1 migrations apply curafit-db-prod --remote --config wrangler.jsonc",
     "deploy:d1": "npm run deploy:d1:prod",
     "db:generate": "drizzle-kit generate",
     "check": "npm run typecheck && node scripts/check-data-manifest.mjs && npm run build && node scripts/quality/check-modules.mjs && node scripts/quality/check-reference.mjs && npm test",
