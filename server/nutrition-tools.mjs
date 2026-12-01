@@ -1,7 +1,8 @@
 // Nutrition services: Pantry Finder, Smart Grocery List, MENA Barcode Lookup/Submission, and Fasting/Ramadan state
 import { pantryCatalog, pantryAlternatives } from '../pantry.mjs';
 import { groceryList, nutritionQualityIssues, sumSnapshots } from '../planner-core.mjs';
-import { preferredPortion } from '../planner-household.mjs';
+import { preferredPortion, resolveEgyptianHouseholdMeasure } from '../planner-household.mjs';
+import { sanitizeFoodDisplayName, sanitizeFoodDisplayNameEn } from '../egyptian-component-swaps.mjs';
 import { assertDietDay } from '../diet-patterns.mjs';
 import { library, plannedMeal, activePlan } from './food.mjs';
 import { getFoodCatalogItem } from './food-catalog.mjs';
@@ -103,8 +104,9 @@ export function getPlanGroceryList(s, plan, daysScope = 'all', todayDate = null,
     }
     const checkRecord = checks[`${plan.id}:${item.ingredientKey}`];
     const catItem = getFoodCatalogItem(item.food_id || item.ingredientKey);
-    const nameAr = catItem?.name_ar || ing?.label || item.name;
-    const nameEn = catItem?.name_en || item.name;
+    const nameAr = sanitizeFoodDisplayName(catItem?.name_ar || ing?.label || item.name, item.ingredientKey);
+    const nameEn = sanitizeFoodDisplayNameEn(catItem?.name_en || ing?.source_name || item.name, item.ingredientKey);
+    const household = totalGrams != null ? resolveEgyptianHouseholdMeasure(item.ingredientKey, totalGrams) : null;
     buckets.get(aisleKey).items.push({
       ingredientKey: item.ingredientKey,
       foodId: item.food_id,
@@ -115,6 +117,7 @@ export function getPlanGroceryList(s, plan, daysScope = 'all', todayDate = null,
       preparationState: item.state,
       totalGrams,
       practicalQuantityLabel,
+      ...(household ? { householdUnitKey: household.unitKey, householdUnitCount: household.unitCount } : {}),
       checked: Boolean(checkRecord?.checked),
       isBatchPrep,
       batchMealCount: item.mealRefs?.length || 0,
@@ -125,6 +128,7 @@ export function getPlanGroceryList(s, plan, daysScope = 'all', todayDate = null,
   return {
     planId: plan.id,
     daysScope: daysScope === 'remaining' || daysScope === '3' || daysScope === '7' ? daysScope : 'all',
+    budgetTier: s?.preferences?.budget || null,
     batchPrepMode,
     batchConsolidatedCount,
     batchPrepBlocks: plan?.batchPrepBlocks || [],

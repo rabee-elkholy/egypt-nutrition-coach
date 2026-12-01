@@ -1345,7 +1345,7 @@ paths:
   /v1/plans/{planId}/grocery-list:
     get:
       operationId: getPlanGroceryList
-      summary: Aggregated shopping list for a nutrition plan with checked state (Pro-gated when enforcement is enabled; preview=true returns Free 2-item preview)
+      summary: Aggregated shopping list for a nutrition plan with aisle grouping, budgetTier, clean bilingual names, structured household units, and checked state (Pro-gated when enforcement is enabled; preview=true returns Free 2-item preview)
       parameters:
         - name: planId
           in: path

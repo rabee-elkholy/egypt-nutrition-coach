@@ -6,7 +6,8 @@ import { egyptianMenus } from '../egyptian-menu.mjs';
 import { resolveEgyptianHouseholdMeasure } from '../planner-household.mjs';
 import { buildNaturalMealTitleEn, buildUpdatedMealName, CLEAN_INGREDIENT_EN_NAMES, hasCulinaryAntiPattern, sanitizeFoodDisplayNameEn } from '../egyptian-component-swaps.mjs';
 import { command, empty } from '../server/coaching.mjs';
-import { mealComponentAlternatives, enrichNutritionPlan } from '../server/food.mjs';
+import { activePlan, mealComponentAlternatives, enrichNutritionPlan } from '../server/food.mjs';
+import { getPlanGroceryList } from '../server/nutrition-tools.mjs';
 import { searchFoodCatalog, getFoodCatalogItem } from '../server/food-catalog.mjs';
 import { runRuntimeHygieneAudit } from '../scripts/quality/check-runtime-hygiene.mjs';
 
@@ -618,4 +619,41 @@ test('Guarded remove_meal_component removes eligible side items, forks plan with
     () => command(afterTwo, 'remove_meal_component', { mealId: snackMeal.id, componentKey: 'peanuts' }),
     err => err?.code === 'COMPONENT_REMOVAL_UNAVAILABLE' && err?.params?.reasonCode === 'LAST_COMPONENT'
   );
+});
+
+test('getPlanGroceryList exposes clean bilingual names, structured household units, and budgetTier', () => {
+  const state = empty();
+  command(state, 'generate', {
+    sex: 'male',
+    age: 30,
+    weight: 82,
+    height: 178,
+    activity: 'moderate',
+    goal: 'lose',
+    budget: 'low',
+    meals: 4,
+    proteins: ['chicken', 'eggs', 'dairy', 'legumes'],
+    dietType: 'balanced',
+    region: 'egypt',
+    serviceTrack: 'nutrition_only',
+    timezone: 'Africa/Cairo'
+  });
+  const plan = activePlan(state);
+  const full = getPlanGroceryList(state, plan, 'all', plan.start_date, { preview: false });
+  assert.equal(full.budgetTier, 'low');
+  assert.equal(full.previewMode, false);
+  const allItems = full.categories.flatMap(c => c.items);
+  assert.ok(allItems.length > 0);
+  for (const item of allItems) {
+    assert.ok(item.nameAr && item.nameAr.trim().length > 0, `Missing nameAr for ${item.ingredientKey}`);
+    assert.ok(item.nameEn && !/[\u0600-\u06FF]/.test(item.nameEn), `Arabic leaked in grocery nameEn for ${item.ingredientKey}: ${item.nameEn}`);
+    assert.ok(item.preparationState, `Missing preparationState for ${item.ingredientKey}`);
+  }
+  const withHousehold = allItems.find(i => i.householdUnitKey && i.householdUnitCount > 0);
+  assert.ok(withHousehold, 'Expected at least one grocery item with structured householdUnitKey/Count');
+
+  const preview = getPlanGroceryList(state, plan, 'all', plan.start_date, { preview: true });
+  assert.equal(preview.previewMode, true);
+  assert.equal(preview.categories.flatMap(c => c.items).length, 2);
+  assert.equal(preview.lockedCount, Math.max(0, full.totalItemsCount - 2));
 });
