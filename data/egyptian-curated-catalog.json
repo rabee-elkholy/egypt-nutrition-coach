@@ -44,38 +44,45 @@
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 25,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "مغرفة/كبشة",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "ladle"
         },
         {
           "label_ar": "طبق صغير",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "small_plate"
         },
         {
           "label_ar": "طبق وسط",
           "grams": 200,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         },
         {
           "label_ar": "طبق كبير",
           "grams": 300,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "large_plate"
         },
         {
           "label_ar": "ساندوتش",
           "grams": 80,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "sandwich"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة كبيرة",
         "grams": 25,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tbsp"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -118,28 +125,33 @@
         {
           "label_ar": "قرص قماطي صغير",
           "grams": 20,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "taameya_patty"
         },
         {
           "label_ar": "قرص وسط",
           "grams": 25,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "taameya_patty"
         },
         {
           "label_ar": "قرص كبير/محشي",
           "grams": 45,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "taameya_patty"
         },
         {
           "label_ar": "ساندوتش",
           "grams": 50,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "sandwich"
         }
       ],
       "default_portion": {
         "label_ar": "قرص قماطي صغير",
         "grams": 20,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "taameya_patty"
       },
       "pairing_families": [
         "breakfast_popular"
@@ -182,23 +194,27 @@
         {
           "label_ar": "قرص وسط",
           "grams": 30,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "taameya_patty"
         },
         {
           "label_ar": "قرص كبير",
           "grams": 50,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "taameya_patty"
         },
         {
           "label_ar": "طبق 4 أقراص",
           "grams": 120,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         }
       ],
       "default_portion": {
         "label_ar": "قرص وسط",
         "grams": 30,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "taameya_patty"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -243,23 +259,27 @@
         {
           "label_ar": "بيضة صغيرة/بلدي",
           "grams": 42,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "egg"
         },
         {
           "label_ar": "بيضة وسط",
           "grams": 50,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "egg"
         },
         {
           "label_ar": "بيضة كبيرة",
           "grams": 60,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "egg"
         }
       ],
       "default_portion": {
         "label_ar": "بيضة صغيرة/بلدي",
         "grams": 42,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "egg"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -304,23 +324,27 @@
         {
           "label_ar": "قرص بيضة واحدة بملعقة صغيرة زيت/زبدة",
           "grams": 55,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "egg"
         },
         {
           "label_ar": "طاسة 2 بيضة",
           "grams": 110,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "egg"
         },
         {
           "label_ar": "ساندوتش",
           "grams": 75,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "sandwich"
         }
       ],
       "default_portion": {
         "label_ar": "قرص بيضة واحدة بملعقة صغيرة زيت/زبدة",
         "grams": 55,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "egg"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -364,18 +388,21 @@
         {
           "label_ar": "بيضة واحدة مقلية",
           "grams": 48,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "egg"
         },
         {
           "label_ar": "طبق 2 بيضة عيون",
           "grams": 96,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "egg"
         }
       ],
       "default_portion": {
         "label_ar": "بيضة واحدة مقلية",
         "grams": 48,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "egg"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -419,18 +446,21 @@
         {
           "label_ar": "حصة بيضة واحدة",
           "grams": 55,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "egg"
         },
         {
           "label_ar": "طبق 2 بيضة بملعقة لبن وزبدة خفيفة",
           "grams": 115,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "egg"
         }
       ],
       "default_portion": {
         "label_ar": "حصة بيضة واحدة",
         "grams": 55,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "egg"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -474,28 +504,33 @@
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 25,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "قطعة صغيرة",
           "grams": 60,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "piece"
         },
         {
           "label_ar": "قطعة وسط",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "piece"
         },
         {
           "label_ar": "طبق كبير",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "large_plate"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة كبيرة",
         "grams": 25,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tbsp"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -541,28 +576,33 @@
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 25,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "قطعة صغيرة",
           "grams": 30,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "piece"
         },
         {
           "label_ar": "قطعة وسط",
           "grams": 50,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "piece"
         },
         {
           "label_ar": "طبق",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة كبيرة",
         "grams": 25,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tbsp"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -606,18 +646,21 @@
         {
           "label_ar": "علبة قياسية 170–185 جم",
           "grams": 130,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "yogurt_tub"
         },
         {
           "label_ar": "نصف علبة",
           "grams": 65,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "yogurt_tub"
         }
       ],
       "default_portion": {
         "label_ar": "علبة قياسية 170–185 جم",
         "grams": 130,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "yogurt_tub"
       },
       "pairing_families": [
         "lunch_seafood",
@@ -662,18 +705,21 @@
         {
           "label_ar": "علبة قياسية 185 جم",
           "grams": 130,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "yogurt_tub"
         },
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 20,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         }
       ],
       "default_portion": {
         "label_ar": "علبة قياسية 185 جم",
         "grams": 130,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "yogurt_tub"
       },
       "pairing_families": [
         "lunch_seafood",
@@ -717,18 +763,21 @@
         {
           "label_ar": "علبة قياسية 125 جم",
           "grams": 95,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "yogurt_tub"
         },
         {
           "label_ar": "سمكة سردين وسط",
           "grams": 35,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "fish_fillet"
         }
       ],
       "default_portion": {
         "label_ar": "علبة قياسية 125 جم",
         "grams": 95,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "yogurt_tub"
       },
       "pairing_families": [
         "lunch_seafood",
@@ -770,18 +819,21 @@
         {
           "label_ar": "جناح كامل مطبوخ بدون عظم",
           "grams": 34,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "طبق 5 أجنحة صافي لحم",
           "grams": 170,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         }
       ],
       "default_portion": {
         "label_ar": "جناح كامل مطبوخ بدون عظم",
         "grams": 34,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       },
       "pairing_families": [
         "lunch_home_stew",
@@ -824,18 +876,21 @@
         {
           "label_ar": "ورك وسط صافي لحم بدون عظم وجلد",
           "grams": 135,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "chicken_thigh"
         },
         {
           "label_ar": "دبوس فرخة صافي",
           "grams": 65,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "ورك وسط صافي لحم بدون عظم وجلد",
         "grams": 135,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "chicken_thigh"
       },
       "pairing_families": [
         "lunch_home_stew",
@@ -880,23 +935,27 @@
         {
           "label_ar": "طبق صغير/حصة فردية",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "small_plate"
         },
         {
           "label_ar": "طبق وسط",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         },
         {
           "label_ar": "حشوة ساندوتش",
           "grams": 65,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "sandwich"
         }
       ],
       "default_portion": {
         "label_ar": "طبق صغير/حصة فردية",
         "grams": 100,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "small_plate"
       },
       "pairing_families": [
         "lunch_grill_hati",
@@ -938,23 +997,27 @@
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 20,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "نصف كوب",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         },
         {
           "label_ar": "كوب قياسي 250 مل",
           "grams": 200,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة كبيرة",
         "grams": 20,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tbsp"
       },
       "pairing_families": [
         "lunch_home_stew",
@@ -997,23 +1060,27 @@
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 18,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "نصف كوب",
           "grams": 85,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         },
         {
           "label_ar": "كوب قياسي 250 مل",
           "grams": 165,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة كبيرة",
         "grams": 18,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tbsp"
       },
       "pairing_families": [
         "lunch_home_stew",
@@ -1054,23 +1121,27 @@
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 20,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "مغرفة/كبشة",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "ladle"
         },
         {
           "label_ar": "طبق وسط",
           "grams": 180,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة كبيرة",
         "grams": 20,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tbsp"
       },
       "pairing_families": [
         "lunch_home_stew"
@@ -1110,23 +1181,27 @@
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 20,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "مغرفة/كبشة",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "ladle"
         },
         {
           "label_ar": "طبق وسط",
           "grams": 180,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة كبيرة",
         "grams": 20,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tbsp"
       },
       "pairing_families": [
         "lunch_home_stew"
@@ -1169,23 +1244,27 @@
         {
           "label_ar": "شريحة صغيرة",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cheese_slice"
         },
         {
           "label_ar": "نصف صدر وسط",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "chicken_piece"
         },
         {
           "label_ar": "صدر كامل مشوي",
           "grams": 200,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "chicken_piece"
         }
       ],
       "default_portion": {
         "label_ar": "شريحة صغيرة",
         "grams": 100,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "cheese_slice"
       },
       "pairing_families": [
         "lunch_grill_hati",
@@ -1230,18 +1309,21 @@
         {
           "label_ar": "ربع فرخة صدر صافي بدون عظم وجلد",
           "grams": 140,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "chicken_piece"
         },
         {
           "label_ar": "شريحة",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cheese_slice"
         }
       ],
       "default_portion": {
         "label_ar": "ربع فرخة صدر صافي بدون عظم وجلد",
         "grams": 140,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "chicken_piece"
       },
       "pairing_families": [
         "lunch_home_stew",
@@ -1284,23 +1366,27 @@
         {
           "label_ar": "قطعة بانيه صغيرة",
           "grams": 75,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "piece"
         },
         {
           "label_ar": "قطعة بانيه وسط",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "piece"
         },
         {
           "label_ar": "وجبة قطعتين",
           "grams": 200,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "قطعة بانيه صغيرة",
         "grams": 75,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "piece"
       },
       "pairing_families": [
         "lunch_home_stew",
@@ -1344,23 +1430,27 @@
         {
           "label_ar": "سيخ وسط 4–5 مكعبات",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "skewer"
         },
         {
           "label_ar": "ربع كيلو مشوي",
           "grams": 200,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "ساندوتش",
           "grams": 110,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "sandwich"
         }
       ],
       "default_portion": {
         "label_ar": "سيخ وسط 4–5 مكعبات",
         "grams": 100,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "skewer"
       },
       "pairing_families": [
         "lunch_grill_hati",
@@ -1403,18 +1493,21 @@
         {
           "label_ar": "قطعة لحمة وسط",
           "grams": 47.5,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "piece"
         },
         {
           "label_ar": "حصة 3 قطع",
           "grams": 140,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "قطعة لحمة وسط",
         "grams": 47.5,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "piece"
       },
       "pairing_families": [
         "lunch_home_stew"
@@ -1456,18 +1549,21 @@
         {
           "label_ar": "سيخ كباب",
           "grams": 90,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "skewer"
         },
         {
           "label_ar": "ربع كيلو مشوي صافي",
           "grams": 200,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "سيخ كباب",
         "grams": 90,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "skewer"
       },
       "pairing_families": [
         "lunch_grill_hati",
@@ -1509,18 +1605,21 @@
         {
           "label_ar": "مغرفة/كبشة بالصوص",
           "grams": 110,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "ladle"
         },
         {
           "label_ar": "طبق وسط 4 قطع مع البصل",
           "grams": 180,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         }
       ],
       "default_portion": {
         "label_ar": "مغرفة/كبشة بالصوص",
         "grams": 110,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "ladle"
       },
       "pairing_families": [
         "lunch_home_stew"
@@ -1561,23 +1660,27 @@
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 25,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "نصف كوب",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         },
         {
           "label_ar": "طبق",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة كبيرة",
         "grams": 25,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tbsp"
       },
       "pairing_families": [
         "lunch_home_stew"
@@ -1619,23 +1722,27 @@
         {
           "label_ar": "صباع كفتة صغير",
           "grams": 35,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "kofta_finger"
         },
         {
           "label_ar": "صباع كفتة وسط",
           "grams": 50,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "kofta_finger"
         },
         {
           "label_ar": "سيخ حاتي",
           "grams": 80,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "skewer"
         }
       ],
       "default_portion": {
         "label_ar": "صباع كفتة صغير",
         "grams": 35,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "kofta_finger"
       },
       "pairing_families": [
         "lunch_home_stew",
@@ -1678,18 +1785,21 @@
         {
           "label_ar": "سمكة بلطي وسط كاملة 300 جم نيئ",
           "grams": 135,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "fish_fillet"
         },
         {
           "label_ar": "فيليه",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "chicken_piece"
         }
       ],
       "default_portion": {
         "label_ar": "سمكة بلطي وسط كاملة 300 جم نيئ",
         "grams": 135,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "fish_fillet"
       },
       "pairing_families": [
         "lunch_seafood",
@@ -1731,18 +1841,21 @@
         {
           "label_ar": "سمكة بوري وسط 400 جم نيئ",
           "grams": 180,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "fish_fillet"
         },
         {
           "label_ar": "فيليه بوري",
           "grams": 93,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "chicken_piece"
         }
       ],
       "default_portion": {
         "label_ar": "سمكة بوري وسط 400 جم نيئ",
         "grams": 180,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "fish_fillet"
       },
       "pairing_families": [
         "lunch_seafood"
@@ -1784,18 +1897,21 @@
         {
           "label_ar": "نصف سمكة كبيرة صافي لحم",
           "grams": 120,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "fish_fillet"
         },
         {
           "label_ar": "سمكة وسط صافي لحم",
           "grams": 200,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "fish_fillet"
         }
       ],
       "default_portion": {
         "label_ar": "نصف سمكة كبيرة صافي لحم",
         "grams": 120,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "fish_fillet"
       },
       "pairing_families": [
         "lunch_seafood",
@@ -1838,28 +1954,33 @@
         {
           "label_ar": "ملعقة صغيرة",
           "grams": 10,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tsp"
         },
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 20,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "مكعب وسط",
           "grams": 30,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "piece"
         },
         {
           "label_ar": "علبة صغيرة",
           "grams": 250,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "yogurt_tub"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة صغيرة",
         "grams": 10,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tsp"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -1904,28 +2025,33 @@
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 20,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "حصة ساندوتش",
           "grams": 35,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "sandwich"
         },
         {
           "label_ar": "علبة صغيرة",
           "grams": 125,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "yogurt_tub"
         },
         {
           "label_ar": "علبة وسط",
           "grams": 250,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "yogurt_tub"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة كبيرة",
         "grams": 20,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tbsp"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -1969,18 +2095,21 @@
         {
           "label_ar": "شريحة رفيعة",
           "grams": 27.5,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cheese_slice"
         },
         {
           "label_ar": "ساندوتش شريحتين",
           "grams": 55,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "sandwich"
         }
       ],
       "default_portion": {
         "label_ar": "شريحة رفيعة",
         "grams": 27.5,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "cheese_slice"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -2026,23 +2155,27 @@
         {
           "label_ar": "شريحة قياسية",
           "grams": 25,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cheese_slice"
         },
         {
           "label_ar": "مكعب",
           "grams": 30,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "piece"
         },
         {
           "label_ar": "ملعقة كبيرة مبشورة",
           "grams": 15,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         }
       ],
       "default_portion": {
         "label_ar": "شريحة قياسية",
         "grams": 25,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "cheese_slice"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -2086,23 +2219,27 @@
         {
           "label_ar": "مثلث واحد قياسي",
           "grams": 15,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "مثلثان",
           "grams": 30,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "علبة 8 قطع",
           "grams": 120,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "yogurt_tub"
         }
       ],
       "default_portion": {
         "label_ar": "مثلث واحد قياسي",
         "grams": 15,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -2146,18 +2283,21 @@
         {
           "label_ar": "شريحة سميكة",
           "grams": 60,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cheese_slice"
         },
         {
           "label_ar": "حصة غداء",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "شريحة سميكة",
         "grams": 60,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "cheese_slice"
       },
       "pairing_families": [
         "lunch_athletic",
@@ -2202,18 +2342,21 @@
         {
           "label_ar": "قطعة ستيك فردية صغيرة",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "piece"
         },
         {
           "label_ar": "قطعة مطعم قياسية",
           "grams": 200,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "piece"
         }
       ],
       "default_portion": {
         "label_ar": "قطعة ستيك فردية صغيرة",
         "grams": 150,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "piece"
       },
       "pairing_families": [
         "lunch_athletic",
@@ -2256,18 +2399,21 @@
         {
           "label_ar": "قطعة ستيك وسط",
           "grams": 200,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "piece"
         },
         {
           "label_ar": "قطعة كبيرة",
           "grams": 250,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "piece"
         }
       ],
       "default_portion": {
         "label_ar": "قطعة ستيك وسط",
         "grams": 200,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "piece"
       },
       "pairing_families": [
         "lunch_restaurant_fine"
@@ -2308,18 +2454,21 @@
         {
           "label_ar": "قطعة ريشة واحدة صافي لحم",
           "grams": 45,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "piece"
         },
         {
           "label_ar": "4 قطع/ربع كيلو صافي لحم",
           "grams": 180,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "قطعة ريشة واحدة صافي لحم",
         "grams": 45,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "piece"
       },
       "pairing_families": [
         "lunch_grill_hati",
@@ -2361,18 +2510,21 @@
         {
           "label_ar": "موزة كاملة بالعظم 750 جم نيئ",
           "grams": 325,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "حصة فردية",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "موزة كاملة بالعظم 750 جم نيئ",
         "grams": 325,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       },
       "pairing_families": [
         "lunch_grill_hati",
@@ -2414,18 +2566,21 @@
         {
           "label_ar": "فرد حمام مشوي صافي لحم",
           "grams": 130,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "جوز حمام صافي لحم",
           "grams": 260,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "فرد حمام مشوي صافي لحم",
         "grams": 130,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       },
       "pairing_families": [
         "lunch_home_stew",
@@ -2468,18 +2623,21 @@
         {
           "label_ar": "ورك/صدر ربع بطة صافي لحم وجلد",
           "grams": 160,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "chicken_thigh"
         },
         {
           "label_ar": "نصف بطة صافي",
           "grams": 320,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "ورك/صدر ربع بطة صافي لحم وجلد",
         "grams": 160,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "chicken_thigh"
       },
       "pairing_families": [
         "lunch_home_stew",
@@ -2521,18 +2679,21 @@
         {
           "label_ar": "فرد سمان واحد صافي لحم",
           "grams": 85,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "جوز سمان صافي لحم",
           "grams": 170,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "فرد سمان واحد صافي لحم",
         "grams": 85,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       },
       "pairing_families": [
         "lunch_grill_hati",
@@ -2576,18 +2737,21 @@
         {
           "label_ar": "شريحة فيليه صغيرة",
           "grams": 120,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "chicken_piece"
         },
         {
           "label_ar": "قطعة مطعم قياسية",
           "grams": 180,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "piece"
         }
       ],
       "default_portion": {
         "label_ar": "شريحة فيليه صغيرة",
         "grams": 120,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "chicken_piece"
       },
       "pairing_families": [
         "lunch_seafood",
@@ -2631,23 +2795,27 @@
         {
           "label_ar": "شريحة واحدة",
           "grams": 30,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cheese_slice"
         },
         {
           "label_ar": "حصة فطار شريحتين",
           "grams": 60,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "باكت",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "شريحة واحدة",
         "grams": 30,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "cheese_slice"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -2691,18 +2859,21 @@
         {
           "label_ar": "فيليه قطعة وسط",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "chicken_piece"
         },
         {
           "label_ar": "سمكة وسط صافي لحم",
           "grams": 200,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "fish_fillet"
         }
       ],
       "default_portion": {
         "label_ar": "فيليه قطعة وسط",
         "grams": 150,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "chicken_piece"
       },
       "pairing_families": [
         "lunch_seafood",
@@ -2746,18 +2917,21 @@
         {
           "label_ar": "سمكة دنيس وسط 400 جم نيئ",
           "grams": 175,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "fish_fillet"
         },
         {
           "label_ar": "فيليه",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "chicken_piece"
         }
       ],
       "default_portion": {
         "label_ar": "سمكة دنيس وسط 400 جم نيئ",
         "grams": 175,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "fish_fillet"
       },
       "pairing_families": [
         "lunch_seafood",
@@ -2801,18 +2975,21 @@
         {
           "label_ar": "قطعة فيليه وسط",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "chicken_piece"
         },
         {
           "label_ar": "قطعة كبيرة",
           "grams": 200,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "piece"
         }
       ],
       "default_portion": {
         "label_ar": "قطعة فيليه وسط",
         "grams": 150,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "chicken_piece"
       },
       "pairing_families": [
         "lunch_seafood",
@@ -2858,18 +3035,21 @@
         {
           "label_ar": "5 حبات جمبري وسط مقشر",
           "grams": 50,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "طبق حصة فردية",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         }
       ],
       "default_portion": {
         "label_ar": "5 حبات جمبري وسط مقشر",
         "grams": 50,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       },
       "pairing_families": [
         "lunch_seafood",
@@ -2914,18 +3094,21 @@
         {
           "label_ar": "كوب شرائح مطبوخة",
           "grams": 135,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         },
         {
           "label_ar": "طبق مطعم",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         }
       ],
       "default_portion": {
         "label_ar": "كوب شرائح مطبوخة",
         "grams": 135,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "lunch_seafood",
@@ -2969,18 +3152,21 @@
         {
           "label_ar": "حبة كابوريا وسط كاملة 200 جم",
           "grams": 55,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         },
         {
           "label_ar": "طبق لحم صافي",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         }
       ],
       "default_portion": {
         "label_ar": "حبة كابوريا وسط كاملة 200 جم",
         "grams": 55,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "medium_item"
       },
       "pairing_families": [
         "lunch_seafood"
@@ -3024,18 +3210,21 @@
         {
           "label_ar": "شريحة رفيعة",
           "grams": 20,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cheese_slice"
         },
         {
           "label_ar": "حصة ساندوتش 3 شرائح",
           "grams": 60,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "sandwich"
         }
       ],
       "default_portion": {
         "label_ar": "شريحة رفيعة",
         "grams": 20,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "cheese_slice"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -3079,18 +3268,21 @@
         {
           "label_ar": "شريحة رفيعة",
           "grams": 20,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cheese_slice"
         },
         {
           "label_ar": "حصة ساندوتش 3 شرائح",
           "grams": 60,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "sandwich"
         }
       ],
       "default_portion": {
         "label_ar": "شريحة رفيعة",
         "grams": 20,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "cheese_slice"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -3134,18 +3326,21 @@
         {
           "label_ar": "شريحة واحدة",
           "grams": 25,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cheese_slice"
         },
         {
           "label_ar": "حصة فطار 2–3 شرائح",
           "grams": 62.5,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "شريحة واحدة",
         "grams": 25,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "cheese_slice"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -3191,23 +3386,27 @@
         {
           "label_ar": "ملعقة كبيرة مبشورة",
           "grams": 15,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "شريحة",
           "grams": 28,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cheese_slice"
         },
         {
           "label_ar": "كرة بوكونشيني",
           "grams": 30,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة كبيرة مبشورة",
         "grams": 15,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tbsp"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -3253,23 +3452,27 @@
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 15,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "حصة فطار 3 ملاعق",
           "grams": 50,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "علبة صغيرة",
           "grams": 180,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "yogurt_tub"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة كبيرة",
         "grams": 15,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tbsp"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -3315,23 +3518,27 @@
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 25,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "علبة قياسية",
           "grams": 160,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "yogurt_tub"
         },
         {
           "label_ar": "علبة كبيرة",
           "grams": 180,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "yogurt_tub"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة كبيرة",
         "grams": 25,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tbsp"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -3376,18 +3583,21 @@
         {
           "label_ar": "سكوب قياسي",
           "grams": 31,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         },
         {
           "label_ar": "نصف سكوب",
           "grams": 15,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "سكوب قياسي",
         "grams": 31,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -3433,23 +3643,27 @@
         {
           "label_ar": "رغيف كامل",
           "grams": 90,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "baladi_loaf"
         },
         {
           "label_ar": "نص رغيف",
           "grams": 45,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "baladi_loaf"
         },
         {
           "label_ar": "ربع رغيف",
           "grams": 22.5,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "baladi_loaf"
         }
       ],
       "default_portion": {
         "label_ar": "رغيف كامل",
         "grams": 90,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "baladi_loaf"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -3497,23 +3711,27 @@
         {
           "label_ar": "رغيف كبير",
           "grams": 80,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "baladi_loaf"
         },
         {
           "label_ar": "رغيف وسط",
           "grams": 40,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "baladi_loaf"
         },
         {
           "label_ar": "رغيف صغير",
           "grams": 25,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "baladi_loaf"
         }
       ],
       "default_portion": {
         "label_ar": "رغيف كبير",
         "grams": 80,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "baladi_loaf"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -3558,23 +3776,27 @@
         {
           "label_ar": "رغيف صغير ساندوتش",
           "grams": 40,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "baladi_loaf"
         },
         {
           "label_ar": "رغيف وسط",
           "grams": 60,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "baladi_loaf"
         },
         {
           "label_ar": "رغيف كبير",
           "grams": 75,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "baladi_loaf"
         }
       ],
       "default_portion": {
         "label_ar": "رغيف صغير ساندوتش",
         "grams": 40,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "baladi_loaf"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -3619,23 +3841,27 @@
         {
           "label_ar": "رغيف طري وسط",
           "grams": 65,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "baladi_loaf"
         },
         {
           "label_ar": "نص رغيف",
           "grams": 32,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "baladi_loaf"
         },
         {
           "label_ar": "رغيف ناشف/مقرمش",
           "grams": 43,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "baladi_loaf"
         }
       ],
       "default_portion": {
         "label_ar": "رغيف طري وسط",
         "grams": 65,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "baladi_loaf"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -3681,23 +3907,27 @@
         {
           "label_ar": "رغيف وسط قياسي",
           "grams": 35,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "baladi_loaf"
         },
         {
           "label_ar": "رغيف كبير",
           "grams": 50,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "baladi_loaf"
         },
         {
           "label_ar": "ميني فينو",
           "grams": 25,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "fino_roll"
         }
       ],
       "default_portion": {
         "label_ar": "رغيف وسط قياسي",
         "grams": 35,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "baladi_loaf"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -3740,18 +3970,21 @@
         {
           "label_ar": "رغيف وسط",
           "grams": 55,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "baladi_loaf"
         },
         {
           "label_ar": "رغيف برجر جامبو",
           "grams": 75,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "baladi_loaf"
         }
       ],
       "default_portion": {
         "label_ar": "رغيف وسط",
         "grams": 55,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "baladi_loaf"
       },
       "pairing_families": [
         "lunch_restaurant_fine",
@@ -3794,18 +4027,21 @@
         {
           "label_ar": "شريحة قياسية",
           "grams": 28,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cheese_slice"
         },
         {
           "label_ar": "شريحتان",
           "grams": 56,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "شريحة قياسية",
         "grams": 28,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "cheese_slice"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -3850,23 +4086,27 @@
         {
           "label_ar": "شريحة قياسية",
           "grams": 30,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cheese_slice"
         },
         {
           "label_ar": "شريحتان",
           "grams": 60,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "شريحة توست بروتين",
           "grams": 32,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "toast_slice"
         }
       ],
       "default_portion": {
         "label_ar": "شريحة قياسية",
         "grams": 30,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "cheese_slice"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -3911,18 +4151,21 @@
         {
           "label_ar": "رغيف عادي",
           "grams": 60,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "baladi_loaf"
         },
         {
           "label_ar": "رغيف كبير للشاورما الصاروخ",
           "grams": 82.5,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "baladi_loaf"
         }
       ],
       "default_portion": {
         "label_ar": "رغيف عادي",
         "grams": 60,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "baladi_loaf"
       },
       "pairing_families": [
         "lunch_grill_hati",
@@ -3968,18 +4211,21 @@
         {
           "label_ar": "رغيف وسط 8 بوصة",
           "grams": 48,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "baladi_loaf"
         },
         {
           "label_ar": "رغيف كبير ريتش بيك 10 بوصة",
           "grams": 90,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "baladi_loaf"
         }
       ],
       "default_portion": {
         "label_ar": "رغيف وسط 8 بوصة",
         "grams": 48,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "baladi_loaf"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -4024,23 +4270,27 @@
         {
           "label_ar": "ميني كرواسون",
           "grams": 35,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "كرواسون وسط",
           "grams": 65,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "كرواسون كافيه كبير",
           "grams": 90,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "ميني كرواسون",
         "grams": 35,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -4085,23 +4335,27 @@
         {
           "label_ar": "قطعة صغيرة",
           "grams": 55,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "piece"
         },
         {
           "label_ar": "قطعة كبيرة أفران",
           "grams": 85,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "piece"
         },
         {
           "label_ar": "باكت تجاري",
           "grams": 70,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "قطعة صغيرة",
         "grams": 55,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "piece"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -4144,18 +4398,21 @@
         {
           "label_ar": "سميطة صغيرة",
           "grams": 75,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "سميطة كبيرة بلدي",
           "grams": 122.5,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "سميطة صغيرة",
         "grams": 75,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -4199,28 +4456,33 @@
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 20,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "طبق صغير/5 ملاعق",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "small_plate"
         },
         {
           "label_ar": "طبق وسط/8 ملاعق",
           "grams": 160,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         },
         {
           "label_ar": "كوب 250 مل",
           "grams": 180,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة كبيرة",
         "grams": 20,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tbsp"
       },
       "pairing_families": [
         "lunch_home_stew",
@@ -4263,28 +4525,33 @@
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 20,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "طبق صغير",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "small_plate"
         },
         {
           "label_ar": "طبق وسط/8 ملاعق",
           "grams": 160,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         },
         {
           "label_ar": "طبق كبير",
           "grams": 240,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "large_plate"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة كبيرة",
         "grams": 20,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tbsp"
       },
       "pairing_families": [
         "lunch_home_stew"
@@ -4325,23 +4592,27 @@
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 20,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "طبق وسط/8 ملاعق",
           "grams": 160,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         },
         {
           "label_ar": "طبق مطعم",
           "grams": 220,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة كبيرة",
         "grams": 20,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tbsp"
       },
       "pairing_families": [
         "lunch_seafood"
@@ -4383,23 +4654,27 @@
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 20,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "طبق وسط/8 ملاعق",
           "grams": 160,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         },
         {
           "label_ar": "طبق كبير",
           "grams": 240,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "large_plate"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة كبيرة",
         "grams": 20,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tbsp"
       },
       "pairing_families": [
         "lunch_home_stew"
@@ -4442,23 +4717,27 @@
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 20,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "طبق وسط/8 ملاعق",
           "grams": 160,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         },
         {
           "label_ar": "كوب قياسي 250 مل",
           "grams": 170,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة كبيرة",
         "grams": 20,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tbsp"
       },
       "pairing_families": [
         "lunch_grill_hati",
@@ -4502,23 +4781,27 @@
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 20,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "نصف كوب",
           "grams": 95,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         },
         {
           "label_ar": "كوب قياسي 250 مل",
           "grams": 195,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة كبيرة",
         "grams": 20,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tbsp"
       },
       "pairing_families": [
         "lunch_athletic",
@@ -4561,23 +4844,27 @@
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 20,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "كوب قياسي 250 مل",
           "grams": 140,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         },
         {
           "label_ar": "طبق وسط",
           "grams": 200,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة كبيرة",
         "grams": 20,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tbsp"
       },
       "pairing_families": [
         "lunch_athletic",
@@ -4622,28 +4909,33 @@
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 22,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "طبق صغير",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "small_plate"
         },
         {
           "label_ar": "طبق وسط",
           "grams": 220,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         },
         {
           "label_ar": "طبق كبير",
           "grams": 300,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "large_plate"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة كبيرة",
         "grams": 22,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tbsp"
       },
       "pairing_families": [
         "lunch_home_stew",
@@ -4687,23 +4979,27 @@
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 25,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "طبق صغير",
           "grams": 180,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "small_plate"
         },
         {
           "label_ar": "طبق مطعم",
           "grams": 280,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة كبيرة",
         "grams": 25,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tbsp"
       },
       "pairing_families": [
         "lunch_restaurant_fine"
@@ -4745,23 +5041,27 @@
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 20,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "نصف كوب",
           "grams": 85,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         },
         {
           "label_ar": "كوب قياسي 250 مل",
           "grams": 170,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة كبيرة",
         "grams": 20,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tbsp"
       },
       "pairing_families": [
         "lunch_home_stew",
@@ -4804,23 +5104,27 @@
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 18,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "نصف كوب",
           "grams": 90,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         },
         {
           "label_ar": "كوب قياسي 250 مل",
           "grams": 182,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة كبيرة",
         "grams": 18,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tbsp"
       },
       "pairing_families": [
         "lunch_grill_hati",
@@ -4864,23 +5168,27 @@
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 20,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "نصف كوب",
           "grams": 92,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         },
         {
           "label_ar": "كوب قياسي 250 مل",
           "grams": 185,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة كبيرة",
         "grams": 20,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tbsp"
       },
       "pairing_families": [
         "lunch_athletic",
@@ -4926,23 +5234,27 @@
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 10,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "نصف كوب",
           "grams": 40,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         },
         {
           "label_ar": "كوب قياسي 250 مل",
           "grams": 80,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة كبيرة",
         "grams": 10,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tbsp"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -4988,23 +5300,27 @@
         {
           "label_ar": "حبة صغيرة",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         },
         {
           "label_ar": "حبة وسط",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         },
         {
           "label_ar": "كوب مكعبات",
           "grams": 155,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "حبة صغيرة",
         "grams": 100,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "medium_item"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -5050,23 +5366,27 @@
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 25,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "نصف كوب",
           "grams": 105,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         },
         {
           "label_ar": "طبق جانبي مطعم",
           "grams": 160,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة كبيرة",
         "grams": 25,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tbsp"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -5110,18 +5430,21 @@
         {
           "label_ar": "حبة وسط",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         },
         {
           "label_ar": "حبة كبيرة",
           "grams": 200,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         }
       ],
       "default_portion": {
         "label_ar": "حبة وسط",
         "grams": 150,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "medium_item"
       },
       "pairing_families": [
         "lunch_grill_hati",
@@ -5165,18 +5488,21 @@
         {
           "label_ar": "6 شرائح وسط",
           "grams": 120,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "طبق مطعم",
           "grams": 200,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         }
       ],
       "default_portion": {
         "label_ar": "6 شرائح وسط",
         "grams": 120,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       },
       "pairing_families": [
         "lunch_athletic",
@@ -5222,23 +5548,27 @@
         {
           "label_ar": "باكت صغير",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "باكت وسط/حشوة ساندوتش",
           "grams": 120,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "sandwich"
         },
         {
           "label_ar": "طبق كبير",
           "grams": 200,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "large_plate"
         }
       ],
       "default_portion": {
         "label_ar": "باكت صغير",
         "grams": 100,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -5283,23 +5613,27 @@
         {
           "label_ar": "حبة صغيرة",
           "grams": 115,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         },
         {
           "label_ar": "حبة وسط",
           "grams": 180,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         },
         {
           "label_ar": "حبة كبيرة",
           "grams": 250,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         }
       ],
       "default_portion": {
         "label_ar": "حبة صغيرة",
         "grams": 115,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "medium_item"
       },
       "pairing_families": [
         "lunch_athletic",
@@ -5344,18 +5678,21 @@
         {
           "label_ar": "كوز وسط صافي حبوب",
           "grams": 110,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "كوب حبوب مسلوقة",
           "grams": 165,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "كوز وسط صافي حبوب",
         "grams": 110,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       },
       "pairing_families": [
         "lunch_restaurant_fine",
@@ -5401,23 +5738,27 @@
         {
           "label_ar": "طبق صغير",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "small_plate"
         },
         {
           "label_ar": "طبق وسط",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         },
         {
           "label_ar": "طبق كبير",
           "grams": 250,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "large_plate"
         }
       ],
       "default_portion": {
         "label_ar": "طبق صغير",
         "grams": 100,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "small_plate"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -5462,18 +5803,21 @@
         {
           "label_ar": "طبق صغير",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "small_plate"
         },
         {
           "label_ar": "طبق وسط",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         }
       ],
       "default_portion": {
         "label_ar": "طبق صغير",
         "grams": 100,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "small_plate"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -5519,18 +5863,21 @@
         {
           "label_ar": "حفنة/كوب ورق",
           "grams": 25,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         },
         {
           "label_ar": "حزمة صغيرة منظفة",
           "grams": 60,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "حفنة/كوب ورق",
         "grams": 25,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -5575,28 +5922,33 @@
         {
           "label_ar": "ملعقة صغيرة",
           "grams": 10,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tsp"
         },
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 20,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "طبق مطعم صغير",
           "grams": 80,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         },
         {
           "label_ar": "بولة",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "bowl"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة صغيرة",
         "grams": 10,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tsp"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -5640,23 +5992,27 @@
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 25,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "طبق صغير",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "small_plate"
         },
         {
           "label_ar": "بولة وسط",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "bowl"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة كبيرة",
         "grams": 25,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tbsp"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -5700,18 +6056,21 @@
         {
           "label_ar": "حبة باذنجان عروس صغيرة",
           "grams": 40,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         },
         {
           "label_ar": "طبق 3 حبات",
           "grams": 120,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         }
       ],
       "default_portion": {
         "label_ar": "حبة باذنجان عروس صغيرة",
         "grams": 40,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "medium_item"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -5756,18 +6115,21 @@
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 25,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "بولة صغيرة",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "bowl"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة كبيرة",
         "grams": 25,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tbsp"
       },
       "pairing_families": [
         "lunch_grill_hati",
@@ -5810,18 +6172,21 @@
         {
           "label_ar": "طبق صغير",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "small_plate"
         },
         {
           "label_ar": "طبق مطعم وسط",
           "grams": 160,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         }
       ],
       "default_portion": {
         "label_ar": "طبق صغير",
         "grams": 100,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "small_plate"
       },
       "pairing_families": [
         "lunch_grill_hati",
@@ -5864,18 +6229,21 @@
         {
           "label_ar": "طبق صغير",
           "grams": 120,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "small_plate"
         },
         {
           "label_ar": "طبق مطعم وسط",
           "grams": 180,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         }
       ],
       "default_portion": {
         "label_ar": "طبق صغير",
         "grams": 120,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "small_plate"
       },
       "pairing_families": [
         "lunch_grill_hati",
@@ -5919,18 +6287,21 @@
         {
           "label_ar": "طبق وسط",
           "grams": 180,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         },
         {
           "label_ar": "بولة مطعم",
           "grams": 250,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "bowl"
         }
       ],
       "default_portion": {
         "label_ar": "طبق وسط",
         "grams": 180,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "medium_plate"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -5973,18 +6344,21 @@
         {
           "label_ar": "طبق جانبي",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         },
         {
           "label_ar": "بولة مطعم كبيرة",
           "grams": 250,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "bowl"
         }
       ],
       "default_portion": {
         "label_ar": "طبق جانبي",
         "grams": 150,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "medium_plate"
       },
       "pairing_families": [
         "lunch_restaurant_fine"
@@ -6026,18 +6400,21 @@
         {
           "label_ar": "طبق مطعم جانبي",
           "grams": 110,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         },
         {
           "label_ar": "بولة كبيرة",
           "grams": 180,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "bowl"
         }
       ],
       "default_portion": {
         "label_ar": "طبق مطعم جانبي",
         "grams": 110,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "medium_plate"
       },
       "pairing_families": [
         "lunch_athletic",
@@ -6080,18 +6457,21 @@
         {
           "label_ar": "بولة صغيرة",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "bowl"
         },
         {
           "label_ar": "بولة متوسطة",
           "grams": 200,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "bowl"
         }
       ],
       "default_portion": {
         "label_ar": "بولة صغيرة",
         "grams": 150,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "bowl"
       },
       "pairing_families": [
         "lunch_athletic",
@@ -6134,18 +6514,21 @@
         {
           "label_ar": "علبة مطعم صغيرة",
           "grams": 85,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "yogurt_tub"
         },
         {
           "label_ar": "بولة وسط",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "bowl"
         }
       ],
       "default_portion": {
         "label_ar": "علبة مطعم صغيرة",
         "grams": 85,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "yogurt_tub"
       },
       "pairing_families": [
         "lunch_restaurant_fine"
@@ -6187,18 +6570,21 @@
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 25,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "طبق صغير",
           "grams": 120,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "small_plate"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة كبيرة",
         "grams": 25,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tbsp"
       },
       "pairing_families": [
         "lunch_grill_hati",
@@ -6242,23 +6628,27 @@
         {
           "label_ar": "مغرفة/كبشة",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "ladle"
         },
         {
           "label_ar": "بولة وسط",
           "grams": 200,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "bowl"
         },
         {
           "label_ar": "طاجن فردي",
           "grams": 250,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "مغرفة/كبشة",
         "grams": 100,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "ladle"
       },
       "pairing_families": [
         "lunch_home_stew",
@@ -6300,23 +6690,27 @@
         {
           "label_ar": "مغرفة/كبشة",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "ladle"
         },
         {
           "label_ar": "طبق وسط/مغرفتان",
           "grams": 200,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         },
         {
           "label_ar": "طبق كبير",
           "grams": 300,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "large_plate"
         }
       ],
       "default_portion": {
         "label_ar": "مغرفة/كبشة",
         "grams": 100,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "ladle"
       },
       "pairing_families": [
         "lunch_home_stew"
@@ -6358,23 +6752,27 @@
         {
           "label_ar": "مغرفة/كبشة",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "ladle"
         },
         {
           "label_ar": "طبق وسط",
           "grams": 200,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         },
         {
           "label_ar": "طبق كبير",
           "grams": 300,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "large_plate"
         }
       ],
       "default_portion": {
         "label_ar": "مغرفة/كبشة",
         "grams": 100,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "ladle"
       },
       "pairing_families": [
         "lunch_home_stew"
@@ -6415,23 +6813,27 @@
         {
           "label_ar": "مغرفة/كبشة",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "ladle"
         },
         {
           "label_ar": "طبق وسط",
           "grams": 200,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         },
         {
           "label_ar": "طبق كبير",
           "grams": 300,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "large_plate"
         }
       ],
       "default_portion": {
         "label_ar": "مغرفة/كبشة",
         "grams": 100,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "ladle"
       },
       "pairing_families": [
         "lunch_home_stew"
@@ -6472,18 +6874,21 @@
         {
           "label_ar": "مغرفة/كبشة",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "ladle"
         },
         {
           "label_ar": "طبق وسط",
           "grams": 200,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         }
       ],
       "default_portion": {
         "label_ar": "مغرفة/كبشة",
         "grams": 100,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "ladle"
       },
       "pairing_families": [
         "lunch_home_stew"
@@ -6524,18 +6929,21 @@
         {
           "label_ar": "مغرفة/كبشة",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "ladle"
         },
         {
           "label_ar": "طبق وسط",
           "grams": 200,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         }
       ],
       "default_portion": {
         "label_ar": "مغرفة/كبشة",
         "grams": 100,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "ladle"
       },
       "pairing_families": [
         "lunch_home_stew"
@@ -6576,18 +6984,21 @@
         {
           "label_ar": "مغرفة/كبشة",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "ladle"
         },
         {
           "label_ar": "بولة/طبق وسط",
           "grams": 200,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "bowl"
         }
       ],
       "default_portion": {
         "label_ar": "مغرفة/كبشة",
         "grams": 100,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "ladle"
       },
       "pairing_families": [
         "lunch_home_stew"
@@ -6630,23 +7041,27 @@
         {
           "label_ar": "مغرفة/كبشة",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "ladle"
         },
         {
           "label_ar": "طبق وسط",
           "grams": 200,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         },
         {
           "label_ar": "ساندوتش",
           "grams": 90,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "sandwich"
         }
       ],
       "default_portion": {
         "label_ar": "مغرفة/كبشة",
         "grams": 100,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "ladle"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -6689,18 +7104,21 @@
         {
           "label_ar": "مغرفة/كبشة",
           "grams": 120,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "ladle"
         },
         {
           "label_ar": "بولة/كوب قياسي",
           "grams": 250,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "bowl"
         }
       ],
       "default_portion": {
         "label_ar": "مغرفة/كبشة",
         "grams": 120,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "ladle"
       },
       "pairing_families": [
         "lunch_home_stew",
@@ -6743,23 +7161,27 @@
         {
           "label_ar": "مغرفة/كبشة",
           "grams": 120,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "ladle"
         },
         {
           "label_ar": "بولة صغيرة",
           "grams": 180,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "bowl"
         },
         {
           "label_ar": "بولة كبيرة",
           "grams": 250,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "bowl"
         }
       ],
       "default_portion": {
         "label_ar": "مغرفة/كبشة",
         "grams": 120,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "ladle"
       },
       "pairing_families": [
         "lunch_home_stew",
@@ -6802,18 +7224,21 @@
         {
           "label_ar": "بولة مطعم قياسية",
           "grams": 250,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "bowl"
         },
         {
           "label_ar": "مغرفة",
           "grams": 120,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "ladle"
         }
       ],
       "default_portion": {
         "label_ar": "بولة مطعم قياسية",
         "grams": 250,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "bowl"
       },
       "pairing_families": [
         "lunch_restaurant_fine"
@@ -6853,18 +7278,21 @@
         {
           "label_ar": "بولة مطعم قياسية",
           "grams": 250,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "bowl"
         },
         {
           "label_ar": "مغرفة",
           "grams": 120,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "ladle"
         }
       ],
       "default_portion": {
         "label_ar": "بولة مطعم قياسية",
         "grams": 250,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "bowl"
       },
       "pairing_families": [
         "lunch_seafood",
@@ -6908,18 +7336,21 @@
         {
           "label_ar": "نصف كوب",
           "grams": 90,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         },
         {
           "label_ar": "طبق جانبي مطعم",
           "grams": 180,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         }
       ],
       "default_portion": {
         "label_ar": "نصف كوب",
         "grams": 90,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "lunch_athletic",
@@ -6963,18 +7394,21 @@
         {
           "label_ar": "كوب زهرات مطبوخ",
           "grams": 155,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         },
         {
           "label_ar": "طبق جانبي",
           "grams": 120,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         }
       ],
       "default_portion": {
         "label_ar": "كوب زهرات مطبوخ",
         "grams": 155,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "lunch_athletic",
@@ -7019,18 +7453,21 @@
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 20,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "طبق جانبي",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة كبيرة",
         "grams": 20,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tbsp"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -7076,18 +7513,21 @@
         {
           "label_ar": "ملعقة صغيرة",
           "grams": 4.8,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tsp"
         },
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 14,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة صغيرة",
         "grams": 4.8,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tsp"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -7135,18 +7575,21 @@
         {
           "label_ar": "ملعقة صغيرة",
           "grams": 4.8,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tsp"
         },
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 14,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة صغيرة",
         "grams": 4.8,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tsp"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -7191,18 +7634,21 @@
         {
           "label_ar": "ملعقة صغيرة",
           "grams": 4.5,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tsp"
         },
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 13,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة صغيرة",
         "grams": 4.5,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tsp"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -7247,23 +7693,27 @@
         {
           "label_ar": "مكعب فندقي صغير",
           "grams": 10,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "piece"
         },
         {
           "label_ar": "ملعقة صغيرة",
           "grams": 5,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tsp"
         },
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 14,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         }
       ],
       "default_portion": {
         "label_ar": "مكعب فندقي صغير",
         "grams": 10,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "piece"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -7308,23 +7758,27 @@
         {
           "label_ar": "ملعقة صغيرة",
           "grams": 10,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tsp"
         },
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 20,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "طبق فطير صغير",
           "grams": 50,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة صغيرة",
         "grams": 10,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tsp"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -7367,18 +7821,21 @@
         {
           "label_ar": "ملعقة صغيرة",
           "grams": 5,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tsp"
         },
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 15,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة صغيرة",
         "grams": 5,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tsp"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -7423,23 +7880,27 @@
         {
           "label_ar": "شريحتان",
           "grams": 30,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "نصف ثمرة وسط",
           "grams": 75,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         },
         {
           "label_ar": "ثمرة كاملة صافي لحم",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         }
       ],
       "default_portion": {
         "label_ar": "شريحتان",
         "grams": 30,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -7484,18 +7945,21 @@
         {
           "label_ar": "ملعقة صغيرة",
           "grams": 8,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tsp"
         },
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 16,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة صغيرة",
         "grams": 8,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tsp"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -7540,18 +8004,21 @@
         {
           "label_ar": "ملعقة صغيرة",
           "grams": 8,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tsp"
         },
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 16,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة صغيرة",
         "grams": 8,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tsp"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -7596,23 +8063,27 @@
         {
           "label_ar": "حبة وسط بدون نوى",
           "grams": 4,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         },
         {
           "label_ar": "5 حبات",
           "grams": 20,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "10 حبات",
           "grams": 40,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "حبة وسط بدون نوى",
         "grams": 4,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "medium_item"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -7655,23 +8126,27 @@
         {
           "label_ar": "ملعقة صغيرة",
           "grams": 5,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tsp"
         },
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 14,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "كيس صغير",
           "grams": 10,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة صغيرة",
         "grams": 5,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tsp"
       },
       "pairing_families": [
         "lunch_restaurant_fine"
@@ -7714,23 +8189,27 @@
         {
           "label_ar": "ملعقة صغيرة",
           "grams": 6,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tsp"
         },
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 17,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "كيس صغير",
           "grams": 10,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة صغيرة",
         "grams": 6,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tsp"
       },
       "pairing_families": [
         "lunch_restaurant_fine"
@@ -7771,23 +8250,27 @@
         {
           "label_ar": "ملعقة صغيرة",
           "grams": 5,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tsp"
         },
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 15,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "علبة مطعم صغيرة",
           "grams": 40,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "yogurt_tub"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة صغيرة",
         "grams": 5,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tsp"
       },
       "pairing_families": [
         "lunch_grill_hati",
@@ -7831,18 +8314,21 @@
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 15,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "علبة تغميس مطعم",
           "grams": 30,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "yogurt_tub"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة كبيرة",
         "grams": 15,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tbsp"
       },
       "pairing_families": [
         "lunch_restaurant_fine"
@@ -7883,18 +8369,21 @@
         {
           "label_ar": "ملعقة صغيرة",
           "grams": 6,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tsp"
         },
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 18,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة صغيرة",
         "grams": 6,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tsp"
       },
       "pairing_families": [
         "lunch_grill_hati",
@@ -7939,18 +8428,21 @@
         {
           "label_ar": "ملعقة صغيرة",
           "grams": 7,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tsp"
         },
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 21,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة صغيرة",
         "grams": 7,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tsp"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -7994,18 +8486,21 @@
         {
           "label_ar": "ملعقة صغيرة",
           "grams": 7,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tsp"
         },
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 20,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة صغيرة",
         "grams": 7,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tsp"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -8051,23 +8546,27 @@
         {
           "label_ar": "ملعقة صغيرة",
           "grams": 7,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tsp"
         },
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 20,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "عبوة فندقية صغيرة",
           "grams": 25,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "bottle_can"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة صغيرة",
         "grams": 7,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tsp"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -8114,23 +8613,27 @@
         {
           "label_ar": "قطعة صغيرة/مكعب",
           "grams": 25,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "piece"
         },
         {
           "label_ar": "حصة ساندوتش",
           "grams": 40,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "sandwich"
         },
         {
           "label_ar": "ملعقة سبريد كبيرة",
           "grams": 20,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "قطعة صغيرة/مكعب",
         "grams": 25,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "piece"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -8173,23 +8676,27 @@
         {
           "label_ar": "ثمرة صغيرة/بلدي",
           "grams": 80,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         },
         {
           "label_ar": "ثمرة وسط",
           "grams": 110,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         },
         {
           "label_ar": "ثمرة كبيرة",
           "grams": 130,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         }
       ],
       "default_portion": {
         "label_ar": "ثمرة صغيرة/بلدي",
         "grams": 80,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "medium_item"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -8232,23 +8739,27 @@
         {
           "label_ar": "ثمرة صغيرة",
           "grams": 120,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         },
         {
           "label_ar": "ثمرة وسط",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         },
         {
           "label_ar": "ثمرة كبيرة",
           "grams": 200,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         }
       ],
       "default_portion": {
         "label_ar": "ثمرة صغيرة",
         "grams": 120,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "medium_item"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -8291,23 +8802,27 @@
         {
           "label_ar": "ثمرة صغيرة",
           "grams": 120,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         },
         {
           "label_ar": "ثمرة وسط",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         },
         {
           "label_ar": "ثمرة كبيرة",
           "grams": 190,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         }
       ],
       "default_portion": {
         "label_ar": "ثمرة صغيرة",
         "grams": 120,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "medium_item"
       },
       "pairing_families": [
         "snack_refreshment"
@@ -8349,23 +8864,27 @@
         {
           "label_ar": "ثمرة صغيرة",
           "grams": 70,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         },
         {
           "label_ar": "ثمرة وسط",
           "grams": 90,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         },
         {
           "label_ar": "ثمرتان",
           "grams": 180,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "ثمرة صغيرة",
         "grams": 70,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "medium_item"
       },
       "pairing_families": [
         "snack_refreshment"
@@ -8406,23 +8925,27 @@
         {
           "label_ar": "ثمرة صغيرة",
           "grams": 80,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         },
         {
           "label_ar": "ثمرة وسط",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         },
         {
           "label_ar": "ثمرتان",
           "grams": 190,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "ثمرة صغيرة",
         "grams": 80,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "medium_item"
       },
       "pairing_families": [
         "snack_refreshment"
@@ -8465,23 +8988,27 @@
         {
           "label_ar": "نصف ثمرة وسط صافي لحم",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         },
         {
           "label_ar": "ثمرة وسط صافي لحم",
           "grams": 200,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         },
         {
           "label_ar": "كوب مكعبات",
           "grams": 165,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "نصف ثمرة وسط صافي لحم",
         "grams": 100,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "medium_item"
       },
       "pairing_families": [
         "snack_refreshment"
@@ -8524,18 +9051,21 @@
         {
           "label_ar": "5 حبات وسط",
           "grams": 80,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "كوب أنصاف",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "5 حبات وسط",
         "grams": 80,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -8577,18 +9107,21 @@
         {
           "label_ar": "كوب مكعبات",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         },
         {
           "label_ar": "شريحة مثلثة وسط صافي لب",
           "grams": 250,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cheese_slice"
         }
       ],
       "default_portion": {
         "label_ar": "كوب مكعبات",
         "grams": 150,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "dinner_light",
@@ -8631,18 +9164,21 @@
         {
           "label_ar": "كوب مكعبات",
           "grams": 160,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         },
         {
           "label_ar": "ربع ثمرة وسط",
           "grams": 180,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         }
       ],
       "default_portion": {
         "label_ar": "كوب مكعبات",
         "grams": 160,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "snack_refreshment"
@@ -8684,18 +9220,21 @@
         {
           "label_ar": "كوب عنب",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         },
         {
           "label_ar": "عنقود صغير",
           "grams": 120,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "كوب عنب",
         "grams": 150,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "snack_refreshment"
@@ -8736,18 +9275,21 @@
         {
           "label_ar": "ثمرة وسط مقشرة",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         },
         {
           "label_ar": "ثمرتان",
           "grams": 200,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "ثمرة وسط مقشرة",
         "grams": 100,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "medium_item"
       },
       "pairing_families": [
         "snack_refreshment"
@@ -8787,23 +9329,27 @@
         {
           "label_ar": "ثمرة وسط",
           "grams": 50,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         },
         {
           "label_ar": "ثمرتان",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "3 ثمرات",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "ثمرة وسط",
         "grams": 50,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "medium_item"
       },
       "pairing_families": [
         "snack_refreshment"
@@ -8845,18 +9391,21 @@
         {
           "label_ar": "نصف كوب فصوص",
           "grams": 85,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         },
         {
           "label_ar": "كوب كامل فصوص",
           "grams": 174,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "نصف كوب فصوص",
         "grams": 85,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -8902,28 +9451,33 @@
         {
           "label_ar": "تمرة صغيرة/دجلة",
           "grams": 8,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "date_piece"
         },
         {
           "label_ar": "تمرة وسط/سيوى",
           "grams": 10,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "date_piece"
         },
         {
           "label_ar": "تمرة مجدول كبيرة",
           "grams": 24,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "date_piece"
         },
         {
           "label_ar": "3 تمرات وسط",
           "grams": 30,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "تمرة صغيرة/دجلة",
         "grams": 8,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "date_piece"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -8965,18 +9519,21 @@
         {
           "label_ar": "ثمرة صغيرة",
           "grams": 140,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         },
         {
           "label_ar": "ثمرة وسط",
           "grams": 175,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         }
       ],
       "default_portion": {
         "label_ar": "ثمرة صغيرة",
         "grams": 140,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "medium_item"
       },
       "pairing_families": [
         "snack_refreshment"
@@ -9018,18 +9575,21 @@
         {
           "label_ar": "ثمرة صغيرة",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         },
         {
           "label_ar": "ثمرة وسط",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         }
       ],
       "default_portion": {
         "label_ar": "ثمرة صغيرة",
         "grams": 100,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "medium_item"
       },
       "pairing_families": [
         "snack_refreshment"
@@ -9070,18 +9630,21 @@
         {
           "label_ar": "ثمرة صغيرة",
           "grams": 35,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         },
         {
           "label_ar": "3 ثمرات",
           "grams": 105,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "ثمرة صغيرة",
         "grams": 35,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "medium_item"
       },
       "pairing_families": [
         "snack_refreshment"
@@ -9122,18 +9685,21 @@
         {
           "label_ar": "ثمرة وسط مقشرة",
           "grams": 70,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         },
         {
           "label_ar": "ثمرتان",
           "grams": 140,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "ثمرة وسط مقشرة",
         "grams": 70,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "medium_item"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -9177,18 +9743,21 @@
         {
           "label_ar": "نصف كوب",
           "grams": 75,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         },
         {
           "label_ar": "كوب كامل",
           "grams": 148,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "نصف كوب",
         "grams": 75,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -9232,23 +9801,27 @@
         {
           "label_ar": "نصف كوب/طبق صغير",
           "grams": 85,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "small_plate"
         },
         {
           "label_ar": "كوب قياسي",
           "grams": 165,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         },
         {
           "label_ar": "قرطاس/كوباية شارع",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "نصف كوب/طبق صغير",
         "grams": 85,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "small_plate"
       },
       "pairing_families": [
         "snack_refreshment"
@@ -9288,18 +9861,21 @@
         {
           "label_ar": "كوب صغير",
           "grams": 200,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         },
         {
           "label_ar": "كوب كبير قياسي",
           "grams": 275,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "كوب صغير",
         "grams": 200,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "snack_refreshment"
@@ -9340,18 +9916,21 @@
         {
           "label_ar": "حفنة صغيرة مقشر",
           "grams": 20,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "handful"
         },
         {
           "label_ar": "30 جم مقشر",
           "grams": 60,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "حفنة صغيرة مقشر",
         "grams": 20,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "handful"
       },
       "pairing_families": [
         "snack_refreshment"
@@ -9392,18 +9971,21 @@
         {
           "label_ar": "حفنة صغيرة مقشر",
           "grams": 20,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "handful"
         },
         {
           "label_ar": "30 جم مقشر",
           "grams": 65,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "حفنة صغيرة مقشر",
         "grams": 20,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "handful"
       },
       "pairing_families": [
         "snack_refreshment"
@@ -9445,13 +10027,15 @@
         {
           "label_ar": "ملعقة كبيرة مقشر",
           "grams": 10,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة كبيرة مقشر",
         "grams": 10,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tbsp"
       },
       "pairing_families": [
         "snack_refreshment"
@@ -9492,18 +10076,21 @@
         {
           "label_ar": "حفنة صغيرة",
           "grams": 20,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "handful"
         },
         {
           "label_ar": "أونصة/حصة قياسية",
           "grams": 29,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "حفنة صغيرة",
         "grams": 20,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "handful"
       },
       "pairing_families": [
         "snack_refreshment"
@@ -9544,18 +10131,21 @@
         {
           "label_ar": "كوب منفوش",
           "grams": 10,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         },
         {
           "label_ar": "بولة كبيرة",
           "grams": 32.5,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "bowl"
         }
       ],
       "default_portion": {
         "label_ar": "كوب منفوش",
         "grams": 10,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "snack_refreshment"
@@ -9596,18 +10186,21 @@
         {
           "label_ar": "حبة وسط",
           "grams": 180,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         },
         {
           "label_ar": "حبة كبيرة",
           "grams": 250,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         }
       ],
       "default_portion": {
         "label_ar": "حبة وسط",
         "grams": 180,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "medium_item"
       },
       "pairing_families": [
         "snack_refreshment"
@@ -9647,18 +10240,21 @@
         {
           "label_ar": "كوز وسط صافي حبوب",
           "grams": 110,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "كوز كبير صافي",
           "grams": 140,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "كوز وسط صافي حبوب",
         "grams": 110,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       },
       "pairing_families": [
         "snack_refreshment"
@@ -9705,23 +10301,27 @@
         {
           "label_ar": "علبة صغيرة",
           "grams": 102.5,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "yogurt_tub"
         },
         {
           "label_ar": "علبة لايت",
           "grams": 115,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "yogurt_tub"
         },
         {
           "label_ar": "علبة كبيرة",
           "grams": 175,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "yogurt_tub"
         }
       ],
       "default_portion": {
         "label_ar": "علبة صغيرة",
         "grams": 102.5,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "yogurt_tub"
       },
       "pairing_families": [
         "dinner_light",
@@ -9766,18 +10366,21 @@
         {
           "label_ar": "علبة صغيرة قياسية",
           "grams": 105,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "yogurt_tub"
         },
         {
           "label_ar": "علبة وسط",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "yogurt_tub"
         }
       ],
       "default_portion": {
         "label_ar": "علبة صغيرة قياسية",
         "grams": 105,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "yogurt_tub"
       },
       "pairing_families": [
         "snack_refreshment"
@@ -9820,18 +10423,21 @@
         {
           "label_ar": "علبة قياسية",
           "grams": 160,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "yogurt_tub"
         },
         {
           "label_ar": "علبة كبيرة",
           "grams": 180,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "yogurt_tub"
         }
       ],
       "default_portion": {
         "label_ar": "علبة قياسية",
         "grams": 160,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "yogurt_tub"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -9878,18 +10484,21 @@
         {
           "label_ar": "زجاجة صغيرة",
           "grams": 215,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "bottle_can"
         },
         {
           "label_ar": "زجاجة وسط",
           "grams": 440,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "bottle_can"
         }
       ],
       "default_portion": {
         "label_ar": "زجاجة صغيرة",
         "grams": 215,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "bottle_can"
       },
       "pairing_families": [
         "dinner_light",
@@ -9932,23 +10541,27 @@
         {
           "label_ar": "10 حبات",
           "grams": 12,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "حفنة صغيرة",
           "grams": 20,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "handful"
         },
         {
           "label_ar": "حصة قياسية",
           "grams": 29,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "10 حبات",
         "grams": 12,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -9991,18 +10604,21 @@
         {
           "label_ar": "4 أنصاف",
           "grams": 10,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "حفنة قياسية",
           "grams": 29,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "handful"
         }
       ],
       "default_portion": {
         "label_ar": "4 أنصاف",
         "grams": 10,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -10044,18 +10660,21 @@
         {
           "label_ar": "10 حبات",
           "grams": 15,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "حصة قياسية",
           "grams": 29,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "10 حبات",
         "grams": 15,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       },
       "pairing_families": [
         "snack_refreshment"
@@ -10095,18 +10714,21 @@
         {
           "label_ar": "15 حبة مقشرة",
           "grams": 10,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         },
         {
           "label_ar": "حصة قياسية",
           "grams": 28,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "15 حبة مقشرة",
         "grams": 10,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "medium_item"
       },
       "pairing_families": [
         "snack_refreshment"
@@ -10148,23 +10770,27 @@
         {
           "label_ar": "ملعقة كبيرة",
           "grams": 12,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "tbsp"
         },
         {
           "label_ar": "ربع كوب",
           "grams": 30,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "cup"
         },
         {
           "label_ar": "حصة قياسية",
           "grams": 45,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "ملعقة كبيرة",
         "grams": 12,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "tbsp"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -10207,23 +10833,27 @@
         {
           "label_ar": "مكعب صغير",
           "grams": 10,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "piece"
         },
         {
           "label_ar": "مكعبان",
           "grams": 20,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "piece"
         },
         {
           "label_ar": "أونصة",
           "grams": 28,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "مكعب صغير",
         "grams": 10,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "piece"
       },
       "pairing_families": [
         "snack_refreshment"
@@ -10266,18 +10896,21 @@
         {
           "label_ar": "قطعة واحدة قياسية",
           "grams": 9,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "piece"
         },
         {
           "label_ar": "3 قطع",
           "grams": 27,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "قطعة واحدة قياسية",
         "grams": 9,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "piece"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -10319,13 +10952,15 @@
         {
           "label_ar": "بار واحد قياسي",
           "grams": 57.5,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         }
       ],
       "default_portion": {
         "label_ar": "بار واحد قياسي",
         "grams": 57.5,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       },
       "pairing_families": [
         "lunch_athletic",
@@ -10368,18 +11003,21 @@
         {
           "label_ar": "استكانة/كوباية صغيرة",
           "grams": 150,
-          "unit": "ml"
+          "unit": "ml",
+          "unit_key": "cup"
         },
         {
           "label_ar": "كوب قياسي",
           "grams": 250,
-          "unit": "ml"
+          "unit": "ml",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "استكانة/كوباية صغيرة",
         "grams": 150,
-        "unit": "ml"
+        "unit": "ml",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -10422,13 +11060,15 @@
         {
           "label_ar": "كوب 250 مل بملعقتين صغيرتين سكر",
           "grams": 10,
-          "unit": "ml"
+          "unit": "ml",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "كوب 250 مل بملعقتين صغيرتين سكر",
         "grams": 10,
-        "unit": "ml"
+        "unit": "ml",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -10471,13 +11111,15 @@
         {
           "label_ar": "كوب 250 مل بملعقة صغيرة سكر",
           "grams": 5,
-          "unit": "ml"
+          "unit": "ml",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "كوب 250 مل بملعقة صغيرة سكر",
         "grams": 5,
-        "unit": "ml"
+        "unit": "ml",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "lunch_home_stew",
@@ -10520,13 +11162,15 @@
         {
           "label_ar": "كوب 250 مل",
           "grams": 60,
-          "unit": "ml"
+          "unit": "ml",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "كوب 250 مل",
         "grams": 60,
-        "unit": "ml"
+        "unit": "ml",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -10572,7 +11216,8 @@
       "default_portion": {
         "label_ar": "كوب قياسي",
         "grams": 250,
-        "unit": "ml"
+        "unit": "ml",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "breakfast_popular",
@@ -10614,18 +11259,21 @@
         {
           "label_ar": "فنجان كبير/مج صغير",
           "grams": 150,
-          "unit": "ml"
+          "unit": "ml",
+          "unit_key": "cup"
         },
         {
           "label_ar": "كوب",
           "grams": 250,
-          "unit": "ml"
+          "unit": "ml",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "فنجان كبير/مج صغير",
         "grams": 150,
-        "unit": "ml"
+        "unit": "ml",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -10668,13 +11316,15 @@
         {
           "label_ar": "ظرف 3 في 1",
           "grams": 18,
-          "unit": "ml"
+          "unit": "ml",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "ظرف 3 في 1",
         "grams": 18,
-        "unit": "ml"
+        "unit": "ml",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -10716,18 +11366,21 @@
         {
           "label_ar": "كوب صغير",
           "grams": 200,
-          "unit": "ml"
+          "unit": "ml",
+          "unit_key": "cup"
         },
         {
           "label_ar": "كوب وسط كافيه",
           "grams": 300,
-          "unit": "ml"
+          "unit": "ml",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "كوب صغير",
         "grams": 200,
-        "unit": "ml"
+        "unit": "ml",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -10769,18 +11422,21 @@
         {
           "label_ar": "كوب وسط",
           "grams": 300,
-          "unit": "ml"
+          "unit": "ml",
+          "unit_key": "cup"
         },
         {
           "label_ar": "كوب كبير",
           "grams": 400,
-          "unit": "ml"
+          "unit": "ml",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "كوب وسط",
         "grams": 300,
-        "unit": "ml"
+        "unit": "ml",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -10823,18 +11479,21 @@
         {
           "label_ar": "كوب وسط",
           "grams": 250,
-          "unit": "ml"
+          "unit": "ml",
+          "unit_key": "cup"
         },
         {
           "label_ar": "كوب كبير كافيه",
           "grams": 350,
-          "unit": "ml"
+          "unit": "ml",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "كوب وسط",
         "grams": 250,
-        "unit": "ml"
+        "unit": "ml",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "snack_refreshment"
@@ -10875,18 +11534,21 @@
         {
           "label_ar": "كوب قياسي",
           "grams": 200,
-          "unit": "ml"
+          "unit": "ml",
+          "unit_key": "cup"
         },
         {
           "label_ar": "كوب كافيه كبير",
           "grams": 280,
-          "unit": "ml"
+          "unit": "ml",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "كوب قياسي",
         "grams": 200,
-        "unit": "ml"
+        "unit": "ml",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -10928,18 +11590,21 @@
         {
           "label_ar": "كوب وسط بالثلج",
           "grams": 250,
-          "unit": "ml"
+          "unit": "ml",
+          "unit_key": "cup"
         },
         {
           "label_ar": "كوب كبير",
           "grams": 350,
-          "unit": "ml"
+          "unit": "ml",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "كوب وسط بالثلج",
         "grams": 250,
-        "unit": "ml"
+        "unit": "ml",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -10982,18 +11647,21 @@
         {
           "label_ar": "كوب قياسي",
           "grams": 250,
-          "unit": "ml"
+          "unit": "ml",
+          "unit_key": "cup"
         },
         {
           "label_ar": "محلى بسيرب/عسل يصل إلى 178 سعرة",
           "grams": 355,
-          "unit": "ml"
+          "unit": "ml",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "كوب قياسي",
         "grams": 250,
-        "unit": "ml"
+        "unit": "ml",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -11035,7 +11703,8 @@
       "default_portion": {
         "label_ar": "كوب قياسي",
         "grams": 250,
-        "unit": "ml"
+        "unit": "ml",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "dinner_light",
@@ -11078,13 +11747,15 @@
         {
           "label_ar": "كوب قياسي",
           "grams": 250,
-          "unit": "ml"
+          "unit": "ml",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "كوب قياسي",
         "grams": 250,
-        "unit": "ml"
+        "unit": "ml",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "dinner_light",
@@ -11126,7 +11797,8 @@
       "default_portion": {
         "label_ar": "كوب قياسي",
         "grams": 250,
-        "unit": "ml"
+        "unit": "ml",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "snack_refreshment"
@@ -11167,7 +11839,8 @@
       "default_portion": {
         "label_ar": "كوب قياسي",
         "grams": 250,
-        "unit": "ml"
+        "unit": "ml",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "snack_refreshment"
@@ -11210,13 +11883,15 @@
         {
           "label_ar": "كوب قياسي",
           "grams": 250,
-          "unit": "ml"
+          "unit": "ml",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "كوب قياسي",
         "grams": 250,
-        "unit": "ml"
+        "unit": "ml",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "snack_refreshment"
@@ -11258,13 +11933,15 @@
         {
           "label_ar": "كوب وسط",
           "grams": 200,
-          "unit": "ml"
+          "unit": "ml",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "كوب وسط",
         "grams": 200,
-        "unit": "ml"
+        "unit": "ml",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "snack_refreshment"
@@ -11305,23 +11982,27 @@
         {
           "label_ar": "كوب صغير",
           "grams": 200,
-          "unit": "ml"
+          "unit": "ml",
+          "unit_key": "cup"
         },
         {
           "label_ar": "كوب قياسي",
           "grams": 250,
-          "unit": "ml"
+          "unit": "ml",
+          "unit_key": "cup"
         },
         {
           "label_ar": "شوب كبير",
           "grams": 350,
-          "unit": "ml"
+          "unit": "ml",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "كوب صغير",
         "grams": 200,
-        "unit": "ml"
+        "unit": "ml",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "snack_refreshment"
@@ -11363,13 +12044,15 @@
         {
           "label_ar": "كوب صغير",
           "grams": 200,
-          "unit": "ml"
+          "unit": "ml",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "كوب صغير",
         "grams": 200,
-        "unit": "ml"
+        "unit": "ml",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "snack_refreshment"
@@ -11410,13 +12093,15 @@
         {
           "label_ar": "كوب قياسي",
           "grams": 250,
-          "unit": "ml"
+          "unit": "ml",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "كوب قياسي",
         "grams": 250,
-        "unit": "ml"
+        "unit": "ml",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "snack_refreshment"
@@ -11457,13 +12142,15 @@
         {
           "label_ar": "كوب قياسي",
           "grams": 250,
-          "unit": "ml"
+          "unit": "ml",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "كوب قياسي",
         "grams": 250,
-        "unit": "ml"
+        "unit": "ml",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "snack_refreshment"
@@ -11505,13 +12192,15 @@
         {
           "label_ar": "كوب قياسي",
           "grams": 250,
-          "unit": "ml"
+          "unit": "ml",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "كوب قياسي",
         "grams": 250,
-        "unit": "ml"
+        "unit": "ml",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "snack_refreshment"
@@ -11552,13 +12241,15 @@
         {
           "label_ar": "كوب قياسي",
           "grams": 250,
-          "unit": "ml"
+          "unit": "ml",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "كوب قياسي",
         "grams": 250,
-        "unit": "ml"
+        "unit": "ml",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "snack_refreshment"
@@ -11598,7 +12289,8 @@
       "default_portion": {
         "label_ar": "كوب قياسي",
         "grams": 250,
-        "unit": "ml"
+        "unit": "ml",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "snack_refreshment"
@@ -11640,13 +12332,15 @@
         {
           "label_ar": "كوب قياسي",
           "grams": 250,
-          "unit": "ml"
+          "unit": "ml",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "كوب قياسي",
         "grams": 250,
-        "unit": "ml"
+        "unit": "ml",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "snack_refreshment"
@@ -11688,13 +12382,15 @@
         {
           "label_ar": "كوب قياسي",
           "grams": 250,
-          "unit": "ml"
+          "unit": "ml",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "كوب قياسي",
         "grams": 250,
-        "unit": "ml"
+        "unit": "ml",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -11736,13 +12432,15 @@
         {
           "label_ar": "كوب قياسي",
           "grams": 250,
-          "unit": "ml"
+          "unit": "ml",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "كوب قياسي",
         "grams": 250,
-        "unit": "ml"
+        "unit": "ml",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "snack_refreshment"
@@ -11784,7 +12482,8 @@
       "default_portion": {
         "label_ar": "كوب قياسي",
         "grams": 250,
-        "unit": "ml"
+        "unit": "ml",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "lunch_grill_hati",
@@ -11828,13 +12527,15 @@
         {
           "label_ar": "كوب قياسي",
           "grams": 250,
-          "unit": "ml"
+          "unit": "ml",
+          "unit_key": "cup"
         }
       ],
       "default_portion": {
         "label_ar": "كوب قياسي",
         "grams": 250,
-        "unit": "ml"
+        "unit": "ml",
+        "unit_key": "cup"
       },
       "pairing_families": [
         "breakfast_hotel_healthy",
@@ -11881,18 +12582,21 @@
         {
           "label_ar": "علبة/طبق وسط",
           "grams": 350,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "yogurt_tub"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 175,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "علبة/طبق وسط",
         "grams": 350,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "yogurt_tub"
       }
     },
     {
@@ -11932,18 +12636,21 @@
         {
           "label_ar": "طبق فردي",
           "grams": 350,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 175,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "طبق فردي",
         "grams": 350,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "medium_plate"
       }
     },
     {
@@ -11984,18 +12691,21 @@
         {
           "label_ar": "6 صوابع وسط",
           "grams": 240,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 120,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "6 صوابع وسط",
         "grams": 240,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       }
     },
     {
@@ -12035,18 +12745,21 @@
         {
           "label_ar": "6–7 صوابع وسط",
           "grams": 180,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 90,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "6–7 صوابع وسط",
         "grams": 180,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       }
     },
     {
@@ -12087,18 +12800,21 @@
         {
           "label_ar": "3 حبات وسط",
           "grams": 240,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 120,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "3 حبات وسط",
         "grams": 240,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       }
     },
     {
@@ -12139,18 +12855,21 @@
         {
           "label_ar": "3 حبات وسط",
           "grams": 240,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 120,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "3 حبات وسط",
         "grams": 240,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       }
     },
     {
@@ -12191,18 +12910,21 @@
         {
           "label_ar": "2 حبة وسط",
           "grams": 220,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_item"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 110,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "2 حبة وسط",
         "grams": 220,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "medium_item"
       }
     },
     {
@@ -12242,18 +12964,21 @@
         {
           "label_ar": "قطعة مربعة وسط",
           "grams": 280,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "piece"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 140,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "قطعة مربعة وسط",
         "grams": 280,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "piece"
       }
     },
     {
@@ -12294,18 +13019,21 @@
         {
           "label_ar": "قطعة وسط",
           "grams": 280,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "piece"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 140,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "قطعة وسط",
         "grams": 280,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "piece"
       }
     },
     {
@@ -12345,18 +13073,21 @@
         {
           "label_ar": "قطعتان مربعتان",
           "grams": 160,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 80,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "قطعتان مربعتان",
         "grams": 160,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       }
     },
     {
@@ -12396,18 +13127,21 @@
         {
           "label_ar": "قطعة مربعة وسط",
           "grams": 180,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "piece"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 90,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "قطعة مربعة وسط",
         "grams": 180,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "piece"
       }
     },
     {
@@ -12447,18 +13181,21 @@
         {
           "label_ar": "بولة/طبق وسط",
           "grams": 220,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "bowl"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 110,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "بولة/طبق وسط",
         "grams": 220,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "bowl"
       }
     },
     {
@@ -12499,18 +13236,21 @@
         {
           "label_ar": "طبق وسط",
           "grams": 380,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 190,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "طبق وسط",
         "grams": 380,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "medium_plate"
       }
     },
     {
@@ -12550,18 +13290,21 @@
         {
           "label_ar": "طبق وسط",
           "grams": 380,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 190,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "طبق وسط",
         "grams": 380,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "medium_plate"
       }
     },
     {
@@ -12601,18 +13344,21 @@
         {
           "label_ar": "طبق وسط/مغرفتان",
           "grams": 250,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 125,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "طبق وسط/مغرفتان",
         "grams": 250,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "medium_plate"
       }
     },
     {
@@ -12654,18 +13400,21 @@
         {
           "label_ar": "طبق فردي/حشوة 2 ساندوتش",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "sandwich"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 75,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "طبق فردي/حشوة 2 ساندوتش",
         "grams": 150,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "sandwich"
       }
     },
     {
@@ -12707,18 +13456,21 @@
         {
           "label_ar": "طبق فردي/حشوة 2 ساندوتش",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "sandwich"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 75,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "طبق فردي/حشوة 2 ساندوتش",
         "grams": 150,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "sandwich"
       }
     },
     {
@@ -12760,18 +13512,21 @@
         {
           "label_ar": "رغيف بلدي كامل محشي",
           "grams": 220,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "baladi_loaf"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 110,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "رغيف بلدي كامل محشي",
         "grams": 220,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "baladi_loaf"
       }
     },
     {
@@ -12812,18 +13567,21 @@
         {
           "label_ar": "رغيف عجين وسط",
           "grams": 250,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "baladi_loaf"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 125,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "رغيف عجين وسط",
         "grams": 250,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "baladi_loaf"
       }
     },
     {
@@ -12864,18 +13622,21 @@
         {
           "label_ar": "بولة/كوب قياسي",
           "grams": 250,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "bowl"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 125,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "بولة/كوب قياسي",
         "grams": 250,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "bowl"
       }
     },
     {
@@ -12916,18 +13677,21 @@
         {
           "label_ar": "طبق متوسط",
           "grams": 200,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "طبق متوسط",
         "grams": 200,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "medium_plate"
       }
     },
     {
@@ -12969,18 +13733,21 @@
         {
           "label_ar": "طاسة فردية",
           "grams": 220,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 110,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "طاسة فردية",
         "grams": 220,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       }
     },
     {
@@ -13021,18 +13788,21 @@
         {
           "label_ar": "قطعة مربعة وسط",
           "grams": 180,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "piece"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 90,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "قطعة مربعة وسط",
         "grams": 180,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "piece"
       }
     },
     {
@@ -13073,18 +13843,21 @@
         {
           "label_ar": "طبق وسط/2 مغرفة",
           "grams": 200,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "ladle"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "طبق وسط/2 مغرفة",
         "grams": 200,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "ladle"
       }
     },
     {
@@ -13125,18 +13898,21 @@
         {
           "label_ar": "طبق وسط",
           "grams": 200,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "طبق وسط",
         "grams": 200,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "medium_plate"
       }
     },
     {
@@ -13178,18 +13954,21 @@
         {
           "label_ar": "ربع فطيرة وسط",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 75,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "ربع فطيرة وسط",
         "grams": 150,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       }
     },
     {
@@ -13230,18 +14009,21 @@
         {
           "label_ar": "طاجن فردي وسط",
           "grams": 300,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "طاجن فردي وسط",
         "grams": 300,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       }
     },
     {
@@ -13281,18 +14063,21 @@
         {
           "label_ar": "طاجن فردي وسط",
           "grams": 300,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "طاجن فردي وسط",
         "grams": 300,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       }
     },
     {
@@ -13332,18 +14117,21 @@
         {
           "label_ar": "طاجن فردي وسط",
           "grams": 300,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "طاجن فردي وسط",
         "grams": 300,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       }
     },
     {
@@ -13384,18 +14172,21 @@
         {
           "label_ar": "طاجن فويل/فخار فردي",
           "grams": 320,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 160,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "طاجن فويل/فخار فردي",
         "grams": 320,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       }
     },
     {
@@ -13435,18 +14226,21 @@
         {
           "label_ar": "طاجن فردي وسط",
           "grams": 280,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 140,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "طاجن فردي وسط",
         "grams": 280,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       }
     },
     {
@@ -13486,18 +14280,21 @@
         {
           "label_ar": "طبق كامل",
           "grams": 350,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 175,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "طبق كامل",
         "grams": 350,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "medium_plate"
       }
     },
     {
@@ -13538,18 +14335,21 @@
         {
           "label_ar": "علبة وسط",
           "grams": 380,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "yogurt_tub"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 190,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "علبة وسط",
         "grams": 380,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "yogurt_tub"
       }
     },
     {
@@ -13590,18 +14390,21 @@
         {
           "label_ar": "ربع كيلو مشكل مشوي",
           "grams": 250,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 125,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "ربع كيلو مشكل مشوي",
         "grams": 250,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       }
     },
     {
@@ -13641,18 +14444,21 @@
         {
           "label_ar": "فرد حمام كامل محشي",
           "grams": 260,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 130,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "فرد حمام كامل محشي",
         "grams": 260,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       }
     },
     {
@@ -13693,18 +14499,21 @@
         {
           "label_ar": "طبق مطعم قياسي",
           "grams": 320,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 160,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "طبق مطعم قياسي",
         "grams": 320,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "medium_plate"
       }
     },
     {
@@ -13746,18 +14555,21 @@
         {
           "label_ar": "3 شرائح وسط",
           "grams": 240,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 120,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "3 شرائح وسط",
         "grams": 240,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       }
     },
     {
@@ -13799,18 +14611,21 @@
         {
           "label_ar": "ساندوتش قياسي",
           "grams": 260,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "sandwich"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 130,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "ساندوتش قياسي",
         "grams": 260,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "sandwich"
       }
     },
     {
@@ -13851,18 +14666,21 @@
         {
           "label_ar": "ساندوتش سوري عادي",
           "grams": 240,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "sandwich"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 120,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "ساندوتش سوري عادي",
         "grams": 240,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "sandwich"
       }
     },
     {
@@ -13903,18 +14721,21 @@
         {
           "label_ar": "كريب كامل محشي",
           "grams": 300,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 150,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "كريب كامل محشي",
         "grams": 300,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       }
     },
     {
@@ -13955,18 +14776,21 @@
         {
           "label_ar": "قطعتان صافي مأكول",
           "grams": 260,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 130,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "قطعتان صافي مأكول",
         "grams": 260,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       }
     },
     {
@@ -14006,18 +14830,21 @@
         {
           "label_ar": "طبق فردي كامل",
           "grams": 280,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "medium_plate"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 140,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "طبق فردي كامل",
         "grams": 280,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "medium_plate"
       }
     },
     {
@@ -14058,18 +14885,21 @@
         {
           "label_ar": "شريحتان سميكتان",
           "grams": 180,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 90,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "شريحتان سميكتان",
         "grams": 180,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       }
     },
     {
@@ -14110,18 +14940,21 @@
         {
           "label_ar": "3 قطع وسط",
           "grams": 180,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 90,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "3 قطع وسط",
         "grams": 180,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       }
     },
     {
@@ -14163,18 +14996,21 @@
         {
           "label_ar": "برطمان/بولة فردية",
           "grams": 260,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "bowl"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 130,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "برطمان/بولة فردية",
         "grams": 260,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "bowl"
       }
     },
     {
@@ -14216,18 +15052,21 @@
         {
           "label_ar": "بولة غداء كاملة",
           "grams": 340,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "bowl"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 170,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "بولة غداء كاملة",
         "grams": 340,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "bowl"
       }
     },
     {
@@ -14268,18 +15107,21 @@
         {
           "label_ar": "قطعة مربعة وسط",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "piece"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 50,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "قطعة مربعة وسط",
         "grams": 100,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "piece"
       }
     },
     {
@@ -14320,18 +15162,21 @@
         {
           "label_ar": "قطعة مربعة وسط",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "piece"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 50,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "قطعة مربعة وسط",
         "grams": 100,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "piece"
       }
     },
     {
@@ -14372,18 +15217,21 @@
         {
           "label_ar": "طاجن فخار صغير/بولة",
           "grams": 180,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "bowl"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 90,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "طاجن فخار صغير/بولة",
         "grams": 180,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "bowl"
       }
     },
     {
@@ -14425,18 +15273,21 @@
         {
           "label_ar": "بولة/طبق صغير",
           "grams": 180,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "bowl"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 90,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "بولة/طبق صغير",
         "grams": 180,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "bowl"
       }
     },
     {
@@ -14477,18 +15328,21 @@
         {
           "label_ar": "بولة/طبق صغير",
           "grams": 180,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "bowl"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 90,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "بولة/طبق صغير",
         "grams": 180,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "bowl"
       }
     },
     {
@@ -14529,18 +15383,21 @@
         {
           "label_ar": "حبتان وسط",
           "grams": 90,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 45,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "حبتان وسط",
         "grams": 90,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       }
     },
     {
@@ -14581,18 +15438,21 @@
         {
           "label_ar": "3 صوابع وسط",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "serving"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 50,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "3 صوابع وسط",
         "grams": 100,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "serving"
       }
     },
     {
@@ -14632,18 +15492,21 @@
         {
           "label_ar": "طبق صغير 6–7 كرات",
           "grams": 100,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "small_plate"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 50,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "طبق صغير 6–7 كرات",
         "grams": 100,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "small_plate"
       }
     },
     {
@@ -14684,18 +15547,21 @@
         {
           "label_ar": "علبة قياسية فردية",
           "grams": 220,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "yogurt_tub"
         },
         {
           "label_ar": "نصف حصة",
           "grams": 110,
-          "unit": "g"
+          "unit": "g",
+          "unit_key": "half_serving"
         }
       ],
       "default_portion": {
         "label_ar": "علبة قياسية فردية",
         "grams": 220,
-        "unit": "g"
+        "unit": "g",
+        "unit_key": "yogurt_tub"
       }
     }
   ],

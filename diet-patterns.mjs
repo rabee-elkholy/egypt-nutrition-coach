@@ -230,7 +230,7 @@ function soyMenus(lib,region){
   items:[{key:'soybeans',grams:'180',min_g:80,max_g:250,component_id:'main'},
    {key:carb,grams:'100',component_id:'carb'},{key:veg,grams:'80',component_id:'veg'},
    {key:'olive',grams:'5',max_g:12,component_id:'veg'}],
-  component_definitions:[{id:'main',name:'فول صويا ناضج مسلوق بدون ملح',role:'main'},{id:'carb',name:lib.ingredients[carb].label,role:'side'},{id:'veg',name:'خضار بزيت محسوب',role:'side'}],
+  component_definitions:[{id:'main',name:lib.ingredients.soybeans?.label||'فول صويا مسلوق',role:'main'},{id:'carb',name:lib.ingredients[carb].label,role:'side'},{id:'veg',name:'خضار بزيت محسوب',role:'side'}],
   editorial_policy_version:'coverage-recipes-1',notes:'حصة مركبة من مراجع المكونات؛ الصويا موزونة بعد السلق الكامل والتصفية، وليست حبوبًا نيئة.'}));
 }
 function regionAllowsKey(ing, region){

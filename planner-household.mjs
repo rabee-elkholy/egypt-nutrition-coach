@@ -99,7 +99,7 @@ export function preferredPortion(i){
  const rows=(i.portions||[]).filter(p=>Number(p.grams)>0&&Number.isFinite(Number(p.grams)));
  const pick=(re,label,step)=>{const p=rows.find(p=>re.test(p.label.trim().replace(/\s*undetermined$/i,'')));return p?{...p,original_label:p.label,label,step}:null};
  if(['egg','friedegg'].includes(i.key))return pick(/^1 large$/i,'بيضة كبيرة',1)||pick(/^1 egg$/i,'بيضة',1);
- if(i.key==='bread')return pick(/^رغيف عينة الدراسة/,'رغيف بلدي',.25);
+ if(i.key==='bread'){const p=rows.find(r=>r.id==='efca6a6e-26ca-42e1-bb81-93593bf74906')||rows[0];return p?{...p,original_label:p.label,label:'رغيف بلدي',step:.25}:null;}
  if(i.role==='fruit'){const p=pick(/^1 medium\b/i,'حبة متوسطة',1);if(p)return p;}
  if(i.role==='fat')return pick(/^1 (tsp|teaspoon)$/i,'ملعقة صغيرة',.5)||pick(/^1 (tbsp|tablespoon)$/i,'ملعقة كبيرة',.25);
  const p=rows.find(p=>/^1 cup(?:\b|,)/i.test(p.label.trim())&&!/mashed|chopped|sliced|crumbled|shredded|diced|quartered/i.test(p.label));
@@ -121,7 +121,7 @@ export function displayPortion(i){
   return p?{...p,grams:String(Number(p.grams)*scale),original_label:p.label,label,step}:null;
  };
  if(['egg','friedegg'].includes(i.key))return pick(/^1 large$/i,'بيضة كبيرة',1)||pick(/^1 egg$/i,'بيضة',1);
- if(i.key==='bread')return pick(/^رغيف عينة الدراسة/,'رغيف بلدي',.25);
+ if(i.key==='bread'){const p=rows.find(r=>r.id==='efca6a6e-26ca-42e1-bb81-93593bf74906')||rows[0];return p?{...p,original_label:p.label,label:'رغيف بلدي',step:.25}:null;}
  if(i.key==='wholebread')return pick(/^1 pita, large/i,'رغيف أسمر',.5)||pick(/^1 pita/i,'رغيف أسمر',.5);
  if(i.key==='toast')return pick(/^1 slice\b/i,'شريحة توست',.5);
  if(i.key==='dates')return pick(/^1 date/i,'تمرة',1);

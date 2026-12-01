@@ -9,6 +9,7 @@ const TIER_RANK = Object.freeze({ low: 1, medium: 2, high: 3 });
 // but render as a muted cooking-prep note on the main meal card rather than swappable rows.
 export const COOKING_PREP_KEYS = new Set(['olive', 'sunfloweroil', 'garlic', 'onion', 'lemon', 'parsley']);
 const NON_SWAPPABLE_KEYS = COOKING_PREP_KEYS;
+export const SWAPPABLE_HEALTHY_FATS = new Set(['peanuts', 'almonds', 'walnuts', 'cashews', 'peanutbutter', 'avocado']);
 
 // Clean everyday Egyptian Arabic display names replacing academic/USDA reference suffixes.
 export const CLEAN_INGREDIENT_AR_NAMES = Object.freeze({
@@ -52,21 +53,14 @@ export const CLEAN_INGREDIENT_AR_NAMES = Object.freeze({
 });
 
 /**
- * Strips academic/USDA dataset suffixes (such as "— عينة المرجع" or "— الجزء المأكول")
- * and maps planning keys to natural everyday Egyptian food names.
+ * Resolves canonical clean display names by structured English ingredient key,
+ * relying on normalized source datasets with zero Arabic runtime regex heuristics.
  */
 export function sanitizeFoodDisplayName(rawName, key = null) {
   if (key && Object.hasOwn(CLEAN_INGREDIENT_AR_NAMES, key)) {
     return CLEAN_INGREDIENT_AR_NAMES[key];
   }
-  const text = String(rawName || '').trim();
-  if (!text) return text;
-  const cleaned = text
-    .replace(/\s*[—–-]\s*(?:عينة المرجع|عينة الدراسة|الجزء المأكول|المأكول فقط)\s*/gu, ' ')
-    .replace(/\s*(?:دون دهون مضافة|بالحرارة الجافة|قبل النقع|من سمسم محمص|ناضج مسلوق بدون ملح|محمص بلا ملح)\s*/gu, ' ')
-    .replace(/\s{2,}/g, ' ')
-    .trim();
-  return cleaned || text;
+  return String(rawName || '').trim();
 }
 
 // Slot-aware Egyptian culinary allow-lists by role so swaps always feel authentic in Egypt.
@@ -122,7 +116,7 @@ export function isSwappableComponent(ingredient, grams) {
   if (NON_SWAPPABLE_KEYS.has(ingredient.key)) return false;
   const numericGrams = Number(grams || 0);
   if (!Number.isFinite(numericGrams) || numericGrams < 15) return false;
-  if (ingredient.role === 'fat') return false;
+  if (ingredient.role === 'fat') return SWAPPABLE_HEALTHY_FATS.has(ingredient.key);
   return ['protein', 'carb', 'veg', 'fruit', 'dairy'].includes(ingredient.role);
 }
 
@@ -176,6 +170,27 @@ export function enrichMealIngredientsForRead(ingredients, lib) {
     }
   }
   return merged;
+}
+
+/**
+ * Builds a concise, cooking-prep-free portion summary for Home Next Meal previews
+ * strictly from structured `component_role` and English ingredient keys.
+ */
+export function buildCleanMealPortionSummary(ingredients, lang = 'ar') {
+  if (!Array.isArray(ingredients) || !ingredients.length) return '';
+  const isAr = lang !== 'en';
+  const gramUnit = isAr ? 'جم' : 'g';
+  return ingredients
+    .filter(item => item && item.component_role !== 'cooking_prep' && !COOKING_PREP_KEYS.has(item.key))
+    .slice(0, 3)
+    .map(item => {
+      const name = String(isAr ? (item.name || item.name_en || '') : (item.name_en || item.name || '')).trim();
+      if (!name) return '';
+      const grams = Math.round(Number(item.grams || 0));
+      return Number.isFinite(grams) && grams > 0 ? `${grams} ${gramUnit} ${name}` : name;
+    })
+    .filter(Boolean)
+    .join(' · ');
 }
 
 /**
@@ -263,6 +278,7 @@ export function isCulturallyCompatibleSwap(slot, role, candidateKey, siblingKeys
 
   if (role === 'fruit') return true;
   if (role === 'dairy') return !hasSeafood;
+  if (role === 'fat') return SWAPPABLE_HEALTHY_FATS.has(candidateKey);
   return false;
 }
 
@@ -323,7 +339,7 @@ export function computeMealComponentAlternatives({
     if (siblingKeys.includes(cand.key)) return null;
     if (cand.role !== targetRole) return null;
     if (NON_SWAPPABLE_KEYS.has(cand.key)) return null;
-    if ((TIER_RANK[cand.budget_tier] || 2) > userBudgetRank) return null;
+    if (strictCulinary && (TIER_RANK[cand.budget_tier] || 2) > userBudgetRank) return null;
     if (!ingredientAllowedFn(cand, preferences, profile)) return null;
     if (strictCulinary) {
       if (!isCulturallyCompatibleSwap(meal.slot, targetRole, cand.key, siblingKeys)) return null;
@@ -331,6 +347,7 @@ export function computeMealComponentAlternatives({
       // Even in fallback mode, never pair seafood with cold dairy or suggest retired odd veggies
       if (SEAFOOD_KEYS.has(cand.key) && hasColdDairySibling) return null;
       if (COLD_DAIRY_KEYS.has(cand.key) && hasSeafoodSibling) return null;
+      if (targetRole === 'fat' && !SWAPPABLE_HEALTHY_FATS.has(cand.key)) return null;
       if (targetRole === 'veg' && ['taro', 'cauliflower', 'pumpkin'].includes(cand.key)) return null;
       if (targetRole === 'protein' && meal.slot === 'breakfast' && ['liver', 'lamb', 'beef', 'shrimp', 'seabass', 'salmon', 'fish'].includes(cand.key)) return null;
       if (siblingsSet.has(cand.key)) return null;

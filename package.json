@@ -14,7 +14,7 @@
     "deploy:d1:prod": "npx wrangler d1 migrations apply curafit-db-prod --remote --config wrangler.jsonc",
     "deploy:d1": "npm run deploy:d1:prod",
     "db:generate": "drizzle-kit generate",
-    "check": "npm run typecheck && node scripts/check-data-manifest.mjs && npm run build && node scripts/quality/check-modules.mjs && node scripts/quality/check-reference.mjs && npm test",
+    "check": "npm run typecheck && node scripts/check-data-manifest.mjs && node scripts/quality/check-runtime-hygiene.mjs && npm run build && node scripts/quality/check-modules.mjs && node scripts/quality/check-reference.mjs && npm test",
     "audit:matrix": "node scripts/audit-matrix.mjs",
     "benchmark": "node scripts/benchmark-load.mjs",
     "data:manifest": "node scripts/check-data-manifest.mjs --write",

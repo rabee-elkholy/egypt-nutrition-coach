@@ -1570,8 +1570,7 @@ export function assessDay(summary, targets) {
     out.push("البروتين أقل من الهدف؛ جرّب مصدرًا إضافيًا أو بدّل وجبة.");
   if (summary.fruit_veg_g < 400)
     out.push("الخضار والفاكهة المخططة أقل من 400 جرام.");
-  if (v.fiber == null) out.push("إجمالي الألياف غير مكتمل في المراجع.");
-  else if (Number(v.fiber) < 25)
+  if (v.fiber != null && Number(v.fiber) < 25)
     out.push("الألياف أقل من 25 جرامًا؛ جرّب بقولًا أو حبوبًا كاملة.");
   if (v.sodium != null && Number(v.sodium) > 2000)
     out.push("الصوديوم المرجعي أعلى من 2000 mg قبل أي ملح تضيفه.");

@@ -8,6 +8,7 @@ import { hasCulinaryAntiPattern } from '../egyptian-component-swaps.mjs';
 import { command, empty } from '../server/coaching.mjs';
 import { mealComponentAlternatives, enrichNutritionPlan } from '../server/food.mjs';
 import { searchFoodCatalog, getFoodCatalogItem } from '../server/food-catalog.mjs';
+import { runRuntimeHygieneAudit } from '../scripts/quality/check-runtime-hygiene.mjs';
 
 test('Egyptian weekly plan eliminates blind Cartesian Frankenstein meals and attaches modular household metadata', () => {
   const profile = {
@@ -327,6 +328,22 @@ test('Cooking-prep oils deduplicate cleanly, main proteins like liver stay swapp
   assert.equal(thighAlts.fromNameAr, 'وراك فراخ مشوية');
   assert.ok(thighAlts.items.length >= 4, 'grilled chicken thigh in legacy taro meal must always return protein swaps');
   assert.ok(thighAlts.items.some(i => i.toKey === 'chicken' || i.toKey === 'beef' || i.toKey === 'turkey'));
+
+  // Healthy snack nuts (e.g. peanuts 60g) must be swappable to almonds / walnuts / cashews / peanutbutter
+  const peanutsSnack = {
+    id: 'snack-peanuts-60',
+    slot: 'snack',
+    snapshot: snapshotTemplate(
+      { id: 'snack-peanuts', name: 'فول سوداني', budget_tier: 'low', regions: ['egypt'] },
+      [{ key: 'peanuts', grams: '60' }],
+      library
+    )
+  };
+  assert.equal(peanutsSnack.snapshot.ingredients[0].swappable, true, 'roasted peanuts snack must be swappable');
+  lastDay.meals[2] = peanutsSnack;
+  const nutAlts = mealComponentAlternatives(legacyState, peanutsSnack.id, 'peanuts', 12);
+  assert.ok(nutAlts.items.length >= 3, 'peanuts snack should return healthy nut/fat swaps');
+  assert.ok(nutAlts.items.some(i => i.toKey === 'almonds' || i.toKey === 'walnuts' || i.toKey === 'peanutbutter'));
 });
 
 test('Exhaustive audit: zero dead-end swappable components, zero academic suffixes, and clean half-step counts across all templates and catalog queries', () => {
@@ -413,4 +430,33 @@ test('Exhaustive audit: zero dead-end swappable components, zero academic suffix
   assert.ok(checkedComponents >= 400, `expected to audit >= 400 swappable components, audited ${checkedComponents}`);
   assert.deepEqual(deadEnds, [], `Found swappable components returning 0 alternatives:\n${deadEnds.join('\n')}`);
   assert.deepEqual(noisyNames, [], `Found raw academic/reference suffixes in food names:\n${noisyNames.join('\n')}`);
+});
+
+test('Permanent architecture guard: zero Arabic runtime regexes, clean source datasets, and structural cooking_prep exclusion in portionSummary', () => {
+  assert.deepEqual(runRuntimeHygieneAudit(), [], 'Runtime hygiene guard must have zero Arabic regexes or noisy catalog labels');
+
+  const mealWithPrep = {
+    id: 'home-portion-guard-1',
+    slot: 'lunch',
+    snapshot: snapshotTemplate(
+      { id: 'lunch-prep-guard', name: 'وراك فراخ مشوية مع قلقاس', budget_tier: 'medium', regions: ['egypt'] },
+      [
+        { key: 'chickenthigh', grams: '190' },
+        { key: 'olive', grams: '5' },
+        { key: 'garlic', grams: '4' },
+        { key: 'taro', grams: '180' }
+      ],
+      library
+    )
+  };
+  const enriched = enrichNutritionPlan({
+    id: 'guard-plan',
+    days: [{ date: '2026-12-01', meals: [mealWithPrep] }]
+  });
+  const m = enriched.days[0].meals[0];
+  assert.ok(m.portionSummaryAr && m.portionSummaryAr.includes('وراك فراخ مشوية'), 'Arabic portion summary should include main protein');
+  assert.ok(m.portionSummaryAr.includes('قلقاس'), 'Arabic portion summary should include main carb/side');
+  assert.equal(m.portionSummaryAr.includes('زيت'), false, 'Arabic portion summary must structurally exclude cooking_prep olive oil');
+  assert.equal(m.portionSummaryAr.includes('ثوم'), false, 'Arabic portion summary must structurally exclude cooking_prep garlic');
+  assert.ok(m.portionSummary && !/olive|garlic/i.test(m.portionSummary), 'English portion summary must structurally exclude cooking_prep items');
 });

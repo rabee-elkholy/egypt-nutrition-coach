@@ -1,7 +1,7 @@
 import {clockNow,isoNow,clockDate,clockTimeZone} from './clock.mjs';
 import library from '../data/planning-library.json' with {type:'json'};
 import {alternatives,scaleSnapshot,sumSnapshots,assessDay,nutritionQualityIssues,ingredientAllowed,snapshotTemplate} from '../planner-core.mjs';
-import {computeMealComponentAlternatives,enrichMealIngredientsForRead,sanitizeFoodDisplayName} from '../egyptian-component-swaps.mjs';
+import {buildCleanMealPortionSummary,computeMealComponentAlternatives,enrichMealIngredientsForRead,sanitizeFoodDisplayName} from '../egyptian-component-swaps.mjs';
 import {assertDietDay} from '../diet-patterns.mjs';
 import {number,dateForLog as validateLogDate,localDate,resolveClientId} from '../coaching-shared.mjs';
 import {getFoodCatalogItem} from './food-catalog.mjs';
@@ -18,13 +18,21 @@ export function enrichNutritionPlan(plan){
   ...plan,
   days:plan.days.map(day=>({
    ...day,
-   meals:(day.meals||[]).map(meal=>meal?.snapshot?{
-    ...meal,
-    snapshot:{
-     ...meal.snapshot,
-     ingredients:enrichMealIngredientsForRead(meal.snapshot.ingredients,library)
-    }
-   }:meal)
+   meals:(day.meals||[]).map(meal=>{
+    if(!meal?.snapshot)return meal;
+    const enrichedIngredients=enrichMealIngredientsForRead(meal.snapshot.ingredients,library);
+    const portionSummaryAr=buildCleanMealPortionSummary(enrichedIngredients,'ar')||null;
+    const portionSummary=buildCleanMealPortionSummary(enrichedIngredients,'en')||null;
+    return {
+     ...meal,
+     ...(portionSummary?{portionSummary}:{}),
+     ...(portionSummaryAr?{portionSummaryAr}:{}),
+     snapshot:{
+      ...meal.snapshot,
+      ingredients:enrichedIngredients
+     }
+    };
+   })
   }))
  };
 }
@@ -274,9 +282,10 @@ export function foodCommand(s,action,p){
 }
 export function mealAlternatives(s,mealId,limit=6){
  const {plan,day,meal}=plannedMeal(s,mealId);
- return alternatives(meal,s.preferences,library,limit,s.profile,a=>{
+ const raw=alternatives(meal,s.preferences,library,limit,s.profile,a=>{
   try{const snapshots=day.meals.map(m=>m.id===mealId?a.snapshot:m.snapshot);assertDietDay(snapshots,s.preferences.diet,day.targets||plan.targets,s.profile);return !nutritionQualityIssues(sumSnapshots(snapshots),day.targets||plan.targets).length;}catch{return false;}
  });
+ return raw.map(a=>a?.snapshot?{...a,snapshot:{...a.snapshot,ingredients:enrichMealIngredientsForRead(a.snapshot.ingredients,library)}}:a);
 }
 export function replaceMeal(s,p){
  const tz=s?.profile?.timezone||clockTimeZone();

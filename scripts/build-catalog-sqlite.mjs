@@ -22,7 +22,6 @@ const DEFAULT_OUT_DIR = fs.existsSync('E:\\Workouts videos')
   : path.join(DIST_ROOT, 'build-artifacts', 'bundles');
 const OUTPUT_DIR = process.env.CATALOG_BUNDLE_OUT_DIR || DEFAULT_OUT_DIR;
 const BUNDLE_FILENAME = 'catalog-v2.sqlite.gz';
-const NOISY_USDA_RE = /طري سيرفي|مضاف إليه محلول|من نيوزيلندا|محضر بالماء من مسحوق/u;
 
 import { enrichExercise, enrichMuscleCatalog } from '../server/workouts-insights.mjs';
 import { catalog, primaryRegions, muscleRegions } from '../server/workouts.mjs';
@@ -32,54 +31,17 @@ function loadJson(relPath) {
   return JSON.parse(fs.readFileSync(path.join(DIST_ROOT, relPath), 'utf8'));
 }
 
-function normalizeServingUnitKey(labelAr = '', isLiquid = false) {
-  const s = String(labelAr || '').trim();
-  if (!s) return isLiquid ? 'ml' : 'g';
-  if (/^ملعقة كبيرة|^معلقة كبيرة/.test(s)) return 'tbsp';
-  if (/^ملعقة صغيرة|^معلقة صغيرة/.test(s)) return 'tsp';
-  if (/رغيف بلدي|رغيف سياحي|رغيف عيش|رغيف/.test(s) && !/فينو|كايزر/.test(s)) return 'baladi_loaf';
-  if (/فينو|كايزر/.test(s)) return 'fino_roll';
-  if (/شريحة توست|توست/.test(s)) return 'toast_slice';
-  if (/بياض بيضة/.test(s)) return 'egg_white';
-  if (/بيضة/.test(s)) return 'egg';
-  if (/ساندوتش/.test(s)) return 'sandwich';
-  if (/قرص/.test(s)) return 'taameya_patty';
-  if (/صباع|صابع/.test(s)) return 'kofta_finger';
-  if (/سيخ/.test(s)) return 'skewer';
-  if (/علبة تونة/.test(s)) return 'tuna_can';
-  if (/علبة زبادي يوناني/.test(s)) return 'greek_yogurt_tub';
-  if (/علبة زبادي|علبة/.test(s)) return 'yogurt_tub';
-  if (/مغرفة|كبشة/.test(s)) return 'ladle';
-  if (/بولة شوربة|بولة/.test(s)) return 'bowl';
-  if (/طبق صغير/.test(s)) return 'small_plate';
-  if (/طبق وسط/.test(s)) return 'medium_plate';
-  if (/طبق كبير/.test(s)) return 'large_plate';
-  if (/طبق/.test(s)) return 'medium_plate';
-  if (/كوب|كوباية|فنجان|كنكة|ماج/.test(s)) return 'cup';
-  if (/كانز|زجاجة|عبوة/.test(s)) return 'bottle_can';
-  if (/ورك|فخذ/.test(s)) return 'chicken_thigh';
-  if (/صدر|فيليه/.test(s)) return 'chicken_piece';
-  if (/سمكة/.test(s)) return 'fish_fillet';
-  if (/شريحة/.test(s)) return 'cheese_slice';
-  if (/قطعة|مكعب/.test(s)) return 'piece';
-  if (/حفنة/.test(s)) return 'handful';
-  if (/تمرة|بلحة/.test(s)) return 'date_piece';
-  if (/ثمرة|حبة|عود|قرن/.test(s)) return 'medium_item';
-  if (/ملعقة كبيرة|معلقة كبيرة/.test(s)) return 'tbsp';
-  if (/ملعقة صغيرة|معلقة صغيرة/.test(s)) return 'tsp';
+function resolveServingUnitKey(portion, isLiquid = false) {
+  const key = String(portion?.unit_key || '').trim();
+  if (key) return key;
   return isLiquid ? 'cup' : 'serving';
 }
 
-function inferLegacyCategory(f) {
+function resolvePrimaryLegacyCategory(f) {
   if (f.beverage) return 'beverages';
-  const name = `${f.name || ''} ${f.english || ''}`.toLowerCase();
-  if (/كشري|محشي|ملوخية|مسقعة|فتة|طاجن|بشاميل|حواوشي|شاورما|فطير|koshary|mahshi|molokhia/.test(name)) return 'dishes';
-  if (/فول|طعمية|فلافل|بيض|جبنة|جبن|زبادي|لبن|شوفان|egg|cheese|yogurt|fava|oat/.test(name)) return 'breakfast';
-  if (/فراخ|دجاج|لحم|لحمة|سمك|تونة|جمبري|كبدة|كفتة|رومي|سلمون|chicken|beef|fish|tuna|shrimp|turkey|salmon/.test(name)) return 'protein';
-  if (/رز|أرز|مكرونة|عيش|خبز|توست|بطاطس|بطاطا|فريك|rice|pasta|bread|potato/.test(name)) return 'carbs';
-  if (/تفاح|موز|برتقال|مانجو|جوافة|فراولة|بطيخ|عنب|تمر|بلح|تين|apple|banana|orange|mango|guava|dates/.test(name)) return 'fruits';
-  if (/خيار|طماطم|خس|جرجير|سبانخ|كوسة|بامية|ملوخية|بروكلي|جزر|فلفل|cucumber|tomato|lettuce|spinach|okra|broccoli/.test(name)) return 'vegetables';
-  if (/مكسرات|لوز|فول سوداني|فشار|ترمس|شوكولاتة|بسكويت|كنافة|بسبوسة|nuts|snack|chocolate|ice cream|آيس/.test(name)) return 'snacks';
+  if (Array.isArray(f.consumer_categories) && f.consumer_categories.length) {
+    return String(f.consumer_categories[0]);
+  }
   const firstCat = Array.isArray(f.categories) && f.categories.length ? f.categories[0] : null;
   return String(firstCat || 'general');
 }
@@ -307,7 +269,7 @@ function main() {
       displayAr,
       String(item.category || 'general'),
       JSON.stringify(['egypt']),
-      normalizeServingUnitKey(item.default_portion?.label_ar, Boolean(item.beverage)),
+      resolveServingUnitKey(item.default_portion, Boolean(item.beverage)),
       Number(item.default_portion?.grams || 100),
       Number.isFinite(kcal) ? kcal : 0,
       Number.isFinite(protein) ? protein : 0,
@@ -328,7 +290,7 @@ function main() {
     if (!foodId) continue;
     const displayAr = String(f.name_presentation?.display_name || f.name_ar || f.name || foodId).trim();
     const displayEn = String(f.english || f.name_en || f.name_presentation?.source_title || f.name || foodId).trim();
-    if (!displayAr || NOISY_USDA_RE.test(displayAr)) continue;
+    if (!displayAr || Boolean(f.is_noisy_usda)) continue;
     const normAr = normalizeAr(displayAr);
     if (normAr && seenNormNames.has(normAr)) continue;
 
@@ -344,7 +306,7 @@ function main() {
       foodId,
       displayEn,
       displayAr,
-      inferLegacyCategory(f),
+      resolvePrimaryLegacyCategory(f),
       JSON.stringify(Array.isArray(f.regions) ? f.regions : []),
       f.beverage ? 'ml' : 'g',
       100,
