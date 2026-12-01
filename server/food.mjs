@@ -1,6 +1,7 @@
 import {clockNow,isoNow,clockDate,clockTimeZone} from './clock.mjs';
 import library from '../data/planning-library.json' with {type:'json'};
-import {alternatives,scaleSnapshot,sumSnapshots,assessDay,nutritionQualityIssues} from '../planner-core.mjs';
+import {alternatives,scaleSnapshot,sumSnapshots,assessDay,nutritionQualityIssues,ingredientAllowed,snapshotTemplate} from '../planner-core.mjs';
+import {computeMealComponentAlternatives,enrichMealIngredientsForRead} from '../egyptian-component-swaps.mjs';
 import {assertDietDay} from '../diet-patterns.mjs';
 import {number,dateForLog as validateLogDate,localDate,resolveClientId} from '../coaching-shared.mjs';
 import {getFoodCatalogItem} from './food-catalog.mjs';
@@ -11,13 +12,29 @@ const metrics=['energy','protein','fat','carbs','fiber','saturated','sodium','su
 const SLOTS=new Set(['breakfast','lunch','dinner','snack']);
 const DISPLAY_SLOTS=new Set(['breakfast','lunch','dinner','snack','snack_1','snack_2','suhoor','iftar','night_snack','ramadan_snack']);
 export const activePlan=s=>(s?.plans||[]).find(p=>p.id===s?.active_plan_id);
+export function enrichNutritionPlan(plan){
+ if(!plan||!Array.isArray(plan.days))return plan;
+ return {
+  ...plan,
+  days:plan.days.map(day=>({
+   ...day,
+   meals:(day.meals||[]).map(meal=>meal?.snapshot?{
+    ...meal,
+    snapshot:{
+     ...meal.snapshot,
+     ingredients:enrichMealIngredientsForRead(meal.snapshot.ingredients,library)
+    }
+   }:meal)
+  }))
+ };
+}
 export function plannedEnergyForDate(s,date){
  const direct=activePlan(s)?.days.find(d=>d.date===date);if(direct?.targets?.energy!=null)return direct.targets.energy;
  const refs=[...(s?.planRefs||[]),...(s?.plans||[]).filter(p=>!(s?.planRefs||[]).some(r=>r.id===p.id)).map(p=>({start_date:p.start_date,end_date:p.days.at(-1)?.date,effective_from:p.effective_from,energy:p.targets.energy}))];
  return refs.slice().reverse().find(p=>(p.effective_from||p.start_date)<=date&&p.end_date>=date)?.energy??null;
 }
 export function plannedMeal(s,id){const plan=activePlan(s);const day=plan?.days.find(d=>d.meals.some(m=>m.id===id));const meal=day?.meals.find(m=>m.id===id);if(!meal)throw apiError('PLANNED_MEAL_NOT_FOUND','Planned meal not found in the active nutrition plan.',{status:404});return {plan,day,meal};}
-function freezeSnapshot(snapshot){return {name:snapshot.name,values:structuredClone(snapshot.values),estimated_values:snapshot.estimated_values,template_id:snapshot.template_id,ingredients:(snapshot.ingredients||[]).map(i=>({key:i.key,name:i.name,grams:i.grams,state:i.state,food_id:i.food_id,source:i.source,reference:i.reference,values_per_100g:i.values_per_100g})),is_approximate:!!snapshot.is_approximate};}
+function freezeSnapshot(snapshot){return {name:snapshot.name,values:structuredClone(snapshot.values),estimated_values:snapshot.estimated_values,template_id:snapshot.template_id,ingredients:(snapshot.ingredients||[]).map(i=>({key:i.key,name:i.name,...(i.name_en?{name_en:i.name_en}:{}),...(i.component_role?{component_role:i.component_role}:{}),...(i.swappable!==undefined?{swappable:i.swappable}:{}),...(i.household_unit_key?{household_unit_key:i.household_unit_key,household_unit_count:i.household_unit_count}:{}),grams:i.grams,state:i.state,food_id:i.food_id,source:i.source,reference:i.reference,values_per_100g:i.values_per_100g})),is_approximate:!!snapshot.is_approximate};}
 export function dayTotals(s,date){
  const dayEntries=(s?.foodEntries||[]).filter(e=>e.date===date);
  const totals=Object.fromEntries(metrics.map(k=>[k,dayEntries.length&&dayEntries.every(e=>e.snapshot.values[k]!=null)?Math.round(dayEntries.reduce((sum,e)=>sum+Number(e.snapshot.values[k]),0)*100)/100:null]));
@@ -272,6 +289,84 @@ export function replaceMeal(s,p){
  const next=structuredClone(plan);next.id='plan-'+crypto.randomUUID();next.parent_id=plan.id;next.created_at=isoNow();next.changeReason='Meal replaced by user selection';
  const updated=next.days.find(d=>d.date===day.date);const updatedMeal=updated.meals.find(m=>m.id===meal.id);updatedMeal.snapshot=alternative.snapshot;if(p.fromPantry===true)updatedMeal.fromPantry=true;
  updated.summary=sumSnapshots(updated.meals.map(m=>m.snapshot));next.warnings=next.days.flatMap(d=>{const messages=assessDay(d.summary,d.targets||next.targets);return messages.length?[{date:d.date,messages}]:[];});
+ if(s.groceryChecks){
+  const prefix=plan.id+':';
+  for(const [k,v] of Object.entries(s.groceryChecks)){
+   if(k.startsWith(prefix)&&v?.checked){
+    const ingKey=k.slice(prefix.length);
+    s.groceryChecks[`${next.id}:${ingKey}`]={planId:next.id,ingredientKey:ingKey,checked:true,updatedAt:v.updatedAt||next.created_at};
+   }
+  }
+ }
+  s.plans.push(next);s.active_plan_id=next.id;return s;
+}
+function resolveMealComponentAlternatives(s,mealId,componentKey,limit=12){
+ const cleanKey=typeof componentKey==='string'?componentKey.trim():'';
+ if(!cleanKey)throw apiError('VALIDATION_ERROR','componentKey is required.',{status:400,fieldErrors:[{field:'componentKey',code:'VALIDATION_ERROR',message:'componentKey is required.'}]});
+ const {plan,day,meal}=plannedMeal(s,mealId);
+ const target=(meal.snapshot?.ingredients||[]).find(i=>i.key===cleanKey||i.food_id===cleanKey);
+ if(!target)throw apiError('COMPONENT_SWAP_UNAVAILABLE','Selected ingredient swap is unavailable or incompatible with your meal or dietary constraints.',{status:400,params:{fromKey:cleanKey,toKey:''}});
+ const oldEnergy=Number(meal.snapshot?.values?.energy||0);
+ const candidates=computeMealComponentAlternatives({
+  meal,
+  componentKey:target.key,
+  preferences:s.preferences,
+  lib:library,
+  profile:s.profile,
+  ingredientAllowedFn:ingredientAllowed,
+  snapshotBuilderFn:snapshotTemplate,
+  validateDayFn:nextSnapshot=>{
+   try{
+    const snapshots=day.meals.map(m=>m.id===mealId?nextSnapshot:m.snapshot);
+    assertDietDay(snapshots,s.preferences.diet,day.targets||plan.targets,s.profile);
+    const nextEnergy=Number(nextSnapshot.values?.energy||0);
+    if(oldEnergy>0&&Math.abs(nextEnergy-oldEnergy)>Math.max(220,oldEnergy*0.4))return false;
+    return true;
+   }catch{
+    return false;
+   }
+  },
+  limit
+ });
+ return {plan,day,meal,target,candidates};
+}
+export function mealComponentAlternatives(s,mealId,componentKey,limit=12){
+ const {meal,target,candidates}=resolveMealComponentAlternatives(s,mealId,componentKey,limit);
+ const libIng=library.ingredients[target.key];
+ return {
+  mealId:meal.id,
+  slot:meal.slot,
+  fromKey:target.key,
+  fromNameAr:target.name||libIng?.label||target.key,
+  fromNameEn:target.name_en||libIng?.source_name||target.key,
+  componentRole:target.component_role||libIng?.role||'dish',
+  freeUnlimited:true,
+  items:candidates.map(({snapshot,...pub})=>pub)
+ };
+}
+export function replaceMealComponent(s,p){
+ const tz=s?.profile?.timezone||clockTimeZone();
+ const mealId=typeof p?.mealId==='string'?p.mealId.trim():'';
+ const fromKey=typeof p?.fromKey==='string'?p.fromKey.trim():(typeof p?.componentKey==='string'?p.componentKey.trim():'');
+ const toKey=typeof p?.toKey==='string'?p.toKey.trim():(typeof p?.alternativeKey==='string'?p.alternativeKey.trim():'');
+ if(!mealId||!fromKey||!toKey){
+  throw apiError('COMPONENT_SWAP_UNAVAILABLE','Selected ingredient swap is unavailable or incompatible with your meal or dietary constraints.',{status:400,params:{fromKey,toKey}});
+ }
+ const {plan,day,meal,candidates}=resolveMealComponentAlternatives(s,mealId,fromKey,50);
+ if(day.date<localDate(clockNow(),tz))throw apiError('PAST_DAY_PLAN_IMMUTABLE','Past plan days cannot be modified.',{status:400});
+ if((s.foodEntries||[]).some(e=>e.mealId===meal.id))throw apiError('MEAL_ALREADY_CONSUMED','Cannot replace a meal that has already been logged as consumed.',{status:400});
+ const alternative=candidates.find(c=>c.toKey===toKey);
+ if(!alternative)throw apiError('COMPONENT_SWAP_UNAVAILABLE','Selected ingredient swap is unavailable or incompatible with your meal or dietary constraints.',{status:400,params:{fromKey,toKey}});
+ const next=structuredClone(plan);
+ next.id='plan-'+crypto.randomUUID();
+ next.parent_id=plan.id;
+ next.created_at=isoNow();
+ next.changeReason='Meal component swapped by user selection';
+ const updated=next.days.find(d=>d.date===day.date);
+ const updatedMeal=updated.meals.find(m=>m.id===meal.id);
+ updatedMeal.snapshot=alternative.snapshot;
+ updated.summary=sumSnapshots(updated.meals.map(m=>m.snapshot));
+ next.warnings=next.days.flatMap(d=>{const messages=assessDay(d.summary,d.targets||next.targets);return messages.length?[{date:d.date,messages}]:[];});
  if(s.groceryChecks){
   const prefix=plan.id+':';
   for(const [k,v] of Object.entries(s.groceryChecks)){

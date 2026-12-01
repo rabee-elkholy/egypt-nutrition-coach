@@ -191,3 +191,114 @@ export function householdQuantity(i){
  if(unit.label==='بيضة'&&quarter===2)label='بيضتين';
  return {label,grams:i.grams,portion_id:unit.id,source_label:unit.original_label||unit.label,source_grams:unit.grams};
 }
+
+// Structured English household measure catalog (localized natively on mobile clients).
+const EGYPTIAN_HOUSEHOLD_BY_KEY=Object.freeze({
+ bread:{unitKey:'baladi_loaf',unitGrams:90,step:.5},
+ wholebread:{unitKey:'baladi_loaf',unitGrams:90,step:.5},
+ toast:{unitKey:'toast_slice',unitGrams:30,step:.5},
+ rice:{unitKey:'tbsp',unitGrams:20,step:1},
+ basmati:{unitKey:'tbsp',unitGrams:20,step:1},
+ brownrice:{unitKey:'tbsp',unitGrams:20,step:1},
+ pasta:{unitKey:'tbsp',unitGrams:20,step:1},
+ bulgur:{unitKey:'tbsp',unitGrams:20,step:1},
+ couscous:{unitKey:'tbsp',unitGrams:20,step:1},
+ quinoa:{unitKey:'tbsp',unitGrams:20,step:1},
+ oats:{unitKey:'tbsp',unitGrams:10,step:1},
+ fava:{unitKey:'tbsp',unitGrams:25,step:1},
+ lentils:{unitKey:'tbsp',unitGrams:20,step:1},
+ chickpeas:{unitKey:'tbsp',unitGrams:20,step:1},
+ whitebeans:{unitKey:'tbsp',unitGrams:20,step:1},
+ kidney:{unitKey:'tbsp',unitGrams:20,step:1},
+ egg:{unitKey:'egg',unitGrams:50,step:1},
+ friedegg:{unitKey:'egg',unitGrams:50,step:1},
+ eggwhite:{unitKey:'egg_white',unitGrams:33,step:1},
+ falafel:{unitKey:'taameya_patty',unitGrams:25,step:1},
+ tuna:{unitKey:'tuna_can',unitGrams:130,step:.5},
+ yogurt:{unitKey:'yogurt_tub',unitGrams:105,step:1},
+ greekyogurt:{unitKey:'greek_yogurt_tub',unitGrams:170,step:.5},
+ milk:{unitKey:'cup',unitGrams:240,step:.5},
+ wholemilk:{unitKey:'cup',unitGrams:240,step:.5},
+ cottage:{unitKey:'cheese_piece',unitGrams:100,step:.5},
+ feta:{unitKey:'cheese_slice',unitGrams:30,step:.5},
+ mozzarella:{unitKey:'cheese_slice',unitGrams:30,step:.5},
+ chicken:{unitKey:'chicken_piece',unitGrams:120,step:.5},
+ chickenboiled:{unitKey:'chicken_piece',unitGrams:120,step:.5},
+ turkey:{unitKey:'chicken_piece',unitGrams:120,step:.5},
+ chickenthigh:{unitKey:'chicken_thigh',unitGrams:150,step:.5},
+ beef:{unitKey:'meat_piece',unitGrams:100,step:.5},
+ lamb:{unitKey:'meat_piece',unitGrams:100,step:.5},
+ liver:{unitKey:'meat_piece',unitGrams:100,step:.5},
+ shawarma_chicken:{unitKey:'meat_piece',unitGrams:100,step:.5},
+ shawarma_beef:{unitKey:'meat_piece',unitGrams:100,step:.5},
+ fish:{unitKey:'fish_fillet',unitGrams:150,step:.5},
+ seabass:{unitKey:'fish_fillet',unitGrams:150,step:.5},
+ salmon:{unitKey:'fish_fillet',unitGrams:150,step:.5},
+ shrimp:{unitKey:'shrimp_portion',unitGrams:100,step:.5},
+ okra:{unitKey:'ladle',unitGrams:100,step:.5},
+ peas:{unitKey:'ladle',unitGrams:100,step:.5},
+ greenbeans:{unitKey:'ladle',unitGrams:100,step:.5},
+ zucchini:{unitKey:'ladle',unitGrams:100,step:.5},
+ spinach:{unitKey:'ladle',unitGrams:100,step:.5},
+ eggplant:{unitKey:'ladle',unitGrams:100,step:.5},
+ taro:{unitKey:'ladle',unitGrams:100,step:.5},
+ tomatocooked:{unitKey:'ladle',unitGrams:100,step:.5},
+ potato:{unitKey:'medium_item',unitGrams:150,step:.5},
+ sweetpotato:{unitKey:'medium_item',unitGrams:150,step:.5},
+ tomato:{unitKey:'medium_item',unitGrams:120,step:.5},
+ cucumber:{unitKey:'medium_item',unitGrams:120,step:.5},
+ pepper:{unitKey:'medium_item',unitGrams:100,step:.5},
+ carrot:{unitKey:'medium_item',unitGrams:80,step:.5},
+ carrotcooked:{unitKey:'medium_item',unitGrams:80,step:.5},
+ onion:{unitKey:'medium_item',unitGrams:90,step:.5},
+ lemon:{unitKey:'medium_item',unitGrams:50,step:.5},
+ avocado:{unitKey:'medium_item',unitGrams:150,step:.5},
+ apple:{unitKey:'medium_item',unitGrams:160,step:.5},
+ banana:{unitKey:'medium_item',unitGrams:120,step:.5},
+ orange:{unitKey:'medium_item',unitGrams:160,step:.5},
+ guava:{unitKey:'medium_item',unitGrams:150,step:.5},
+ pear:{unitKey:'medium_item',unitGrams:160,step:.5},
+ mango:{unitKey:'medium_item',unitGrams:180,step:.5},
+ fig:{unitKey:'medium_item',unitGrams:50,step:1},
+ dates:{unitKey:'date_piece',unitGrams:10,step:1},
+ lettuce:{unitKey:'cup',unitGrams:70,step:.5},
+ broccoli:{unitKey:'cup',unitGrams:150,step:.5},
+ cabbage:{unitKey:'cup',unitGrams:100,step:.5},
+ cauliflower:{unitKey:'cup',unitGrams:120,step:.5},
+ mushrooms:{unitKey:'cup',unitGrams:100,step:.5},
+ beetroot:{unitKey:'cup',unitGrams:130,step:.5},
+ tabbouleh:{unitKey:'cup',unitGrams:140,step:.5},
+ fattoush:{unitKey:'cup',unitGrams:140,step:.5},
+ babaghanouj:{unitKey:'tbsp',unitGrams:25,step:1},
+ strawberry:{unitKey:'cup',unitGrams:150,step:.5},
+ grape:{unitKey:'cup',unitGrams:140,step:.5},
+ melon:{unitKey:'cup',unitGrams:160,step:.5},
+ watermelon:{unitKey:'cup',unitGrams:180,step:.5},
+ almonds:{unitKey:'handful',unitGrams:28,step:.5},
+ peanuts:{unitKey:'handful',unitGrams:28,step:.5},
+ walnuts:{unitKey:'handful',unitGrams:28,step:.5},
+ cashews:{unitKey:'handful',unitGrams:28,step:.5},
+ tahini:{unitKey:'tbsp',unitGrams:15,step:.5},
+ peanutbutter:{unitKey:'tbsp',unitGrams:16,step:.5},
+ honey:{unitKey:'tbsp',unitGrams:20,step:.5},
+ sunfloweroil:{unitKey:'tsp',unitGrams:5,step:.5},
+ garlic:{unitKey:'clove',unitGrams:3,step:1}
+});
+
+/**
+ * Resolves a structured, English-keyed Egyptian household measure for a planning ingredient key and gram weight.
+ */
+export function resolveEgyptianHouseholdMeasure(key,grams){
+ const numericGrams=Number(grams);
+ if(!key||!Number.isFinite(numericGrams)||numericGrams<=0)return null;
+ let spec=EGYPTIAN_HOUSEHOLD_BY_KEY[key]||null;
+ if(key==='olive'){
+  spec=numericGrams>=12?{unitKey:'tbsp',unitGrams:14,step:.5}:{unitKey:'tsp',unitGrams:5,step:.5};
+ }
+ if(!spec)return null;
+ const rawCount=numericGrams/spec.unitGrams;
+ const effectiveStep=spec.step>=1?1:0.5;
+ const snapped=Math.max(effectiveStep,Math.round(rawCount/effectiveStep)*effectiveStep);
+ const unitCount=Math.round(snapped*2)/2;
+ return {unitKey:spec.unitKey,unitCount,unitGrams:spec.unitGrams,step:effectiveStep};
+}

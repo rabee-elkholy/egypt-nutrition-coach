@@ -4,7 +4,8 @@ import { minSafeEnergyFloor, isPregnantStatus } from './coaching-shared.mjs';
 import { CLINICAL_CONSTANTS } from './clinical-constants.mjs';
 import {DIETS,FIXED_DIET_MEALS,dietIngredientAllowed,medicalContraindicatedKeys,isDietUnsafeForProfile,dietTemplates,assertDietDay,fastingTimes,normalizeFastingPreset} from './diet-patterns.mjs';
 import {sportsEnergy} from './sports.mjs';
-import {practicalParts,roundedHouseholdGrams} from './planner-household.mjs';
+import {practicalParts,roundedHouseholdGrams,resolveEgyptianHouseholdMeasure} from './planner-household.mjs';
+import {resolveComponentRole,isSwappableComponent,hasCulinaryAntiPattern} from './egyptian-component-swaps.mjs';
 import { aggregate, referenceTotals, estimateTotals } from "./calculator.mjs";
 import { volumeGrams } from "./portions.mjs";
 import { EXCLUSIONS, EXCLUSION_CROSS_CONTACT_WARNINGS, expandedKeys } from "./planner-exclusions.mjs";
@@ -580,7 +581,20 @@ export function planningTemplates(lib, prefs, includeRegional = true, profile = 
     base = lib.templates;
   }
   const strictSodium = prefs.diet === 'dash' || Boolean(profile?.diseases?.includes('hypertension') || profile?.diseases?.includes('kidney'));
-  base = [...base, ...(!includeRegional || strictSodium ? [] : regionalFoodTemplates(lib, region))];
+  const regionalExtras = !includeRegional || strictSodium
+    ? []
+    : regionalFoodTemplates(lib, region).filter(t => {
+        // Retire blind Cartesian combinations for Egypt; keep curated authentic Egyptian dishes only.
+        if (region === 'egypt' && t.model_kind === 'meal_combination') return false;
+        if (region === 'egypt' && hasCulinaryAntiPattern((t.items || []).map(i => i.key))) return false;
+        return true;
+      });
+  if (region === 'egypt') {
+    const cleanBase = base.filter(t => !hasCulinaryAntiPattern((t.items || []).map(i => i.key)));
+    // Keep restrictive fallback only if clean base would starve an edge diet (e.g. strict celiac/vegan).
+    base = cleanBase.length >= 25 ? cleanBase : base;
+  }
+  base = [...base, ...regionalExtras];
   return dietTemplates(base, lib, prefs.diet ?? 'balanced', region, profile);
 }
 export function applyDietMacroTargets(baseTargets, dietType = 'balanced', profile = {}) {
@@ -828,7 +842,23 @@ function totalsForParts(parts, lib) {
   };
 }
 export function snapshotTemplate(template, parts, lib) {
-  const totals = totalsForParts(parts, lib);
+  const mergedParts = [];
+  const prepIdx = new Map();
+  for (const p of parts) {
+    const g = Number(p.grams);
+    if (!Number.isFinite(g) || g <= 0) continue;
+    const i = lib.ingredients[p.key];
+    const isPrep = resolveComponentRole(i) === 'cooking_prep';
+    if (isPrep && prepIdx.has(p.key)) {
+      const idx = prepIdx.get(p.key);
+      const nextG = Number((Number(mergedParts[idx].grams) + g).toFixed(6));
+      mergedParts[idx] = { ...mergedParts[idx], grams: String(nextG) };
+    } else {
+      if (isPrep) prepIdx.set(p.key, mergedParts.length);
+      mergedParts.push(p);
+    }
+  }
+  const totals = totalsForParts(mergedParts, lib);
   const result = {
     template_id: template.id,
     name: template.name,
@@ -844,29 +874,35 @@ export function snapshotTemplate(template, parts, lib) {
     values: template.nutrition_confidence ? {...totals.values,sodium:null} : totals.values,
     estimated_values: totals.estimated_values,
     fruit_veg_g: totals.fruit_veg_g,
-    ingredients: parts
-      .filter((p) => Number(p.grams) > 0)
-      .map((p) => {
-        const i = lib.ingredients[p.key];
-        return {
-          key: p.key,
-          ...(p.component_id ? {component_id:p.component_id} : {}),
-          food_id: i.food_id,
-          name: i.label,
-          grams: p.grams,
-          state: i.state,
-          role: i.role,
-          values_per_100g: i.values,
-          carb_id: i.carb_id,
-          energy_id: i.energy_id,
-          source: i.source,
-          source_name: i.source_name,
-          source_external_id: i.source_external_id,
-          reference: i.reference,
-          portions: i.portions,
-          notes: i.notes,
-        };
-      }),
+    ingredients: mergedParts.map((p) => {
+      const i = lib.ingredients[p.key];
+      const compDef = p.component_id && Array.isArray(template.component_definitions)
+        ? template.component_definitions.find(c => c.id === p.component_id)
+        : null;
+      const household = resolveEgyptianHouseholdMeasure(p.key, p.grams);
+      return {
+        key: p.key,
+        ...(p.component_id ? {component_id:p.component_id} : {}),
+        component_role: resolveComponentRole(i, compDef?.role || null),
+        swappable: isSwappableComponent(i, p.grams),
+        ...(household ? { household_unit_key: household.unitKey, household_unit_count: household.unitCount } : {}),
+        food_id: i.food_id,
+        name: i.label,
+        name_en: i.source_name || i.english || i.key,
+        grams: p.grams,
+        state: i.state,
+        role: i.role,
+        values_per_100g: i.values,
+        carb_id: i.carb_id,
+        energy_id: i.energy_id,
+        source: i.source,
+        source_name: i.source_name,
+        source_external_id: i.source_external_id,
+        reference: i.reference,
+        portions: i.portions,
+        notes: i.notes,
+      };
+    }),
   };
   if (template.component_definitions) {
     result.components = template.component_definitions.map(c=>{
@@ -1299,8 +1335,12 @@ function buildWeek(profile, prefs, lib, startDate, seed, acceptedEnergy, include
           const isAnimalMain = ["chicken", "meat", "fish"].includes(family);
           const isRegionalMenu = Boolean(t.component_definitions && t.dish_family);
           const slotCarbCap = dayTargets.carbs * slot.share;
+          const usedCarbsSoFar = fitOpts.reduceCarbs ? meals.reduce((s, m) => s + Number(m.snapshot.values.carbs || 0), 0) : 0;
+          const glycemicMaxDayCarbs = (dayTargets.energy * 0.475) / 4;
+          const projectedDayCarbs = usedCarbsSoFar + Number(v.carbs || 0);
           const glycemicPenalty = fitOpts.reduceCarbs && v.carbs != null
-            ? Math.max(0, Number(v.carbs) - slotCarbCap * 1.1) / Math.max(10, slotCarbCap) * 2.5
+            ? (Math.max(0, Number(v.carbs) - slotCarbCap * 1.05) / Math.max(10, slotCarbCap) * 4.0) +
+              (projectedDayCarbs > glycemicMaxDayCarbs ? ((projectedDayCarbs - glycemicMaxDayCarbs) / Math.max(10, glycemicMaxDayCarbs) * 18) : 0)
             : 0;
           const renalPenalty = fitOpts.capProtein && v.protein != null
             ? Math.max(0, Number(v.protein) - protein * 1.12) / Math.max(10, protein) * 2.5

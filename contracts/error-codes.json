@@ -2165,6 +2165,15 @@
         "count"
       ],
       "retryable": false
+    },
+    "COMPONENT_SWAP_UNAVAILABLE": {
+      "httpStatus": 400,
+      "message": "Selected ingredient swap is unavailable or incompatible with your meal or dietary constraints.",
+      "params": [
+        "fromKey",
+        "toKey"
+      ],
+      "retryable": false
     }
   }
 }

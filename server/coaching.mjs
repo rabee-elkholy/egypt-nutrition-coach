@@ -10,7 +10,7 @@ import {CLINICAL_CONSTANTS} from '../clinical-constants.mjs';
 import {EXCLUSIONS} from '../planner-exclusions.mjs';
 import {catalog,workoutPlan,workoutSafetyIssues,exerciseAlternatives,muscleRegions,weeklySetTotals,computeWeeklyVolumeBreakdown,compactWorkoutExercise,normalizeHomeEquipment,scheduledSessions,estimatedSessionMinutes,isFriendlyForInjuries} from './workouts.mjs';
 import {recovery,accountRecovery,calorieReview,progression,hasPerformanceDrop,workoutProgressionSummary} from './recovery.mjs';
-import {library,activePlan,foodCommand,replaceMeal,plannedEnergyForDate,dayTotals} from './food.mjs';
+import {library,activePlan,foodCommand,replaceMeal,replaceMealComponent,plannedEnergyForDate,dayTotals} from './food.mjs';
 import {ensureTrainingState,forkWorkout,expectedExercises,sessionCompletion,reconcileSessions} from './training-state.mjs';
 import {volumeReview} from './training-review.mjs';
 import {nutritionEvidenceKey,matchingNutritionDecline} from '../nutrition-decisions.mjs';
@@ -905,6 +905,7 @@ export function command(input,action,p){
  if(action==='confirm_health'){if(s.onboarding?.workoutPrefs?.parqRedFlag===true)throw apiError('PARQ_CLEARANCE_REQUIRED','An explicit PAR-Q red flag cannot be bypassed via confirm_health; obtain physician clearance or switch serviceTrack to nutrition_only.',{status:422});if(!needsHealthConfirmation(s))throw apiError('HEALTH_ALREADY_CONFIRMED','Health readiness has already been confirmed.',{status:400});if(p.healthy!==true||p.injuryFree!==true)throw apiError('HEALTH_CONFIRMATION_REQUIRED','Confirm health readiness clearance before creating or modifying a workout plan.',{status:400});s.onboarding.workoutPrefs.healthConfirmed=true;s.onboarding.workoutPrefs.healthConfirmedAt=isoNow();discardPending(s);return s;}
  if(['food_entry','food_entry_batch','food_entry_update','food_delete','food_complete','food_switch_to_entries'].includes(action))return foodCommand(s,action,p);
  if(action==='replace_meal')return replaceMeal(s,p);
+ if(action==='replace_meal_component')return replaceMealComponent(s,p);
  if(action==='renew_plan'){
   const current=activePlan(s);if(!current)throw apiError('PLAN_NOT_ACTIVE_FOR_TRACK','No active nutrition plan exists for a workouts-only track.',{status:400});
   const earlyRenew=p?.earlyRenew===true;

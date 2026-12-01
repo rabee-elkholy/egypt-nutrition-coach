@@ -585,6 +585,40 @@ paths:
             application/json:
               schema:
                 type: object
+  /v1/meal-component-alternatives:
+    get:
+      operationId: getMealComponentAlternatives
+      summary: Get free, unlimited single-component meal swap alternatives matching culinary pairing rules and clinical constraints
+      parameters:
+        - name: mealId
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: componentKey
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 30
+            default: 12
+      responses:
+        "200":
+          description: Validated single-component swap alternatives with structured English household unit keys
+          content:
+            application/json:
+              schema:
+                type: object
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "404":
+          $ref: "#/components/responses/NotFoundError"
   /v1/exercise-alternatives:
     get:
       operationId: getExerciseAlternatives
@@ -3382,6 +3416,7 @@ components:
             - food
             - food_switch_to_entries
             - replace_meal
+            - replace_meal_component
             - food_favorite
             - recipe_save
             - recipe_delete

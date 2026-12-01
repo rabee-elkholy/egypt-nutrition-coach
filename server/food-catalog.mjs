@@ -8,6 +8,7 @@ import { snapshotTemplate } from '../planner-core.mjs';
 import library from '../data/planning-library.json' with {type:'json'};
 import rawIndex from '../data/index.json' with {type:'json'};
 import egyptCatalog from '../data/egypt_catalog.json' with {type:'json'};
+import egyptianCurated from '../data/egyptian-curated-catalog.json' with {type:'json'};
 import recipeEstimates from '../data/recipe_estimates.json' with {type:'json'};
 import meta from '../data/meta.json' with {type:'json'};
 import { normalize as normalizeAr, nameScore } from '../core.mjs';
@@ -85,6 +86,79 @@ function expandQuerySynonyms(rawQuery) {
   return [...phrases];
 }
 
+const NOISY_USDA_RE = /طري سيرفي|مضاف إليه محلول|من نيوزيلندا|محضر بالماء من مسحوق/u;
+
+function normalizeServingUnitKey(labelAr = '', isLiquid = false) {
+  const s = String(labelAr || '').trim();
+  if (!s) return isLiquid ? 'ml' : 'g';
+  if (/^ملعقة كبيرة|^معلقة كبيرة/.test(s)) return 'tbsp';
+  if (/^ملعقة صغيرة|^معلقة صغيرة/.test(s)) return 'tsp';
+  if (/رغيف بلدي|رغيف سياحي|رغيف عيش|رغيف/.test(s) && !/فينو|كايزر/.test(s)) return 'baladi_loaf';
+  if (/فينو|كايزر/.test(s)) return 'fino_roll';
+  if (/شريحة توست|توست/.test(s)) return 'toast_slice';
+  if (/بياض بيضة/.test(s)) return 'egg_white';
+  if (/بيضة/.test(s)) return 'egg';
+  if (/ساندوتش/.test(s)) return 'sandwich';
+  if (/قرص/.test(s)) return 'taameya_patty';
+  if (/صباع|صابع/.test(s)) return 'kofta_finger';
+  if (/سيخ/.test(s)) return 'skewer';
+  if (/علبة تونة/.test(s)) return 'tuna_can';
+  if (/علبة زبادي يوناني/.test(s)) return 'greek_yogurt_tub';
+  if (/علبة زبادي|علبة/.test(s)) return 'yogurt_tub';
+  if (/مغرفة|كبشة/.test(s)) return 'ladle';
+  if (/بولة شوربة|بولة/.test(s)) return 'bowl';
+  if (/طبق صغير/.test(s)) return 'small_plate';
+  if (/طبق وسط/.test(s)) return 'medium_plate';
+  if (/طبق كبير/.test(s)) return 'large_plate';
+  if (/طبق/.test(s)) return 'medium_plate';
+  if (/كوب|كوباية|فنجان|كنكة|ماج/.test(s)) return 'cup';
+  if (/كانز|زجاجة|عبوة/.test(s)) return 'bottle_can';
+  if (/ورك|فخذ/.test(s)) return 'chicken_thigh';
+  if (/صدر|فيليه/.test(s)) return 'chicken_piece';
+  if (/سمكة/.test(s)) return 'fish_fillet';
+  if (/شريحة/.test(s)) return 'cheese_slice';
+  if (/قطعة|مكعب/.test(s)) return 'piece';
+  if (/حفنة/.test(s)) return 'handful';
+  if (/تمرة|بلحة/.test(s)) return 'date_piece';
+  if (/ثمرة|حبة|عود|قرن/.test(s)) return 'medium_item';
+  if (/ملعقة كبيرة|معلقة كبيرة/.test(s)) return 'tbsp';
+  if (/ملعقة صغيرة|معلقة صغيرة/.test(s)) return 'tsp';
+  if (/نصف حصة/.test(s)) return 'half_serving';
+  return isLiquid ? 'cup' : 'serving';
+}
+
+function inferLegacyConsumerCategories(item, planIng) {
+  const cats = new Set(Array.isArray(item.categories) ? item.categories : []);
+  if (item.beverage) cats.add('beverages');
+  if (planIng?.role === 'protein') cats.add('protein');
+  if (planIng?.role === 'carb') cats.add('carbs');
+  if (planIng?.role === 'veg') cats.add('vegetables');
+  if (planIng?.role === 'fruit') cats.add('fruits');
+  if (planIng?.role === 'dairy') cats.add('breakfast');
+  if (planIng?.role === 'fat') cats.add('fats');
+  const name = `${item.name || ''} ${item.english || ''}`.toLowerCase();
+  if (/فول|طعمية|فلافل|بيض|جبنة|جبن|زبادي|لبن|شوفان|egg|cheese|yogurt|fava|oat/.test(name)) cats.add('breakfast');
+  if (/فراخ|دجاج|لحم|لحمة|سمك|تونة|جمبري|كبدة|كفتة|رومي|سلمون|chicken|beef|fish|tuna|shrimp|turkey|salmon/.test(name)) cats.add('protein');
+  if (/رز|أرز|مكرونة|عيش|خبز|توست|بطاطس|بطاطا|فريك|rice|pasta|bread|potato|bread/.test(name)) cats.add('carbs');
+  if (/كشري|محشي|ملوخية|مسقعة|فتة|طاجن|بشاميل|كفتة|شاورما|فطير|حواوشي|koshary|mahshi|molokhia/.test(name)) cats.add('dishes');
+  if (/مكسرات|لوز|فول سوداني|فشار|ترمس|شوكولاتة|بسكويت|كنافة|بسبوسة|nuts|snack|chocolate/.test(name)) cats.add('snacks');
+  return [...cats];
+}
+
+function buildSearchPairs(searchNames) {
+  return searchNames.map(n => {
+    const norm = normalizeAr(n);
+    const baseWords = norm.split(' ');
+    const words = new Set(baseWords);
+    for (const w of baseWords) {
+      for (const prefix of ['بال', 'وال', 'لل', 'ال']) {
+        if (w.startsWith(prefix) && w.length - prefix.length >= 2) words.add(w.slice(prefix.length));
+      }
+    }
+    return { raw: n, norm, baseWords, words };
+  });
+}
+
 // Lazily build unified catalog index on first food-catalog request to stay well within Cloudflare Worker startup CPU limits.
 let _catalogCache = null;
 function ensureCatalogIndex() {
@@ -108,7 +182,76 @@ function ensureCatalogIndex() {
 
   const estimateById = new Map(recipeEstimates.map(e => [e.id, e]));
 
-  const items = rawIndex.map(item => {
+  const curatedItems = [
+    ...(egyptianCurated.buildingBlocks || []),
+    ...(egyptianCurated.iconicDishes || [])
+  ].map(entry => {
+    const searchNames = [...new Set([entry.name_ar, entry.name_en, ...(entry.aliases || [])].filter(Boolean))];
+    const cats = new Set([entry.category].filter(Boolean));
+    if (entry.beverage) cats.add('beverages');
+    if ((entry.meal_slots || []).includes('breakfast') && !entry.beverage) cats.add('breakfast');
+    if (entry.role === 'protein') cats.add('protein');
+    if (entry.role === 'carb') cats.add('carbs');
+    if (entry.role === 'veg_side') cats.add('vegetables');
+    if (entry.role === 'one_pot_dish') cats.add(entry.category === 'desserts' ? 'desserts' : 'dishes');
+    const portions = (entry.portions || []).map((p, idx) => ({
+      id: `${entry.id}_p${idx}`,
+      label: normalizeServingUnitKey(p.label_ar, entry.beverage),
+      unitKey: normalizeServingUnitKey(p.label_ar, entry.beverage),
+      grams: Number(p.grams),
+      unit: p.unit || (entry.beverage ? 'ml' : 'g')
+    }));
+    const v = entry.values || {};
+    return {
+      id: entry.id,
+      key: entry.id,
+      planningKey: null,
+      name: entry.name_ar,
+      name_ar: entry.name_ar,
+      name_en: entry.name_en || null,
+      aliases: searchNames,
+      status: 'approved',
+      reviewStatus: 'Approved',
+      qualityTier: 'CuraFit Egyptian Reference',
+      approvedForPlanning: false,
+      isApproximate: false,
+      kind: entry.beverage ? 'beverage' : (entry.role === 'one_pot_dish' ? 'recipe' : 'food'),
+      beverage: Boolean(entry.beverage),
+      state: entry.state || 'ready_to_eat',
+      categories: [...cats],
+      region: 'EG',
+      source: 'curafit-egypt-v2',
+      sourceMeta: {
+        id: 'curafit-egypt-v2',
+        title: 'CuraFit Egyptian Cuisine & Nutrition Reference',
+        region: 'EG',
+        license: 'CuraFit Reference'
+      },
+      basis: entry.basis || (entry.beverage ? '100ml' : '100g'),
+      basis_label: entry.basis || (entry.beverage ? '100ml' : '100g'),
+      quantity_basis: { amount: 100, unit: entry.beverage ? 'ml' : 'g', grams_available: true },
+      volume_evidence: null,
+      portion_units: portions.map(p => p.unitKey),
+      portions,
+      servingGrams: Number(entry.default_portion?.grams || 100),
+      servingUnitKey: normalizeServingUnitKey(entry.default_portion?.label_ar, entry.beverage),
+      values: {
+        energy: v.energy != null ? String(v.energy) : '0',
+        protein: v.protein != null ? String(v.protein) : '0',
+        fat: v.fat != null ? String(v.fat) : '0',
+        carbs: v.carbs != null ? String(v.carbs) : '0',
+        fiber: v.fiber != null ? String(v.fiber) : null,
+        saturated: null,
+        sodium: null,
+        sugars: null
+      },
+      _curated: true,
+      _noisyUsda: false,
+      _searchPairs: buildSearchPairs(searchNames)
+    };
+  });
+
+  const legacyItems = rawIndex.map(item => {
     const planIng = planningByFoodId.get(item.id);
     const egEntry = egyptByFoodId.get(item.id);
     const estModel = estimateById.get(item.id);
@@ -136,12 +279,14 @@ function ensureCatalogIndex() {
       ...(egEntry ? [egEntry.name_ar, egEntry.name_en, ...(egEntry.aliases || [])] : []),
       ...(estModel ? [estModel.name_ar, ...(estModel.aliases || [])] : [])
     ].filter(Boolean))];
+    const displayName = planIng?.label || item.name_presentation?.display_name || item.name;
+    const isNoisyUsda = !planIng && !egEntry && NOISY_USDA_RE.test(displayName || '');
 
     return {
       id: item.id,
       key: planIng?.key || item.id,
       planningKey: planIng?.key || null,
-      name: planIng?.label || item.name_presentation?.display_name || item.name,
+      name: displayName,
       name_ar: planIng?.label || egEntry?.name_ar || item.name_presentation?.display_name || item.name,
       name_en: item.english || egEntry?.name_en || item.name_presentation?.source_title || null,
       aliases: searchNames,
@@ -153,7 +298,7 @@ function ensureCatalogIndex() {
       kind: item.kind,
       beverage: Boolean(item.beverage),
       state: item.state,
-      categories: item.categories || [],
+      categories: inferLegacyConsumerCategories(item, planIng),
       region: egEntry ? 'EG' : (meta.sources?.[item.source]?.region || 'US'),
       source: item.source,
       sourceMeta: meta.sources?.[item.source] ? {
@@ -169,19 +314,13 @@ function ensureCatalogIndex() {
       portion_units: item.portion_units || [],
       portions: planIng?.portions || [],
       values,
-      _searchPairs: searchNames.map(n => {
-        const norm = normalizeAr(n);
-        const baseWords = norm.split(" ");
-        const words = new Set(baseWords);
-        for (const w of baseWords) {
-          for (const prefix of ["بال", "وال", "لل", "ال"]) {
-            if (w.startsWith(prefix) && w.length - prefix.length >= 2) words.add(w.slice(prefix.length));
-          }
-        }
-        return { raw: n, norm, baseWords, words };
-      })
+      _curated: false,
+      _noisyUsda: isNoisyUsda,
+      _searchPairs: buildSearchPairs(searchNames)
     };
   });
+
+  const items = [...curatedItems, ...legacyItems];
 
   // Regional entries share the planner's component calculations and stable IDs.
   for (const recipe of REGIONAL_RECIPES) {
@@ -191,20 +330,34 @@ function ensureCatalogIndex() {
     const names = [recipe.name, recipe.id.split('-').slice(2).join(' ')];
     items.push({id:recipe.id,key:recipe.id,planningKey:null,name:recipe.name,name_ar:recipe.name,name_en:null,
       aliases:names,status:'estimated',reviewStatus:'Pending Review',qualityTier:'Editorial Regional Serving Estimate',modelKind:recipe.model_kind,
-      approvedForPlanning:false,isApproximate:true,kind:'recipe',beverage:false,state:'ready_to_eat',categories:['regional_recipe'],
+      approvedForPlanning:false,isApproximate:true,kind:'recipe',beverage:false,state:'ready_to_eat',categories:['regional_recipe','dishes'],
       region:recipe.country || 'MENA',regions:recipe.regions,source:'regional-serving-models-v1',
       sourceMeta:{title:recipe.source_scope,url:recipe.source_url},
-      basis:'100g',basis_label:'لكل 100 جم من نموذج الحصة',quantity_basis:{amount:100,unit:'g',grams_available:true},
+      basis:'100g',basis_label:'100g',quantity_basis:{amount:100,unit:'g',grams_available:true},
       portion_units:[],portions:[],values,ingredients:snapshot.ingredients,notes:recipe.notes,servingGrams:grams,
+      _curated:false,_noisyUsda:false,
       _searchPairs:names.map(raw=>{const norm=normalizeAr(raw),baseWords=norm.split(' ');return {raw,norm,baseWords,words:new Set(baseWords)};})});
+  }
+
+  // Deduplicated consumer search pool: keep curated Egyptian items first, drop duplicate Arabic names & zero-kcal non-beverage noise.
+  const seenSearchNames = new Set();
+  const searchItems = [];
+  for (const c of items) {
+    if (c.source === 'regional-serving-models-v1' && c.modelKind === 'meal_combination') continue;
+    const kcal = Number(c.values?.energy ?? 0);
+    if (!c._curated && !c.planningKey && !c.beverage && (!Number.isFinite(kcal) || kcal <= 0)) continue;
+    const normName = normalizeAr(c.name_ar || c.name || '');
+    if (normName && seenSearchNames.has(normName) && !c.planningKey) continue;
+    if (normName) seenSearchNames.add(normName);
+    searchItems.push(c);
   }
 
   const byId = new Map();
   for (const c of items) {
-    byId.set(c.id, c);
-    if (c.planningKey) byId.set(c.planningKey, c);
+    if (!byId.has(c.id)) byId.set(c.id, c);
+    if (c.planningKey && !byId.has(c.planningKey)) byId.set(c.planningKey, c);
   }
-  _catalogCache = { items, byId, egyptByFoodId, estimateById };
+  _catalogCache = { items, searchItems, byId, egyptByFoodId, estimateById };
   return _catalogCache;
 }
 
@@ -265,7 +418,8 @@ function fastPrecomputedScore(pair, qNorm, qTokens) {
 
 function strictItemMatchScore(item, rawQuery, expandedTokenized) {
   if (!rawQuery) {
-    return (item.planningKey ? 500 : 0) + (item.region === 'EG' ? 100 : 0) + (item.status === 'approved' ? 50 : 0);
+    const base = (item._curated ? 1200 : 0) + (item.planningKey ? 500 : 0) + (item.region === 'EG' ? 100 : 0) + (item.status === 'approved' ? 50 : 0);
+    return item._noisyUsda ? Math.max(1, base - 250) : Math.max(1, base);
   }
   const primary = expandedTokenized[0];
   let best = 0;
@@ -282,8 +436,10 @@ function strictItemMatchScore(item, rawQuery, expandedTokenized) {
     }
   }
   if (best <= 0) return 0;
+  if (item._curated) best += 45;
   if (item.planningKey) best += 20;
   if (item.region === 'EG') best += 15;
+  if (item._noisyUsda) best = Math.max(1, best - 200);
   return best;
 }
 
@@ -305,7 +461,8 @@ export function searchFoodCatalog(options = {}) {
     weight: idx === 0 ? 1 : (phrase.split(' ').length >= qWordCount ? 0.96 : 0.75)
   }));
 
-  let pool = ensureCatalogIndex().items;
+  const cache = ensureCatalogIndex();
+  let pool = scope === 'planning' ? cache.items : cache.searchItems;
   if (scope === 'planning') {
     pool = pool.filter(x => x.planningKey != null || x.source === 'regional-serving-models-v1');
   } else if (scope === 'beverages' || kindFilter === 'beverage') {
@@ -365,6 +522,10 @@ export function searchFoodCatalog(options = {}) {
     basis: item.basis,
     basis_label: item.basis_label,
     portion_units: item.portion_units,
+    ...(item.portions?.length ? { portions: item.portions } : {}),
+    ...(item.servingGrams != null ? { servingGrams: item.servingGrams } : {}),
+    ...(item.servingUnitKey ? { servingUnitKey: item.servingUnitKey } : {}),
+    ...(item.categories?.length ? { categories: item.categories } : {}),
     values: item.values,
     source: item.source,
     sourceMeta: item.sourceMeta

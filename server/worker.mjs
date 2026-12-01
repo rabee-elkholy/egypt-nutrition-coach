@@ -27,7 +27,7 @@ import {parseMealCapture,consultSpecialistTeam,listConsultationHistory} from './
 import {analyzeProgressPhotoDiff,listPhotoAnalyses,deletePhotoAnalysis} from './photo-analysis.mjs';
 
 import {loadAccount,saveAccount,deriveSyncDeltas,canonicalCommandDigest,exportFullAccountData,deleteFullAccountData,backfillAccountToNormalizedTables,sha256Hex} from './store.mjs';
-import {mealAlternatives,dayTotals} from './food.mjs';
+import {mealAlternatives,mealComponentAlternatives,dayTotals,enrichNutritionPlan} from './food.mjs';
 import {searchFoodCatalog,getFoodCatalogItem,getFoodCatalogManifest,calculatePreparedBeverageOrRecipe} from './food-catalog.mjs';
 import {authenticateRequest,checkRateLimit} from './auth.mjs';
 import {refreshUserSession,logoutUserSession,revokeRefreshTokensForSession} from './native-auth.mjs';
@@ -261,7 +261,7 @@ export default {async fetch(request,env){
     'referrals','travel_session_override','open_workout_session','muscle_heatmap',
     'visual_photo_diff','command_batch','client_generated_ids',
     'anatomy_2d_explorer','custom_workout_plan_builder','custom_meal_plan_builder','catalog_bundle_metadata',
-    'movekit_voice_coaching_cues','active_recovery_composer','direct_indirect_volume'
+    'movekit_voice_coaching_cues','active_recovery_composer','direct_indirect_volume','modular_component_swaps'
    ],
    deferredFeatures:[],
    catalogBundle:{
@@ -1106,6 +1106,12 @@ export default {async fetch(request,env){
    if(url.pathname==='/v1/notifications/preferences')return json({preferredWorkoutTime:null,...(s.notificationPreferences||{})},200,{},reqId);
    if(url.pathname==='/v1/entitlements')return json(await resolveEntitlements(env.DB,s,user,currDate,env),200,{},reqId);
    if(url.pathname==='/v1/meal-alternatives')return json({items:mealAlternatives(s,url.searchParams.get('mealId'))},200,{},reqId);
+   if(url.pathname==='/v1/meal-component-alternatives'){
+    const mealId=url.searchParams.get('mealId');
+    const componentKey=url.searchParams.get('componentKey')||url.searchParams.get('key');
+    const limit=url.searchParams.get('limit')==null?12:integer(url.searchParams.get('limit'),1,30,'limit');
+    return json(mealComponentAlternatives(s,mealId,componentKey,limit),200,{},reqId);
+   }
    if(url.pathname==='/v1/exercise-alternatives')return json({items:exerciseAlternatives(s,url.searchParams.get('dayIndex'),url.searchParams.get('exerciseId')).map(enrichExercise)},200,{},reqId);
    if(url.pathname==='/v1/plans')return json({items:s.planRefs||[]},200,{},reqId);
    if(url.pathname.startsWith('/v1/plans/')){
@@ -1127,6 +1133,7 @@ export default {async fetch(request,env){
      const daysScope=url.searchParams.get('days')||'all';
      return json(getPlanGroceryList(s,plan,daysScope,currDate,{preview:isPreview}),200,{},reqId);
     }
+    plan=enrichNutritionPlan(plan);
     if(dayMatch){
      const day=plan.days.find(d=>d.date===dayMatch[2]);
      return day?json({planId:plan.id,targets:day.targets||plan.targets,day},200,{},reqId):errorJson('Specified calendar day not found in nutrition plan.',404,reqId,{code:'PLAN_DAY_NOT_FOUND'});

@@ -1,0 +1,259 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import library from '../data/planning-library.json' with { type: 'json' };
+import { makeWeek, snapshotTemplate } from '../planner-core.mjs';
+import { resolveEgyptianHouseholdMeasure } from '../planner-household.mjs';
+import { hasCulinaryAntiPattern } from '../egyptian-component-swaps.mjs';
+import { command, empty } from '../server/coaching.mjs';
+import { mealComponentAlternatives, enrichNutritionPlan } from '../server/food.mjs';
+import { searchFoodCatalog, getFoodCatalogItem } from '../server/food-catalog.mjs';
+
+test('Egyptian weekly plan eliminates blind Cartesian Frankenstein meals and attaches modular household metadata', () => {
+  const profile = {
+    age: 29,
+    sex: 'male',
+    weight: 82,
+    height: 178,
+    activity: 'moderate',
+    goal: 'lose',
+    goalPace: 'moderate',
+    region: 'egypt'
+  };
+  const prefs = {
+    budget: 'medium',
+    diet: 'balanced',
+    region: 'egypt',
+    meals: 4,
+    proteins: ['legumes', 'eggs', 'dairy', 'chicken', 'fish', 'meat', 'nuts'],
+    excludedKeys: [],
+    excludedGroups: []
+  };
+
+  const plan = makeWeek(profile, prefs, library, '2026-12-01', 'egypt-modular-seed');
+  assert.ok(plan.days.length === 7, 'should generate 7 plan days');
+
+  let checkedMeals = 0;
+  let swappableIngredients = 0;
+  let householdTagged = 0;
+
+  for (const day of plan.days) {
+    for (const meal of day.meals) {
+      checkedMeals++;
+      const keys = (meal.snapshot?.ingredients || []).map(i => i.key);
+      assert.equal(
+        hasCulinaryAntiPattern(keys),
+        false,
+        `Meal "${meal.snapshot?.name}" (${keys.join(', ')}) violated an Egyptian culinary anti-pattern`
+      );
+      assert.notEqual(
+        meal.snapshot?.model_kind,
+        'meal_combination',
+        `Meal "${meal.snapshot?.name}" should not use retired Cartesian meal_combination`
+      );
+      for (const ing of meal.snapshot?.ingredients || []) {
+        assert.ok(ing.component_role, `ingredient ${ing.key} should carry component_role`);
+        assert.equal(typeof ing.swappable, 'boolean', `ingredient ${ing.key} should carry boolean swappable`);
+        if (ing.swappable) swappableIngredients++;
+        if (ing.household_unit_key && ing.household_unit_count > 0) householdTagged++;
+      }
+    }
+  }
+
+  assert.ok(checkedMeals >= 20, 'should inspect generated meals');
+  assert.ok(swappableIngredients >= 15, 'plan should expose swappable meal components');
+  assert.ok(householdTagged >= 15, 'plan should expose structured English household unit keys');
+});
+
+test('GET /v1/meal-component-alternatives and replace_meal_component swap one component cleanly and unlimitedly', () => {
+  let state = empty();
+  state = command(state, 'generate', {
+    name: 'Rabee',
+    age: 30,
+    sex: 'male',
+    weight: 80,
+    height: 176,
+    activity: 'moderate',
+    goal: 'lose',
+    budget: 'medium',
+    dietType: 'balanced',
+    region: 'egypt',
+    serviceTrack: 'nutrition_only',
+    timezone: 'Africa/Cairo'
+  });
+
+  const activePlan = state.plans.find(p => p.id === state.active_plan_id);
+  assert.ok(activePlan, 'active plan should exist');
+
+  // Find a future/today meal with a swappable protein or carb component
+  const targetDay = activePlan.days[activePlan.days.length - 1];
+  let chosenMeal = null;
+  let chosenIng = null;
+  for (const meal of targetDay.meals) {
+    const swappable = (meal.snapshot?.ingredients || []).find(
+      i => i.swappable && (i.component_role === 'protein' || i.component_role === 'carb')
+    );
+    if (swappable) {
+      chosenMeal = meal;
+      chosenIng = swappable;
+      break;
+    }
+  }
+  assert.ok(chosenMeal && chosenIng, 'should find a meal with a swappable protein or carb component');
+
+  const altRes = mealComponentAlternatives(state, chosenMeal.id, chosenIng.key, 12);
+  assert.equal(altRes.freeUnlimited, true, 'component swaps must be free and unlimited');
+  assert.equal(altRes.fromKey, chosenIng.key);
+  assert.ok(altRes.items.length > 0, 'should return culturally compatible component alternatives');
+  assert.equal(altRes.items[0].snapshot, undefined, 'GET response must omit heavy nested snapshot');
+  assert.ok(altRes.items[0].grams >= 15, 'alternative grams must be positive and practical');
+  assert.ok(altRes.items[0].householdUnitKey, 'alternative should include structured English householdUnitKey');
+
+  const firstAlt = altRes.items[0];
+  const prevPlanId = state.active_plan_id;
+  const swapped = command(state, 'replace_meal_component', {
+    mealId: chosenMeal.id,
+    fromKey: chosenIng.key,
+    toKey: firstAlt.toKey
+  });
+
+  assert.notEqual(swapped.active_plan_id, prevPlanId, 'plan should fork to a new immutable plan ID');
+  const nextPlan = swapped.plans.find(p => p.id === swapped.active_plan_id);
+  const updatedDay = nextPlan.days.find(d => d.date === targetDay.date);
+  const updatedMeal = updatedDay.meals.find(m => m.id === chosenMeal.id);
+  assert.ok(
+    updatedMeal.snapshot.ingredients.some(i => i.key === firstAlt.toKey),
+    'swapped meal must contain the chosen replacement component'
+  );
+  assert.equal(
+    hasCulinaryAntiPattern(updatedMeal.snapshot.ingredients.map(i => i.key)),
+    false,
+    'swapped meal must never introduce a culinary anti-pattern'
+  );
+
+  // Swap again immediately to confirm multiple sequential swaps succeed without quota errors
+  const secondAlts = mealComponentAlternatives(swapped, chosenMeal.id, firstAlt.toKey, 12);
+  assert.ok(secondAlts.items.length > 0);
+  const secondPlanId = swapped.active_plan_id;
+  const swappedTwice = command(swapped, 'replace_meal_component', {
+    mealId: chosenMeal.id,
+    fromKey: firstAlt.toKey,
+    toKey: secondAlts.items[0].toKey
+  });
+  assert.notEqual(swappedTwice.active_plan_id, secondPlanId);
+});
+
+test('Egyptian food catalog promotes curated Egyptian foods, eliminates duplicates, and preserves non-zero macros', () => {
+  const browse = searchFoodCatalog({ q: '', limit: 20 });
+  assert.ok(browse.items.length >= 20);
+  assert.equal(browse.items[0].source, 'curafit-egypt-v2', 'empty browse should lead with curated Egyptian staples');
+  assert.ok(Number(browse.items[0].values.energy) > 0, 'top browsed staple must have non-zero kcal');
+
+  const seenAr = new Set();
+  for (const item of browse.items) {
+    assert.equal(seenAr.has(item.name_ar), false, `duplicate Arabic food name found in browse: ${item.name_ar}`);
+    seenAr.add(item.name_ar);
+  }
+
+  const dishes = searchFoodCatalog({ q: '', category: 'dishes', limit: 20 });
+  assert.ok(dishes.items.some(i => i.name_ar.includes('كشري') || i.name_ar.includes('ملوخية') || i.name_ar.includes('محشي')));
+
+  const foul = searchFoodCatalog({ q: 'فول', limit: 10 });
+  assert.ok(foul.items.length > 0);
+  assert.ok(Number(foul.items[0].values.energy) > 0);
+  assert.ok(Number(foul.items[0].values.protein) > 0);
+
+  const detail = getFoodCatalogItem('eg_bb_foul_medames_plain');
+  assert.ok(detail, 'curated Egyptian item should be retrievable by ID');
+  assert.ok(Array.isArray(detail.portions) && detail.portions.length > 0, 'curated item should expose household portions');
+});
+
+test('Cooking-prep oils deduplicate cleanly, main proteins like liver stay swappable, and legacy plans backfill on read', () => {
+  const snap = snapshotTemplate(
+    { id: 'test-turkey-olive', name: 'صدور رومي مشوية مع بطاطس وسلطة', budget_tier: 'medium', regions: ['egypt'] },
+    [
+      { key: 'turkey', grams: 160 },
+      { key: 'olive', grams: 7 },
+      { key: 'potato', grams: 300 },
+      { key: 'olive', grams: 7 },
+      { key: 'tomato', grams: 112 }
+    ],
+    library
+  );
+  const olives = snap.ingredients.filter(i => i.key === 'olive');
+  assert.equal(olives.length, 1, 'duplicate olive oil rows must merge into one cooking_prep item');
+  assert.equal(Number(olives[0].grams), 14, 'merged olive oil must preserve exact summed grams');
+  assert.equal(olives[0].component_role, 'cooking_prep');
+  assert.equal(olives[0].swappable, false);
+
+  const liverSnap = snapshotTemplate(
+    { id: 'egypt-liver-potato', name: 'بطاطس بالكبدة والبصل', budget_tier: 'medium', regions: ['egypt'] },
+    [
+      { key: 'potato', grams: 220 },
+      { key: 'liver', grams: 140 },
+      { key: 'onion', grams: 53 },
+      { key: 'pepper', grams: 60 },
+      { key: 'sunfloweroil', grams: 9 }
+    ],
+    library
+  );
+  const liverIng = liverSnap.ingredients.find(i => i.key === 'liver');
+  assert.equal(liverIng?.component_role, 'protein');
+  assert.equal(liverIng?.swappable, true, 'main protein liver must remain swappable');
+  const onionIng = liverSnap.ingredients.find(i => i.key === 'onion');
+  const oilIng = liverSnap.ingredients.find(i => i.key === 'sunfloweroil');
+  assert.equal(onionIng?.component_role, 'cooking_prep');
+  assert.equal(oilIng?.component_role, 'cooking_prep');
+  assert.equal(onionIng?.swappable, false);
+  assert.equal(oilIng?.swappable, false);
+
+  const legacyPlan = {
+    id: 'plan-legacy-1',
+    days: [
+      {
+        date: '2026-12-01',
+        meals: [
+          {
+            id: 'meal-legacy-b1',
+            slot: 'breakfast',
+            snapshot: {
+              name: 'جبنة قريش مع خبز قمح كامل وطماطم',
+              values: { energy: '518', protein: '39', carbs: '69', fat: '11' },
+              ingredients: [
+                { key: 'cottage', name: 'جبنة قريش / كوتج قليلة الدسم', grams: '226' },
+                { key: 'olive', name: 'زيت زيتون', grams: '7' },
+                { key: 'olive', name: 'زيت زيتون', grams: '7' }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  };
+  const enriched = enrichNutritionPlan(legacyPlan);
+  const enrichedIngs = enriched.days[0].meals[0].snapshot.ingredients;
+  const cottage = enrichedIngs.find(i => i.key === 'cottage');
+  const enrichedOlives = enrichedIngs.filter(i => i.key === 'olive');
+  assert.equal(cottage?.component_role, 'protein');
+  assert.equal(cottage?.swappable, true, 'legacy cottage cheese must become swappable on read');
+  assert.ok(cottage?.household_unit_key && cottage?.household_unit_count > 0, 'legacy cottage must receive household unit');
+  assert.equal(enrichedOlives.length, 1);
+  assert.equal(Number(enrichedOlives[0].grams), 14);
+  assert.equal(enrichedOlives[0].component_role, 'cooking_prep');
+
+  // Household counts must snap to clean whole or half increments (never 1.25 or 1.3)
+  const bread115 = resolveEgyptianHouseholdMeasure('bread', 115); // 115 / 90 = 1.277 -> 1.5
+  assert.equal(bread115?.unitCount, 1.5, '1.28 baladi loaves should round to clean 1.5');
+  const bread105 = resolveEgyptianHouseholdMeasure('bread', 105); // 105 / 90 = 1.166 -> 1.0
+  assert.equal(bread105?.unitCount, 1, '1.17 baladi loaves should round to clean 1');
+  const bread65 = resolveEgyptianHouseholdMeasure('bread', 65); // 65 / 90 = 0.722 -> 0.5
+  assert.equal(bread65?.unitCount, 0.5, '0.72 baladi loaves should round to clean 0.5');
+  for (const ing of snap.ingredients) {
+    if (ing.household_unit_count != null) {
+      assert.equal(
+        Math.round(ing.household_unit_count * 2),
+        ing.household_unit_count * 2,
+        `household_unit_count (${ing.household_unit_count}) for ${ing.key} must be a whole or half increment`
+      );
+    }
+  }
+});

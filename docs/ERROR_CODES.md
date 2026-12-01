@@ -361,3 +361,4 @@ Generated automatically from [`contracts/error-codes.json`](../contracts/error-c
 | `CUSTOM_MEAL_INVALID` | `400` | No | `slot` | Custom meal plan slots or item selections are invalid. |
 | `CUSTOM_MEAL_CLINICAL_BLOCKED` | `422` | No | `count` | One or more chosen foods conflict with your declared medical conditions or allergies and must be replaced before saving. |
 | `CUSTOM_MEAL_PLAN_INFEASIBLE` | `422` | No | `count` | Your selected dishes do not meet minimum safe calorie, protein, or sodium limits. Enable gap fill or add balanced dishes. |
+| `COMPONENT_SWAP_UNAVAILABLE` | `400` | No | `fromKey`, `toKey` | Selected ingredient swap is unavailable or incompatible with your meal or dietary constraints. |
