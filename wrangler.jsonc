@@ -56,9 +56,9 @@
         "LATEST_ANDROID_VERSION": "1.0.0",
         "LATEST_IOS_VERSION": "1.0.0",
         "CATALOG_PUBLIC_BASE_URL": "https://pub-2c247a5ddc9243d291db0b2dfa9d79c9.r2.dev",
-        "CATALOG_SQLITE_BUNDLE_URL": "https://pub-2c247a5ddc9243d291db0b2dfa9d79c9.r2.dev/v1/bundles/catalog-v2.sqlite.gz",
-        "CATALOG_SQLITE_BUNDLE_SHA256": "b708b8422cc1b19182f0de279307ff41c43c11d7c7c07a9d20f9aee95f1d48ae",
-        "CATALOG_SQLITE_BUNDLE_SIZE_BYTES": "940986"
+        "CATALOG_SQLITE_BUNDLE_URL": "https://pub-2c247a5ddc9243d291db0b2dfa9d79c9.r2.dev/v1/bundles/catalog-v3.sqlite.gz",
+        "CATALOG_SQLITE_BUNDLE_SHA256": "976d360297c6aa8957f1666a97e1e968378761b5e8462488eb27ab152a9d507c",
+        "CATALOG_SQLITE_BUNDLE_SIZE_BYTES": "985267"
       },
       "r2_buckets": [
         {

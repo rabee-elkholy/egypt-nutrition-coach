@@ -430,7 +430,7 @@ paths:
   /v1/plans/{id}:
     get:
       operationId: getNutritionPlan
-      summary: Get full owned nutrition plan by ID
+      summary: Get full owned nutrition plan by ID with enriched meal portions, household units, and component swap metadata
       parameters:
         - name: id
           in: path
@@ -439,17 +439,17 @@ paths:
             type: string
       responses:
         "200":
-          description: Full nutrition plan
+          description: Full nutrition plan with oil-free portion summaries (portionSummary, portionSummaryAr) and structured ingredient swap metadata (component_role, swappable, household_unit_key, household_unit_count)
           content:
             application/json:
               schema:
-                type: object
+                $ref: "#/components/schemas/EnrichedNutritionPlanResponse"
         "404":
           $ref: "#/components/responses/NotFoundError"
   /v1/plans/{id}/days/{date}:
     get:
       operationId: getNutritionPlanDay
-      summary: Lazy-load a single day's meals and summary from an owned nutrition plan
+      summary: Lazy-load a single day's enriched meals and summary from an owned nutrition plan
       parameters:
         - name: id
           in: path
@@ -464,11 +464,11 @@ paths:
             format: date
       responses:
         "200":
-          description: Single day nutrition plan detail
+          description: Single day nutrition plan detail with enriched meal portions and component swap metadata
           content:
             application/json:
               schema:
-                type: object
+                $ref: "#/components/schemas/EnrichedNutritionPlanDayResponse"
         "404":
           $ref: "#/components/responses/NotFoundError"
   /v1/workout-plans:
@@ -3931,3 +3931,97 @@ components:
           type: string
         user:
           $ref: "#/components/schemas/AuthUser"
+    PlannedMealIngredient:
+      type: object
+      properties:
+        key:
+          type: string
+        name:
+          type: string
+        name_en:
+          type:
+            - string
+            - "null"
+        grams:
+          type:
+            - number
+            - string
+            - "null"
+        component_role:
+          type: string
+          description: Canonical culinary/nutrition component role (e.g. protein, carb, veg_side, fat, dairy, cooking_prep, dish)
+        swappable:
+          type: boolean
+          description: True when the ingredient supports free unlimited single-component swaps via GET /v1/meal-component-alternatives and replace_meal_component
+        household_unit_key:
+          type:
+            - string
+            - "null"
+          description: Structured English household measure key (e.g. piece, cup, tbsp, slice, ladle, handful, loaf) localized client-side
+        household_unit_count:
+          type:
+            - number
+            - "null"
+          description: Half-step rounded household measure count corresponding to grams
+    EnrichedPlannedMealItem:
+      type: object
+      properties:
+        id:
+          type: string
+        slot:
+          type: string
+          enum:
+            - breakfast
+            - lunch
+            - dinner
+            - snack
+        displaySlot:
+          type:
+            - string
+            - "null"
+        portionSummary:
+          type:
+            - string
+            - "null"
+          description: Server-built clean English portion summary excluding cooking_prep items
+        portionSummaryAr:
+          type:
+            - string
+            - "null"
+          description: Server-built clean Arabic portion summary excluding cooking_prep items
+        snapshot:
+          type: object
+          properties:
+            name:
+              type: string
+            template_id:
+              type: string
+            ingredients:
+              type: array
+              items:
+                $ref: "#/components/schemas/PlannedMealIngredient"
+    EnrichedNutritionPlanDayResponse:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        meals:
+          type: array
+          items:
+            $ref: "#/components/schemas/EnrichedPlannedMealItem"
+    EnrichedNutritionPlanResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+        days:
+          type: array
+          items:
+            $ref: "#/components/schemas/EnrichedNutritionPlanDayResponse"

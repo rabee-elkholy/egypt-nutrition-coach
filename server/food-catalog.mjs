@@ -18,7 +18,7 @@ import { apiError } from '../coaching-error.mjs';
 import { sanitizeFoodDisplayName } from '../egyptian-component-swaps.mjs';
 
 // Extended Egyptian Arabic / Gulf / Transliteration synonym & colloquial dictionary
-const EGYPTIAN_SYNONYMS = {
+export const EGYPTIAN_SYNONYMS = {
   'فول': ['فول مدمس', 'fava', 'broad beans', 'ful', 'foul'],
   'فول مدمس': ['فول مسلوق', 'فول مطبوخ', 'fava'],
   'طعميه': ['فلافل', 'taameya', 'tameya', 'falafel'],

@@ -2,10 +2,10 @@
 /**
  * Versioned Offline SQLite + FTS5 Reference Catalog Packager (KAN-127)
  *
- * Packages CuraFit's complete bilingual food catalog (3,291 foods & recipes),
+ * Packages CuraFit's complete bilingual food catalog (curated Egyptian + reference foods),
  * 100%-video-backed MoveKit exercise catalog (588 exercises), and 14-region
  * 2D anatomy metadata into a compact gzipped SQLite FTS5 database
- * (`catalog-v1.sqlite.gz`) for Cloudflare R2 public CDN distribution.
+ * (`catalog-v3.sqlite.gz`) for Cloudflare R2 public CDN distribution.
  *
  * Uses Node 24's built-in `node:sqlite` (`DatabaseSync`) with zero native dependencies.
  */
@@ -21,10 +21,11 @@ const DEFAULT_OUT_DIR = fs.existsSync('E:\\Workouts videos')
   ? 'E:\\Workouts videos\\r2-optimized-catalog\\bundles'
   : path.join(DIST_ROOT, 'build-artifacts', 'bundles');
 const OUTPUT_DIR = process.env.CATALOG_BUNDLE_OUT_DIR || DEFAULT_OUT_DIR;
-const BUNDLE_FILENAME = 'catalog-v2.sqlite.gz';
+const BUNDLE_FILENAME = 'catalog-v3.sqlite.gz';
 
 import { enrichExercise, enrichMuscleCatalog } from '../server/workouts-insights.mjs';
 import { catalog, primaryRegions, muscleRegions } from '../server/workouts.mjs';
+import { EGYPTIAN_SYNONYMS } from '../server/food-catalog.mjs';
 import { normalize as normalizeAr } from '../core.mjs';
 
 function loadJson(relPath) {
@@ -46,15 +47,103 @@ function resolvePrimaryLegacyCategory(f) {
   return String(firstCat || 'general');
 }
 
+function buildSynonymLookup() {
+  const exactMap = new Map();
+  const singleWordMap = new Map();
+  const addLink = (map, term, syn) => {
+    const k = normalizeAr(term);
+    const v = normalizeAr(syn);
+    if (!k || !v || k === v) return;
+    if (!map.has(k)) map.set(k, new Set());
+    map.get(k).add(v);
+  };
+  for (const [key, syns] of Object.entries(EGYPTIAN_SYNONYMS || {})) {
+    const group = [key, ...(Array.isArray(syns) ? syns : [])];
+    for (const a of group) {
+      for (const b of group) {
+        addLink(exactMap, a, b);
+        if (!normalizeAr(a).includes(' ')) {
+          addLink(singleWordMap, a, b);
+        }
+      }
+    }
+  }
+  return { exactMap, singleWordMap };
+}
+
+function resolveFoodAliases(displayAr, displayEn, rawAliases, synonymLookup) {
+  const out = new Set();
+  const baseTerms = [
+    ...(Array.isArray(rawAliases) ? rawAliases : []),
+    displayAr,
+    displayEn
+  ].map(s => String(s || '').trim()).filter(Boolean);
+  for (const raw of (Array.isArray(rawAliases) ? rawAliases : [])) {
+    const cleaned = String(raw || '').trim();
+    if (cleaned && cleaned !== displayAr && cleaned !== displayEn) out.add(cleaned);
+  }
+  for (const term of baseTerms) {
+    const norm = normalizeAr(term);
+    if (!norm) continue;
+    const exactHits = synonymLookup.exactMap.get(norm);
+    if (exactHits) {
+      for (const syn of exactHits) out.add(syn);
+    }
+    const words = norm.split(' ').filter(Boolean);
+    for (const w of words) {
+      const wordHits = synonymLookup.singleWordMap.get(w);
+      if (wordHits) {
+        for (const syn of wordHits) {
+          if (!syn.includes(' ')) out.add(syn);
+        }
+      }
+    }
+  }
+  return [...out].join(' | ');
+}
+
+function resolveCuratedCategoriesText(entry) {
+  const cats = new Set([entry.category].filter(Boolean).map(c => String(c).trim().toLowerCase()));
+  if (entry.beverage) cats.add('beverages');
+  if ((entry.meal_slots || []).includes('breakfast') && !entry.beverage) cats.add('breakfast');
+  if (entry.role === 'protein') cats.add('protein');
+  if (entry.role === 'carb') cats.add('carbs');
+  if (entry.role === 'veg_side') cats.add('vegetables');
+  if (entry.role === 'one_pot_dish') cats.add(entry.category === 'desserts' ? 'desserts' : 'dishes');
+  return [...cats].filter(Boolean).join(' ');
+}
+
+function resolveIndexCategoriesText(f, planIng) {
+  const cats = new Set([
+    resolvePrimaryLegacyCategory(f),
+    ...(Array.isArray(f.categories) ? f.categories : []),
+    ...(Array.isArray(f.consumer_categories) ? f.consumer_categories : [])
+  ].filter(Boolean).map(c => String(c).trim().toLowerCase()));
+  if (f.beverage) cats.add('beverages');
+  if (planIng?.role === 'protein') cats.add('protein');
+  if (planIng?.role === 'carb') cats.add('carbs');
+  if (planIng?.role === 'veg') cats.add('vegetables');
+  if (planIng?.role === 'fruit') cats.add('fruits');
+  if (planIng?.role === 'dairy') cats.add('breakfast');
+  if (planIng?.role === 'fat') cats.add('fats');
+  return [...cats].filter(Boolean).join(' ');
+}
+
 function main() {
   fs.mkdirSync(OUTPUT_DIR, { recursive: true });
-  const rawDbPath = path.join(OUTPUT_DIR, 'catalog-v2.sqlite');
+  const rawDbPath = path.join(OUTPUT_DIR, 'catalog-v3.sqlite');
   const gzPath = path.join(OUTPUT_DIR, BUNDLE_FILENAME);
   if (fs.existsSync(rawDbPath)) fs.unlinkSync(rawDbPath);
 
   const foodsIndex = loadJson('data/index.json');
   const foodsMeta = loadJson('data/meta.json');
   const egyptianCurated = loadJson('data/egyptian-curated-catalog.json');
+  const planningLibrary = loadJson('data/planning-library.json');
+  const planningByFoodId = new Map();
+  for (const ing of Object.values(planningLibrary.ingredients || {})) {
+    if (ing.food_id) planningByFoodId.set(ing.food_id, ing);
+  }
+  const synonymLookup = buildSynonymLookup();
   const muscleCatalog = enrichMuscleCatalog();
   const regions = muscleCatalog.regions || [];
 
@@ -135,7 +224,9 @@ function main() {
       id TEXT UNIQUE NOT NULL,
       name_en TEXT NOT NULL,
       name_ar TEXT NOT NULL,
+      aliases TEXT NOT NULL DEFAULT '',
       category TEXT NOT NULL,
+      categories_text TEXT NOT NULL DEFAULT '',
       regions_json TEXT NOT NULL,
       serving_unit TEXT,
       serving_grams REAL,
@@ -152,6 +243,7 @@ function main() {
       id UNINDEXED,
       name_en,
       name_ar,
+      aliases,
       category,
       content='foods',
       content_rowid='rowid',
@@ -180,9 +272,9 @@ function main() {
   `);
   const insertFood = db.prepare(`
     INSERT INTO foods (
-      id, name_en, name_ar, category, regions_json, serving_unit, serving_grams,
+      id, name_en, name_ar, aliases, category, categories_text, regions_json, serving_unit, serving_grams,
       kcal, protein, carbs, fat, fiber, is_recipe, source
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
   db.exec('BEGIN');
@@ -263,11 +355,15 @@ function main() {
     const carbs = Number(v.carbs ?? 0);
     const fat = Number(v.fat ?? 0);
     const fiber = v.fiber != null ? Number(v.fiber) : null;
+    const aliasesText = resolveFoodAliases(displayAr, displayEn, item.aliases, synonymLookup);
+    const categoriesText = resolveCuratedCategoriesText(item);
     insertFood.run(
       foodId,
       displayEn,
       displayAr,
+      aliasesText,
       String(item.category || 'general'),
+      categoriesText,
       JSON.stringify(['egypt']),
       resolveServingUnitKey(item.default_portion, Boolean(item.beverage)),
       Number(item.default_portion?.grams || 100),
@@ -302,11 +398,16 @@ function main() {
     const carbs = Number(rawCarbs ?? nutrients.carbs ?? nutrients.carbohydrates ?? f.carbs ?? 0);
     if (!f.beverage && (!Number.isFinite(kcal) || kcal <= 0)) continue;
 
+    const planIng = planningByFoodId.get(foodId) || null;
+    const aliasesText = resolveFoodAliases(displayAr, displayEn, f.aliases, synonymLookup);
+    const categoriesText = resolveIndexCategoriesText(f, planIng);
     insertFood.run(
       foodId,
       displayEn,
       displayAr,
+      aliasesText,
       resolvePrimaryLegacyCategory(f),
+      categoriesText,
       JSON.stringify(Array.isArray(f.regions) ? f.regions : []),
       f.beverage ? 'ml' : 'g',
       100,
@@ -331,7 +432,7 @@ function main() {
   const metaEntries = {
     schemaVersion: '2',
     catalogVersion: catalog.manifest.version,
-    foodCatalogVersion: `${String(foodsMeta.version || '0.6.0-data.5')}+egypt-v2`,
+    foodCatalogVersion: `${String(foodsMeta.version || '0.6.0-data.5')}+egypt-v3`,
     exerciseCount: String(catalog.exercises.length),
     foodCount: String(insertedFoodCount),
     curatedEgyptianFoodCount: String(curatedFoodCount),
@@ -344,12 +445,14 @@ function main() {
   }
   db.exec('COMMIT');
 
-  // Verify FTS5 & macro integrity before closing
+  // Verify FTS5, colloquial alias, multi-category & macro integrity before closing
   const sampleEn = db.prepare("SELECT count(*) AS c FROM exercises_fts WHERE exercises_fts MATCH 'bench'").get();
   const sampleAr = db.prepare("SELECT count(*) AS c FROM exercises_fts WHERE exercises_fts MATCH 'صدر'").get();
   const sampleFoodAr = db.prepare("SELECT count(*) AS c FROM foods_fts WHERE foods_fts MATCH 'فول'").get();
+  const sampleAliasAr = db.prepare("SELECT count(*) AS c FROM foods_fts WHERE foods_fts MATCH 'طعميه'").get();
+  const sampleMultiCat = db.prepare("SELECT count(*) AS c FROM foods WHERE id = 'eg_bb_foul_medames_plain' AND (' ' || lower(categories_text) || ' ') LIKE '% protein %'").get();
   const zeroNonBev = db.prepare("SELECT count(*) AS c FROM foods WHERE kcal <= 0 AND category != 'beverages'").get();
-  const topFive = db.prepare("SELECT id, name_ar, category, serving_unit, serving_grams, kcal, protein FROM foods ORDER BY rowid ASC LIMIT 5").all();
+  const topFive = db.prepare("SELECT id, name_ar, category, categories_text, serving_unit, serving_grams, kcal, protein FROM foods ORDER BY rowid ASC LIMIT 5").all();
   db.exec('VACUUM');
   db.close();
 
@@ -377,11 +480,13 @@ function main() {
       exerciseEnBenchHits: sampleEn.c,
       exerciseArChestHits: sampleAr.c,
       foodArFoulHits: sampleFoodAr.c,
+      foodAliasTaameyaHits: sampleAliasAr.c,
+      foulInProteinCategory: sampleMultiCat.c,
       zeroKcalNonBeverages: zeroNonBev.c,
       topFiveFoods: topFive
     },
     catalogVersion: catalog.manifest.version,
-    foodCatalogVersion: `${String(foodsMeta.version || '0.6.0-data.5')}+egypt-v2`
+    foodCatalogVersion: `${String(foodsMeta.version || '0.6.0-data.5')}+egypt-v3`
   };
   fs.writeFileSync(path.join(OUTPUT_DIR, 'catalog-bundle-manifest.json'), JSON.stringify(manifest, null, 2));
   console.log(JSON.stringify(manifest, null, 2));
