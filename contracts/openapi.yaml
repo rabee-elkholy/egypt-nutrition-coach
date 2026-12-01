@@ -3417,6 +3417,7 @@ components:
             - food_switch_to_entries
             - replace_meal
             - replace_meal_component
+            - remove_meal_component
             - food_favorite
             - recipe_save
             - recipe_delete
@@ -3953,6 +3954,19 @@ components:
         swappable:
           type: boolean
           description: True when the ingredient supports free unlimited single-component swaps via GET /v1/meal-component-alternatives and replace_meal_component
+        removable:
+          type: boolean
+          description: True when the ingredient can be safely removed via remove_meal_component without violating meal/protein/calorie clinical floors
+        removal_blocked_reason:
+          type:
+            - string
+            - "null"
+          description: Structured English reason code when removable is false (e.g. LAST_COMPONENT, SOLE_MAIN_PROTEIN, REMOVAL_CAP_REACHED, MIN_MEAL_ENERGY_FLOOR, MIN_DAY_ENERGY_FLOOR)
+        removal_energy_delta:
+          type:
+            - number
+            - "null"
+          description: Signed kcal delta preview when removable is true
         household_unit_key:
           type:
             - string
@@ -3994,6 +4008,11 @@ components:
           properties:
             name:
               type: string
+            name_en:
+              type:
+                - string
+                - "null"
+              description: Natural everyday English meal title derived from clean English ingredient names
             template_id:
               type: string
             ingredients:

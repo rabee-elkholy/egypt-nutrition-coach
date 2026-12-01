@@ -4,7 +4,7 @@ import library from '../data/planning-library.json' with { type: 'json' };
 import { makeWeek, snapshotTemplate } from '../planner-core.mjs';
 import { egyptianMenus } from '../egyptian-menu.mjs';
 import { resolveEgyptianHouseholdMeasure } from '../planner-household.mjs';
-import { buildUpdatedMealName, hasCulinaryAntiPattern } from '../egyptian-component-swaps.mjs';
+import { buildNaturalMealTitleEn, buildUpdatedMealName, CLEAN_INGREDIENT_EN_NAMES, hasCulinaryAntiPattern, sanitizeFoodDisplayNameEn } from '../egyptian-component-swaps.mjs';
 import { command, empty } from '../server/coaching.mjs';
 import { mealComponentAlternatives, enrichNutritionPlan } from '../server/food.mjs';
 import { searchFoodCatalog, getFoodCatalogItem } from '../server/food-catalog.mjs';
@@ -502,4 +502,120 @@ test('Swapped meal titles use natural Arabic مع/و conjunctions and group raw 
   );
   assert.equal(titleSingleNut.includes('+'), false);
   assert.ok(titleSingleNut.length > 0);
+});
+
+test('All 94 planning ingredients expose clean English display names and natural English meal titles with zero USDA noise', () => {
+  const forbiddenEnRe = /broilers or fryers|Toukh study|mature seeds|year round average|without salt|separable lean|Food Distribution Program|shawarma djeij|Fatouch|tabbouli/i;
+  for (const [key, ing] of Object.entries(library.ingredients)) {
+    assert.equal(Object.hasOwn(CLEAN_INGREDIENT_EN_NAMES, key), true, `Missing CLEAN_INGREDIENT_EN_NAMES entry for ${key}`);
+    const cleanEn = sanitizeFoodDisplayNameEn(ing.source_name || ing.english, key);
+    assert.ok(cleanEn.length >= 3, `Expected clean English name for ${key}`);
+    assert.equal(forbiddenEnRe.test(cleanEn), false, `Academic/raw English noise leaked for ${key}: ${cleanEn}`);
+  }
+  const enTitle = buildNaturalMealTitleEn(
+    [
+      { key: 'fava', grams: '320' },
+      { key: 'bread', grams: '29' },
+      { key: 'tomato', grams: '75' },
+      { key: 'cucumber', grams: '90' },
+      { key: 'pepper', grams: '50' },
+      { key: 'lemon', grams: '16' }
+    ],
+    library
+  );
+  assert.equal(enTitle, 'Boiled Fava Beans with Baladi Bread & Fresh Vegetables');
+});
+
+test('Guarded remove_meal_component removes eligible side items, forks plan with natural AR/EN titles, and blocks clinical/cap/protein/last-item violations', () => {
+  let state = empty();
+  state = command(state, 'generate', {
+    name: 'Rabee',
+    age: 30,
+    sex: 'male',
+    weight: 82,
+    height: 178,
+    activity: 'moderate',
+    goal: 'lose',
+    budget: 'medium',
+    dietType: 'balanced',
+    region: 'egypt',
+    serviceTrack: 'nutrition_only',
+    timezone: 'Africa/Cairo'
+  });
+  const active = state.plans.find(p => p.id === state.active_plan_id);
+  const lastDay = active.days[active.days.length - 1];
+  const testMeal = {
+    id: 'guarded-removal-breakfast',
+    slot: 'breakfast',
+    snapshot: snapshotTemplate(
+      { id: 'fava-salad-test', name: 'فول مسلوق مع عيش بلدي وخضار طازج', budget_tier: 'low', regions: ['egypt'] },
+      [
+        { key: 'fava', grams: '320' },
+        { key: 'bread', grams: '60' },
+        { key: 'tomato', grams: '75' },
+        { key: 'cucumber', grams: '90' },
+        { key: 'pepper', grams: '50' },
+        { key: 'olive', grams: '5' }
+      ],
+      library
+    )
+  };
+  lastDay.meals[0] = testMeal;
+  const enriched = enrichNutritionPlan(active, state.profile);
+  const enrichedMeal = enriched.days[enriched.days.length - 1].meals[0];
+  assert.equal(enrichedMeal.snapshot.name_en, 'Boiled Fava Beans with Baladi Bread & Fresh Vegetables');
+  const favaIng = enrichedMeal.snapshot.ingredients.find(i => i.key === 'fava');
+  const pepperIng = enrichedMeal.snapshot.ingredients.find(i => i.key === 'pepper');
+  const oliveIng = enrichedMeal.snapshot.ingredients.find(i => i.key === 'olive');
+  assert.equal(favaIng?.removable, false, 'Sole main-meal protein must not be removable');
+  assert.equal(favaIng?.removal_blocked_reason, 'SOLE_MAIN_PROTEIN');
+  assert.equal(oliveIng?.removable, false, 'Cooking-prep oil must not be removable');
+  assert.equal(pepperIng?.removable, true, 'Side pepper must be removable');
+  assert.ok(pepperIng?.removal_energy_delta < 0, 'Removable item must report negative kcal delta');
+
+  // Cannot remove sole main-meal protein
+  assert.throws(
+    () => command(state, 'remove_meal_component', { mealId: testMeal.id, componentKey: 'fava' }),
+    err => err?.code === 'COMPONENT_REMOVAL_UNAVAILABLE' && err?.params?.reasonCode === 'SOLE_MAIN_PROTEIN'
+  );
+
+  // Remove 1st side component (pepper) -> succeeds & forks plan
+  const originalPlanId = active.id;
+  const afterOne = command(state, 'remove_meal_component', { mealId: testMeal.id, componentKey: 'pepper' });
+  assert.notEqual(afterOne.active_plan_id, originalPlanId);
+  const firstForkId = afterOne.active_plan_id;
+  const m1 = afterOne.plans.find(p => p.id === firstForkId).days.at(-1).meals[0];
+  assert.equal(m1.snapshot.ingredients.some(i => i.key === 'pepper'), false);
+  assert.equal(m1.snapshot.name.includes('+'), false);
+  assert.ok(m1.snapshot.name_en && !m1.snapshot.name_en.includes('Pepper'));
+
+  // Remove 2nd side component (cucumber) -> succeeds (hits cap of 2)
+  const afterTwo = command(afterOne, 'remove_meal_component', { mealId: testMeal.id, componentKey: 'cucumber' });
+  assert.notEqual(afterTwo.active_plan_id, firstForkId);
+  const latestPlan = afterTwo.plans.find(p => p.id === afterTwo.active_plan_id);
+  const m2 = latestPlan.days.at(-1).meals[0];
+  assert.equal(m2.snapshot.ingredients.some(i => i.key === 'cucumber'), false);
+  assert.equal(m2.snapshot.removed_component_keys.length, 2);
+
+  // 3rd removal on the same meal must be rejected with REMOVAL_CAP_REACHED
+  assert.throws(
+    () => command(afterTwo, 'remove_meal_component', { mealId: testMeal.id, componentKey: 'tomato' }),
+    err => err?.code === 'COMPONENT_REMOVAL_UNAVAILABLE' && err?.params?.reasonCode === 'REMOVAL_CAP_REACHED'
+  );
+
+  // Single-component snack must reject LAST_COMPONENT
+  const snackMeal = {
+    id: 'single-item-snack',
+    slot: 'snack',
+    snapshot: snapshotTemplate(
+      { id: 'single-peanuts', name: 'فول سوداني', budget_tier: 'low', regions: ['egypt'] },
+      [{ key: 'peanuts', grams: '50' }],
+      library
+    )
+  };
+  latestPlan.days.at(-1).meals[1] = snackMeal;
+  assert.throws(
+    () => command(afterTwo, 'remove_meal_component', { mealId: snackMeal.id, componentKey: 'peanuts' }),
+    err => err?.code === 'COMPONENT_REMOVAL_UNAVAILABLE' && err?.params?.reasonCode === 'LAST_COMPONENT'
+  );
 });

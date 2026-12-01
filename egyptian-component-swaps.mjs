@@ -52,13 +52,122 @@ export const CLEAN_INGREDIENT_AR_NAMES = Object.freeze({
   grape: 'عنب'
 });
 
+// Clean everyday English display names for all 94 planning ingredients (eliminating raw USDA/Toukh strings).
+export const CLEAN_INGREDIENT_EN_NAMES = Object.freeze({
+  fava: 'Boiled Fava Beans',
+  lentils: 'Boiled Lentils',
+  chickpeas: 'Boiled Chickpeas',
+  kidney: 'Boiled Red Kidney Beans',
+  whitebeans: 'Boiled White Beans',
+  egg: 'Boiled Egg',
+  bread: 'Baladi Bread',
+  wholebread: 'Whole-Wheat Pita',
+  yogurt: 'Low-Fat Plain Yogurt',
+  cottage: 'Cottage Cheese',
+  chicken: 'Grilled Chicken Breast',
+  fish: 'Grilled Tilapia',
+  beef: 'Grilled Lean Beef',
+  rice: 'Cooked White Rice',
+  brownrice: 'Cooked Brown Rice',
+  pasta: 'Boiled Pasta',
+  potato: 'Boiled Potatoes',
+  oats: 'Oats',
+  tomato: 'Fresh Tomatoes',
+  cucumber: 'Fresh Cucumber',
+  spinach: 'Cooked Spinach',
+  broccoli: 'Steamed Broccoli',
+  apple: 'Fresh Apple',
+  banana: 'Banana',
+  orange: 'Fresh Orange',
+  dates: 'Dates',
+  peanuts: 'Roasted Peanuts',
+  almonds: 'Almonds',
+  olive: 'Olive Oil',
+  feta: 'Feta Cheese',
+  milk: 'Low-Fat Milk',
+  eggwhite: 'Cooked Egg Whites',
+  chickenthigh: 'Grilled Chicken Thigh',
+  peas: 'Cooked Green Peas',
+  greenbeans: 'Cooked Green Beans',
+  okra: 'Cooked Okra',
+  zucchini: 'Cooked Zucchini',
+  eggplant: 'Cooked Eggplant',
+  carrotcooked: 'Cooked Carrots',
+  carrot: 'Fresh Carrots',
+  pepper: 'Green Bell Pepper',
+  lettuce: 'Fresh Lettuce',
+  cabbage: 'Shredded Cabbage',
+  onion: 'Cooked Onions',
+  garlic: 'Garlic',
+  parsley: 'Fresh Parsley',
+  lemon: 'Fresh Lemon',
+  tahini: 'Tahini',
+  bulgur: 'Cooked Bulgur',
+  couscous: 'Cooked Couscous',
+  guava: 'Fresh Guava',
+  mango: 'Fresh Mango',
+  melon: 'Cantaloupe',
+  watermelon: 'Watermelon',
+  fig: 'Fresh Figs',
+  grape: 'Fresh Grapes',
+  strawberry: 'Fresh Strawberries',
+  pear: 'Fresh Pear',
+  tomatocooked: 'Stewed Tomatoes',
+  friedegg: 'Fried Egg',
+  chickenboiled: 'Boiled Chicken Breast',
+  shrimp: 'Boiled Shrimp',
+  seabass: 'Grilled Sea Bass',
+  greekyogurt: 'Low-Fat Greek Yogurt',
+  wholemilk: 'Whole Milk',
+  mozzarella: 'Light Mozzarella',
+  tuna: 'Drained Tuna',
+  salmon: 'Baked Salmon',
+  turkey: 'Roasted Turkey Breast',
+  lamb: 'Roasted Lamb',
+  liver: 'Pan-Seared Beef Liver',
+  shawarma_chicken: 'Grilled Chicken Shawarma',
+  shawarma_beef: 'Grilled Beef Shawarma',
+  falafel: 'Egyptian Falafel',
+  sweetpotato: 'Baked Sweet Potato',
+  toast: 'Whole-Wheat Toast',
+  basmati: 'Cooked Basmati Rice',
+  quinoa: 'Cooked Quinoa',
+  peanutbutter: 'Peanut Butter',
+  honey: 'Honey',
+  avocado: 'Fresh Avocado',
+  walnuts: 'Walnuts',
+  cashews: 'Roasted Cashews',
+  tabbouleh: 'Tabbouleh',
+  fattoush: 'Fattoush',
+  babaghanouj: 'Baba Ghanoush',
+  soybeans: 'Boiled Soybeans',
+  sunfloweroil: 'Sunflower Oil',
+  taro: 'Cooked Taro',
+  corn: 'Sweet Corn',
+  mushrooms: 'Cooked Mushrooms',
+  cauliflower: 'Cooked Cauliflower',
+  beetroot: 'Boiled Beets',
+  pumpkin: 'Cooked Pumpkin'
+});
+
 /**
- * Resolves canonical clean display names by structured English ingredient key,
+ * Resolves canonical clean Arabic display names by structured English ingredient key,
  * relying on normalized source datasets with zero Arabic runtime regex heuristics.
  */
 export function sanitizeFoodDisplayName(rawName, key = null) {
   if (key && Object.hasOwn(CLEAN_INGREDIENT_AR_NAMES, key)) {
     return CLEAN_INGREDIENT_AR_NAMES[key];
+  }
+  return String(rawName || '').trim();
+}
+
+/**
+ * Resolves canonical clean English display names by structured ingredient key,
+ * eliminating raw USDA / Toukh academic descriptors from client-facing English surfaces.
+ */
+export function sanitizeFoodDisplayNameEn(rawName, key = null) {
+  if (key && Object.hasOwn(CLEAN_INGREDIENT_EN_NAMES, key)) {
+    return CLEAN_INGREDIENT_EN_NAMES[key];
   }
   return String(rawName || '').trim();
 }
@@ -120,11 +229,141 @@ export function isSwappableComponent(ingredient, grams) {
   return ['protein', 'carb', 'veg', 'fruit', 'dairy'].includes(ingredient.role);
 }
 
+export const MAX_COMPONENT_REMOVALS_PER_MEAL = 2;
+export const MIN_MEAL_ENERGY_AFTER_REMOVAL = 150;
+export const MIN_MEAL_ENERGY_RATIO_AFTER_REMOVAL = 0.5;
+const MAIN_MEAL_SLOTS = new Set(['breakfast', 'lunch', 'dinner']);
+
+/**
+ * Evaluates whether a single ingredient can be safely removed from a planned meal without
+ * emptying the meal, stripping the sole protein anchor of a main meal, exceeding the per-meal
+ * removal cap (2), or dropping meal/day energy below clinical safety floors.
+ */
+export function evaluateComponentRemoval({
+  meal,
+  componentKey,
+  day = null,
+  profile = null,
+  minDayEnergyFloor = null,
+  lib,
+  snapshotBuilderFn = null
+}) {
+  const rawIngredients = Array.isArray(meal?.snapshot?.ingredients) ? meal.snapshot.ingredients : [];
+  const targetIdx = rawIngredients.findIndex(i => i && (i.key === componentKey || i.food_id === componentKey));
+  if (targetIdx < 0) {
+    return { allowed: false, reasonCode: 'COMPONENT_NOT_FOUND', energyDelta: 0, proteinDelta: 0 };
+  }
+  const target = rawIngredients[targetIdx];
+  const targetKey = target.key;
+  if (!targetKey || NON_SWAPPABLE_KEYS.has(targetKey)) {
+    return { allowed: false, reasonCode: 'COOKING_PREP_PROTECTED', energyDelta: 0, proteinDelta: 0 };
+  }
+
+  const prevRemoved = Array.isArray(meal?.snapshot?.removed_component_keys)
+    ? meal.snapshot.removed_component_keys
+    : [];
+  if (prevRemoved.length >= MAX_COMPONENT_REMOVALS_PER_MEAL) {
+    return { allowed: false, reasonCode: 'REMOVAL_CAP_REACHED', energyDelta: 0, proteinDelta: 0 };
+  }
+
+  const remaining = rawIngredients.filter((_, idx) => idx !== targetIdx);
+  const remainingVisible = remaining.filter(i => i && i.key && !NON_SWAPPABLE_KEYS.has(i.key));
+  if (remainingVisible.length < 1) {
+    return { allowed: false, reasonCode: 'LAST_COMPONENT', energyDelta: 0, proteinDelta: 0 };
+  }
+
+  const targetLib = lib?.ingredients?.[targetKey];
+  const targetRole = targetLib?.role || target.role || target.component_role;
+  if (MAIN_MEAL_SLOTS.has(meal?.slot) && targetRole === 'protein') {
+    const hasOtherProtein = remainingVisible.some(i => {
+      const r = lib?.ingredients?.[i.key]?.role || i.role || i.component_role;
+      return r === 'protein';
+    });
+    if (!hasOtherProtein) {
+      return { allowed: false, reasonCode: 'SOLE_MAIN_PROTEIN', energyDelta: 0, proteinDelta: 0 };
+    }
+  }
+
+  const mealEnergyBefore = Number(meal?.snapshot?.values?.energy || 0);
+  const mealProteinBefore = Number(meal?.snapshot?.values?.protein || 0);
+  const baselineEnergy = Number(meal?.snapshot?.baseline_energy || mealEnergyBefore || 0);
+  const targetGrams = Number(target.grams || 0);
+  const per100Energy = Number(targetLib?.values?.energy ?? target.values_per_100g?.energy ?? 0);
+  const per100Protein = Number(targetLib?.values?.protein ?? target.values_per_100g?.protein ?? 0);
+  const estItemEnergy = (per100Energy * targetGrams) / 100;
+  const estItemProtein = (per100Protein * targetGrams) / 100;
+
+  let nextSnapshot = null;
+  let nextEnergy = Math.max(0, mealEnergyBefore - estItemEnergy);
+  let nextProtein = Math.max(0, mealProteinBefore - estItemProtein);
+
+  const nextParts = remaining.map(ing => ({
+    key: ing.key,
+    grams: String(ing.grams),
+    ...(ing.component_id ? { component_id: ing.component_id } : {})
+  }));
+  const updatedMealName = buildNaturalMealTitleAr(nextParts, lib, meal?.snapshot?.name || 'وجبة');
+  const updatedMealNameEn = buildNaturalMealTitleEn(nextParts, lib, meal?.snapshot?.name_en || 'Meal');
+
+  if (snapshotBuilderFn && remaining.every(ing => Boolean(lib?.ingredients?.[ing.key]))) {
+    const pseudoTemplate = {
+      id: meal.snapshot.template_id || `custom-remove-${meal.id}`,
+      name: updatedMealName,
+      name_en: updatedMealNameEn,
+      budget_tier: meal.snapshot.budget_tier || 'medium',
+      regions: meal.snapshot.regions || ['egypt'],
+      notes: meal.snapshot.notes || ''
+    };
+    const built = snapshotBuilderFn(pseudoTemplate, nextParts, lib);
+    nextSnapshot = {
+      ...built,
+      name: updatedMealName,
+      name_en: updatedMealNameEn,
+      baseline_energy: baselineEnergy > 0 ? baselineEnergy : mealEnergyBefore,
+      removed_component_keys: [...prevRemoved, targetKey]
+    };
+    nextEnergy = Number(nextSnapshot.values?.energy || 0);
+    nextProtein = Number(nextSnapshot.values?.protein || 0);
+  }
+
+  const energyDelta = Math.round((nextEnergy - mealEnergyBefore) * 10) / 10;
+  const proteinDelta = Math.round((nextProtein - mealProteinBefore) * 10) / 10;
+
+  const minMealEnergy = Math.max(
+    MIN_MEAL_ENERGY_AFTER_REMOVAL,
+    Math.round(baselineEnergy * MIN_MEAL_ENERGY_RATIO_AFTER_REMOVAL)
+  );
+  if (baselineEnergy >= MIN_MEAL_ENERGY_AFTER_REMOVAL && nextEnergy < minMealEnergy) {
+    return { allowed: false, reasonCode: 'MIN_MEAL_ENERGY_FLOOR', energyDelta, proteinDelta };
+  }
+
+  const resolvedDayFloor = Number.isFinite(Number(minDayEnergyFloor)) && Number(minDayEnergyFloor) > 0
+    ? Number(minDayEnergyFloor)
+    : (profile?.sex === 'female' ? 1200 : profile ? 1500 : 0);
+  if (day && Array.isArray(day.meals) && resolvedDayFloor > 0) {
+    const currentDayEnergy = day.meals.reduce((sum, m) => sum + Number(m?.snapshot?.values?.energy || 0), 0);
+    const nextDayEnergy = currentDayEnergy + energyDelta;
+    if (currentDayEnergy >= resolvedDayFloor && nextDayEnergy < resolvedDayFloor) {
+      return { allowed: false, reasonCode: 'MIN_DAY_ENERGY_FLOOR', energyDelta, proteinDelta };
+    }
+  }
+
+  return {
+    allowed: true,
+    reasonCode: null,
+    energyDelta,
+    proteinDelta,
+    updatedMealName,
+    updatedMealNameEn,
+    nextSnapshot
+  };
+}
+
 /**
  * Merges duplicate cooking-prep ingredient keys (e.g. olive oil used in both grill and salad)
- * and backfills modular role, swap flag, English name, and structured household unit keys on read.
+ * and backfills modular role, swap/removal flags, clean bilingual names, and structured household unit keys on read.
  */
-export function enrichMealIngredientsForRead(ingredients, lib) {
+export function enrichMealIngredientsForRead(ingredients, lib, mealContext = null) {
   if (!Array.isArray(ingredients) || !ingredients.length) return [];
   const merged = [];
   const prepIndexByKey = new Map();
@@ -147,7 +386,7 @@ export function enrichMealIngredientsForRead(ingredients, lib) {
     if (libIng) {
       item.component_role = resolveComponentRole(libIng);
       item.swappable = isSwappableComponent(libIng, grams);
-      if (!item.name_en) item.name_en = libIng.source_name || libIng.english || libIng.key;
+      item.name_en = sanitizeFoodDisplayNameEn(item.name_en || libIng.source_name || libIng.english || libIng.key, key);
       const household = resolveEgyptianHouseholdMeasure(key, grams);
       if (household) {
         item.household_unit_key = household.unitKey;
@@ -156,6 +395,28 @@ export function enrichMealIngredientsForRead(ingredients, lib) {
     } else if (key && COOKING_PREP_KEYS.has(key)) {
       item.component_role = 'cooking_prep';
       item.swappable = false;
+      item.name_en = sanitizeFoodDisplayNameEn(item.name_en || item.name, key);
+    }
+    if (mealContext?.meal && key) {
+      const removalCheck = evaluateComponentRemoval({
+        meal: mealContext.meal,
+        componentKey: key,
+        day: mealContext.day || null,
+        profile: mealContext.profile || null,
+        minDayEnergyFloor: mealContext.minDayEnergyFloor ?? null,
+        lib
+      });
+      item.removable = removalCheck.allowed;
+      if (!removalCheck.allowed && removalCheck.reasonCode) {
+        item.removal_blocked_reason = removalCheck.reasonCode;
+      } else {
+        delete item.removal_blocked_reason;
+      }
+      if (removalCheck.allowed) {
+        item.removal_energy_delta = removalCheck.energyDelta;
+      } else {
+        delete item.removal_energy_delta;
+      }
     }
     if (key && COOKING_PREP_KEYS.has(key)) {
       prepIndexByKey.set(key, merged.length);
@@ -372,15 +633,27 @@ export function computeMealComponentAlternatives({
 
     const cleanSourceName = sanitizeFoodDisplayName(sourceIng.label, sourceIng.key);
     const cleanCandName = sanitizeFoodDisplayName(cand.label, cand.key);
+    const cleanCandNameEn = sanitizeFoodDisplayNameEn(cand.source_name || cand.english || cand.key, cand.key);
     const updatedName = buildUpdatedMealName(meal.snapshot.name, cleanSourceName, cleanCandName, nextParts, lib);
+    const updatedNameEn = buildNaturalMealTitleEn(nextParts, lib, cleanCandNameEn);
     const pseudoTemplate = {
       id: meal.snapshot.template_id || `custom-swap-${meal.id}`,
       name: updatedName,
+      name_en: updatedNameEn,
       budget_tier: meal.snapshot.budget_tier || preferences?.budget || 'medium',
       regions: meal.snapshot.regions || [preferences?.region || 'egypt'],
       notes: meal.snapshot.notes || ''
     };
-    const nextSnapshot = snapshotBuilderFn(pseudoTemplate, nextParts, lib);
+    const builtSnapshot = snapshotBuilderFn(pseudoTemplate, nextParts, lib);
+    const nextSnapshot = {
+      ...builtSnapshot,
+      name: updatedName,
+      name_en: updatedNameEn,
+      ...(meal.snapshot.baseline_energy != null ? { baseline_energy: meal.snapshot.baseline_energy } : {}),
+      ...(Array.isArray(meal.snapshot.removed_component_keys) && meal.snapshot.removed_component_keys.length
+        ? { removed_component_keys: meal.snapshot.removed_component_keys }
+        : {})
+    };
     if (validateDayFn && !validateDayFn(nextSnapshot)) return null;
 
     const nextEnergy = Number(nextSnapshot.values?.energy || 0);
@@ -401,7 +674,7 @@ export function computeMealComponentAlternatives({
       toKey: cand.key,
       componentRole: resolveComponentRole(cand),
       nameAr: cleanCandName,
-      nameEn: cand.source_name || cand.english || cand.key,
+      nameEn: cleanCandNameEn,
       grams,
       householdUnitKey: measure?.unitKey || null,
       householdUnitCount: measure?.unitCount ?? null,
@@ -412,6 +685,7 @@ export function computeMealComponentAlternatives({
       mealEnergyDelta,
       mealProteinDelta,
       updatedMealName: updatedName,
+      updatedMealNameEn: updatedNameEn,
       snapshot: nextSnapshot,
       _score: score
     };
@@ -456,12 +730,20 @@ function formatNaturalArabicMealTitle(labels) {
   return `${unique[0]} مع ${unique.slice(1).join(' و')}`;
 }
 
-export function buildUpdatedMealName(originalName, oldLabel, newLabel, parts, lib) {
-  if (originalName && oldLabel && originalName.includes(oldLabel)) {
-    return originalName.replace(oldLabel, newLabel).slice(0, 120);
-  }
-  const ingredients = parts
-    .map(p => lib.ingredients[p.key])
+function formatNaturalEnglishMealTitle(labels) {
+  const unique = [...new Set(labels.filter(Boolean))];
+  if (!unique.length) return '';
+  if (unique.length === 1) return unique[0];
+  if (unique.length === 2) return `${unique[0]} with ${unique[1]}`;
+  const tail = unique.slice(1);
+  if (tail.length === 2) return `${unique[0]} with ${tail[0]} & ${tail[1]}`;
+  return `${unique[0]} with ${tail.slice(0, -1).join(', ')} & ${tail[tail.length - 1]}`;
+}
+
+function collectVisibleMealLabels(parts, lib, lang = 'ar') {
+  const isEn = lang === 'en';
+  const ingredients = (parts || [])
+    .map(p => (p?.key ? lib?.ingredients?.[p.key] : null))
     .filter(i => i && !NON_SWAPPABLE_KEYS.has(i.key));
 
   const primary = [];
@@ -470,7 +752,9 @@ export function buildUpdatedMealName(originalName, oldLabel, newLabel, parts, li
   const swappableFats = [];
 
   for (const ing of ingredients) {
-    const cleanLabel = sanitizeFoodDisplayName(ing.label, ing.key);
+    const cleanLabel = isEn
+      ? sanitizeFoodDisplayNameEn(ing.source_name || ing.english || ing.key, ing.key)
+      : sanitizeFoodDisplayName(ing.label, ing.key);
     if (ing.role === 'fat') {
       if (SWAPPABLE_HEALTHY_FATS.has(ing.key)) swappableFats.push(cleanLabel);
       continue;
@@ -485,12 +769,24 @@ export function buildUpdatedMealName(originalName, oldLabel, newLabel, parts, li
 
   const vegLabels = [
     ...cookedVeg,
-    ...(rawSalad.length >= 2 ? ['خضار طازج'] : rawSalad)
+    ...(rawSalad.length >= 2 ? [isEn ? 'Fresh Vegetables' : 'خضار طازج'] : rawSalad)
   ];
-  const visible = primary.length > 0 || vegLabels.length > 0
-    ? [...primary, ...vegLabels]
-    : swappableFats;
+  return primary.length > 0 || vegLabels.length > 0 ? [...primary, ...vegLabels] : swappableFats;
+}
 
-  const joined = formatNaturalArabicMealTitle(visible);
-  return (joined || newLabel || originalName || 'وجبة').slice(0, 120);
+export function buildNaturalMealTitleAr(parts, lib, fallbackName = 'وجبة') {
+  const joined = formatNaturalArabicMealTitle(collectVisibleMealLabels(parts, lib, 'ar'));
+  return (joined || fallbackName || 'وجبة').slice(0, 120);
+}
+
+export function buildNaturalMealTitleEn(parts, lib, fallbackNameEn = '') {
+  const joined = formatNaturalEnglishMealTitle(collectVisibleMealLabels(parts, lib, 'en'));
+  return (joined || fallbackNameEn || '').slice(0, 120);
+}
+
+export function buildUpdatedMealName(originalName, oldLabel, newLabel, parts, lib) {
+  if (originalName && oldLabel && originalName.includes(oldLabel)) {
+    return originalName.replace(oldLabel, newLabel).slice(0, 120);
+  }
+  return buildNaturalMealTitleAr(parts, lib, newLabel || originalName || 'وجبة');
 }

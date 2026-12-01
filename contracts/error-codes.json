@@ -2174,6 +2174,15 @@
         "toKey"
       ],
       "retryable": false
+    },
+    "COMPONENT_REMOVAL_UNAVAILABLE": {
+      "httpStatus": 400,
+      "message": "This ingredient cannot be removed without breaking your meal balance or minimum nutrition targets.",
+      "params": [
+        "ingredientKey",
+        "reasonCode"
+      ],
+      "retryable": false
     }
   }
 }

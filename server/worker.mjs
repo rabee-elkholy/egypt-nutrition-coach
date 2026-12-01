@@ -27,7 +27,7 @@ import {parseMealCapture,consultSpecialistTeam,listConsultationHistory} from './
 import {analyzeProgressPhotoDiff,listPhotoAnalyses,deletePhotoAnalysis} from './photo-analysis.mjs';
 
 import {loadAccount,saveAccount,deriveSyncDeltas,canonicalCommandDigest,exportFullAccountData,deleteFullAccountData,backfillAccountToNormalizedTables,sha256Hex} from './store.mjs';
-import {mealAlternatives,mealComponentAlternatives,dayTotals,enrichNutritionPlan} from './food.mjs';
+import {mealAlternatives,mealComponentAlternatives,dayTotals,enrichNutritionPlan,enrichDiaryEntryForRead} from './food.mjs';
 import {searchFoodCatalog,getFoodCatalogItem,getFoodCatalogManifest,calculatePreparedBeverageOrRecipe} from './food-catalog.mjs';
 import {authenticateRequest,checkRateLimit} from './auth.mjs';
 import {refreshUserSession,logoutUserSession,revokeRefreshTokensForSession} from './native-auth.mjs';
@@ -409,8 +409,9 @@ export default {async fetch(request,env){
    const dedup=new Map();
    const recentEntries=(acc.foodEntries||[]).filter(e=>e.date&&e.date>=sinceDate&&e.date<=todayAcc).slice().sort((a,b)=>String(b.at||b.date).localeCompare(String(a.at||a.date)));
    for(const e of recentEntries){
-    const firstIng=e.snapshot?.ingredients?.[0];
-    const dedupKey=e.barcode?`barcode:${e.barcode}`:e.recipeId?`recipe:${e.recipeId}`:firstIng?.key?`ing:${firstIng.key}`:e.mealId?`meal:${e.snapshot?.name||e.mealId}`:`manual:${String(e.snapshot?.name||'').toLowerCase()}`;
+    const enrichedEntry=enrichDiaryEntryForRead(e);
+    const firstIng=enrichedEntry.snapshot?.ingredients?.[0];
+    const dedupKey=e.barcode?`barcode:${e.barcode}`:e.recipeId?`recipe:${e.recipeId}`:firstIng?.key?`ing:${firstIng.key}`:e.mealId?`meal:${enrichedEntry.snapshot?.name||e.mealId}`:`manual:${String(enrichedEntry.snapshot?.name||'').toLowerCase()}`;
     const existing=dedup.get(dedupKey);
     if(existing){
      existing.logCount+=1;
@@ -423,7 +424,8 @@ export default {async fetch(request,env){
      key:firstIng?.key||null,
      barcode:e.barcode||null,
      recipeId:e.recipeId||null,
-     name:e.snapshot?.name||'',
+     name:enrichedEntry.snapshot?.name||'',
+     ...(enrichedEntry.snapshot?.name_en?{nameEn:enrichedEntry.snapshot.name_en}:{}),
      source:e.source,
      grams:isGrams&&e.quantity!=null?Number(e.quantity):null,
      servings:isServings&&e.quantity!=null?Number(e.quantity):null,
@@ -432,8 +434,8 @@ export default {async fetch(request,env){
      lastSlot:e.slot,
      lastQuantity:e.quantity,
      logCount:1,
-     snapshot:e.snapshot,
-     macroSnapshot:e.snapshot
+     snapshot:enrichedEntry.snapshot,
+     macroSnapshot:enrichedEntry.snapshot
     });
    }
    const items=[...dedup.values()].sort((a,b)=>b.logCount-a.logCount||String(b.lastLoggedAt).localeCompare(String(a.lastLoggedAt))).slice(0,limit);
@@ -1133,7 +1135,7 @@ export default {async fetch(request,env){
      const daysScope=url.searchParams.get('days')||'all';
      return json(getPlanGroceryList(s,plan,daysScope,currDate,{preview:isPreview}),200,{},reqId);
     }
-    plan=enrichNutritionPlan(plan);
+    plan=enrichNutritionPlan(plan,s.profile||null);
     if(dayMatch){
      const day=plan.days.find(d=>d.date===dayMatch[2]);
      return day?json({planId:plan.id,targets:day.targets||plan.targets,day},200,{},reqId):errorJson('Specified calendar day not found in nutrition plan.',404,reqId,{code:'PLAN_DAY_NOT_FOUND'});

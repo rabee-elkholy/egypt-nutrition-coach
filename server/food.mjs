@@ -1,9 +1,9 @@
 import {clockNow,isoNow,clockDate,clockTimeZone} from './clock.mjs';
 import library from '../data/planning-library.json' with {type:'json'};
 import {alternatives,scaleSnapshot,sumSnapshots,assessDay,nutritionQualityIssues,ingredientAllowed,snapshotTemplate} from '../planner-core.mjs';
-import {buildCleanMealPortionSummary,computeMealComponentAlternatives,enrichMealIngredientsForRead,sanitizeFoodDisplayName} from '../egyptian-component-swaps.mjs';
+import {buildCleanMealPortionSummary,buildNaturalMealTitleEn,computeMealComponentAlternatives,enrichMealIngredientsForRead,evaluateComponentRemoval,sanitizeFoodDisplayName,sanitizeFoodDisplayNameEn} from '../egyptian-component-swaps.mjs';
 import {assertDietDay} from '../diet-patterns.mjs';
-import {number,dateForLog as validateLogDate,localDate,resolveClientId} from '../coaching-shared.mjs';
+import {number,dateForLog as validateLogDate,localDate,minSafeEnergyFloor,resolveClientId} from '../coaching-shared.mjs';
 import {getFoodCatalogItem} from './food-catalog.mjs';
 import {apiError} from '../coaching-error.mjs';
 export {library};
@@ -12,28 +12,61 @@ const metrics=['energy','protein','fat','carbs','fiber','saturated','sodium','su
 const SLOTS=new Set(['breakfast','lunch','dinner','snack']);
 const DISPLAY_SLOTS=new Set(['breakfast','lunch','dinner','snack','snack_1','snack_2','suhoor','iftar','night_snack','ramadan_snack']);
 export const activePlan=s=>(s?.plans||[]).find(p=>p.id===s?.active_plan_id);
-export function enrichNutritionPlan(plan){
+export function enrichNutritionPlan(plan,profile=null){
  if(!plan||!Array.isArray(plan.days))return plan;
+ const minDayFloor=profile?minSafeEnergyFloor(profile):null;
  return {
   ...plan,
   days:plan.days.map(day=>({
    ...day,
    meals:(day.meals||[]).map(meal=>{
     if(!meal?.snapshot)return meal;
-    const enrichedIngredients=enrichMealIngredientsForRead(meal.snapshot.ingredients,library);
+    const enrichedIngredients=enrichMealIngredientsForRead(meal.snapshot.ingredients,library,{
+     meal,
+     day,
+     profile,
+     minDayEnergyFloor:minDayFloor
+    });
     const portionSummaryAr=buildCleanMealPortionSummary(enrichedIngredients,'ar')||null;
     const portionSummary=buildCleanMealPortionSummary(enrichedIngredients,'en')||null;
+    const resolvedNameEn=meal.snapshot.name_en||buildNaturalMealTitleEn(enrichedIngredients,library)||null;
     return {
      ...meal,
      ...(portionSummary?{portionSummary}:{}),
      ...(portionSummaryAr?{portionSummaryAr}:{}),
      snapshot:{
       ...meal.snapshot,
+      ...(resolvedNameEn?{name_en:resolvedNameEn}:{}),
       ingredients:enrichedIngredients
      }
     };
    })
   }))
+ };
+}
+export function enrichDiaryEntryForRead(entry){
+ if(!entry?.snapshot)return entry;
+ const enrichedIngredients=Array.isArray(entry.snapshot.ingredients)&&entry.snapshot.ingredients.length
+  ?enrichMealIngredientsForRead(entry.snapshot.ingredients,library)
+  :entry.snapshot.ingredients;
+ let resolvedNameEn=entry.snapshot.name_en||null;
+ if(!resolvedNameEn&&Array.isArray(enrichedIngredients)&&enrichedIngredients.length){
+  const fromParts=buildNaturalMealTitleEn(enrichedIngredients,library);
+  if(fromParts){
+   resolvedNameEn=fromParts;
+  }else if(enrichedIngredients.length===1){
+   const first=enrichedIngredients[0];
+   const catItem=first?.food_id?getFoodCatalogItem(first.food_id):null;
+   resolvedNameEn=catItem?.name_en||first?.name_en||null;
+  }
+ }
+ return {
+  ...entry,
+  snapshot:{
+   ...entry.snapshot,
+   ...(resolvedNameEn?{name_en:resolvedNameEn}:{}),
+   ...(enrichedIngredients?{ingredients:enrichedIngredients}:{})
+  }
  };
 }
 export function plannedEnergyForDate(s,date){
@@ -42,9 +75,9 @@ export function plannedEnergyForDate(s,date){
  return refs.slice().reverse().find(p=>(p.effective_from||p.start_date)<=date&&p.end_date>=date)?.energy??null;
 }
 export function plannedMeal(s,id){const plan=activePlan(s);const day=plan?.days.find(d=>d.meals.some(m=>m.id===id));const meal=day?.meals.find(m=>m.id===id);if(!meal)throw apiError('PLANNED_MEAL_NOT_FOUND','Planned meal not found in the active nutrition plan.',{status:404});return {plan,day,meal};}
-function freezeSnapshot(snapshot){return {name:snapshot.name,values:structuredClone(snapshot.values),estimated_values:snapshot.estimated_values,template_id:snapshot.template_id,ingredients:(snapshot.ingredients||[]).map(i=>({key:i.key,name:i.name,...(i.name_en?{name_en:i.name_en}:{}),...(i.component_role?{component_role:i.component_role}:{}),...(i.swappable!==undefined?{swappable:i.swappable}:{}),...(i.household_unit_key?{household_unit_key:i.household_unit_key,household_unit_count:i.household_unit_count}:{}),grams:i.grams,state:i.state,food_id:i.food_id,source:i.source,reference:i.reference,values_per_100g:i.values_per_100g})),is_approximate:!!snapshot.is_approximate};}
+function freezeSnapshot(snapshot){return {name:snapshot.name,...(snapshot.name_en?{name_en:snapshot.name_en}:{}),...(snapshot.baseline_energy!=null?{baseline_energy:snapshot.baseline_energy}:{}),...(Array.isArray(snapshot.removed_component_keys)&&snapshot.removed_component_keys.length?{removed_component_keys:[...snapshot.removed_component_keys]}:{}),values:structuredClone(snapshot.values),estimated_values:snapshot.estimated_values,template_id:snapshot.template_id,ingredients:(snapshot.ingredients||[]).map(i=>({key:i.key,name:i.name,...(i.name_en?{name_en:i.name_en}:{}),...(i.component_role?{component_role:i.component_role}:{}),...(i.swappable!==undefined?{swappable:i.swappable}:{}),...(i.household_unit_key?{household_unit_key:i.household_unit_key,household_unit_count:i.household_unit_count}:{}),grams:i.grams,state:i.state,food_id:i.food_id,source:i.source,reference:i.reference,values_per_100g:i.values_per_100g})),is_approximate:!!snapshot.is_approximate};}
 export function dayTotals(s,date){
- const dayEntries=(s?.foodEntries||[]).filter(e=>e.date===date);
+ const dayEntries=(s?.foodEntries||[]).filter(e=>e.date===date).map(enrichDiaryEntryForRead);
  const totals=Object.fromEntries(metrics.map(k=>[k,dayEntries.length&&dayEntries.every(e=>e.snapshot.values[k]!=null)?Math.round(dayEntries.reduce((sum,e)=>sum+Number(e.snapshot.values[k]),0)*100)/100:null]));
  const day=(s?.foodLogs||[]).find(d=>d.date===date);
  if(!dayEntries.length&&day&&day.source!=='entries')for(const key of metrics)totals[key]=day[key]??null;
@@ -285,7 +318,12 @@ export function mealAlternatives(s,mealId,limit=6){
  const raw=alternatives(meal,s.preferences,library,limit,s.profile,a=>{
   try{const snapshots=day.meals.map(m=>m.id===mealId?a.snapshot:m.snapshot);assertDietDay(snapshots,s.preferences.diet,day.targets||plan.targets,s.profile);return !nutritionQualityIssues(sumSnapshots(snapshots),day.targets||plan.targets).length;}catch{return false;}
  });
- return raw.map(a=>a?.snapshot?{...a,snapshot:{...a.snapshot,ingredients:enrichMealIngredientsForRead(a.snapshot.ingredients,library)}}:a);
+ return raw.map(a=>{
+  if(!a?.snapshot)return a;
+  const enrichedIngs=enrichMealIngredientsForRead(a.snapshot.ingredients,library);
+  const resolvedNameEn=a.snapshot.name_en||buildNaturalMealTitleEn(enrichedIngs,library)||null;
+  return {...a,snapshot:{...a.snapshot,...(resolvedNameEn?{name_en:resolvedNameEn}:{}),ingredients:enrichedIngs}};
+ });
 }
 export function replaceMeal(s,p){
  const tz=s?.profile?.timezone||clockTimeZone();
@@ -350,16 +388,27 @@ function resolveMealComponentAlternatives(s,mealId,componentKey,limit=12){
  return {plan,day,meal,target,candidates};
 }
 export function mealComponentAlternatives(s,mealId,componentKey,limit=12){
- const {meal,target,candidates}=resolveMealComponentAlternatives(s,mealId,componentKey,limit);
+ const {day,meal,target,candidates}=resolveMealComponentAlternatives(s,mealId,componentKey,limit);
  const libIng=library.ingredients[target.key];
+ const removalCheck=evaluateComponentRemoval({
+  meal,
+  componentKey:target.key,
+  day,
+  profile:s.profile||null,
+  minDayEnergyFloor:s.profile?minSafeEnergyFloor(s.profile):null,
+  lib:library
+ });
  return {
   mealId:meal.id,
   slot:meal.slot,
   fromKey:target.key,
   fromNameAr:sanitizeFoodDisplayName(target.name||libIng?.label||target.key,target.key),
-  fromNameEn:target.name_en||libIng?.source_name||target.key,
+  fromNameEn:sanitizeFoodDisplayNameEn(target.name_en||libIng?.source_name||target.key,target.key),
   componentRole:target.component_role||libIng?.role||'dish',
   freeUnlimited:true,
+  removable:removalCheck.allowed,
+  removalBlockedReason:removalCheck.reasonCode,
+  removalEnergyDelta:removalCheck.allowed?removalCheck.energyDelta:null,
   items:candidates.map(({snapshot,...pub})=>pub)
  };
 }
@@ -384,6 +433,49 @@ export function replaceMealComponent(s,p){
  const updated=next.days.find(d=>d.date===day.date);
  const updatedMeal=updated.meals.find(m=>m.id===meal.id);
  updatedMeal.snapshot=alternative.snapshot;
+ updated.summary=sumSnapshots(updated.meals.map(m=>m.snapshot));
+ next.warnings=next.days.flatMap(d=>{const messages=assessDay(d.summary,d.targets||next.targets);return messages.length?[{date:d.date,messages}]:[];});
+ if(s.groceryChecks){
+  const prefix=plan.id+':';
+  for(const [k,v] of Object.entries(s.groceryChecks)){
+   if(k.startsWith(prefix)&&v?.checked){
+    const ingKey=k.slice(prefix.length);
+    s.groceryChecks[`${next.id}:${ingKey}`]={planId:next.id,ingredientKey:ingKey,checked:true,updatedAt:v.updatedAt||next.created_at};
+   }
+  }
+ }
+ s.plans.push(next);s.active_plan_id=next.id;return s;
+}
+export function removeMealComponent(s,p){
+ const tz=s?.profile?.timezone||clockTimeZone();
+ const mealId=typeof p?.mealId==='string'?p.mealId.trim():'';
+ const componentKey=typeof p?.componentKey==='string'?p.componentKey.trim():(typeof p?.fromKey==='string'?p.fromKey.trim():(typeof p?.key==='string'?p.key.trim():''));
+ if(!mealId||!componentKey){
+  throw apiError('COMPONENT_REMOVAL_UNAVAILABLE','This ingredient cannot be removed without breaking your meal balance or minimum nutrition targets.',{status:400,params:{ingredientKey:componentKey,reasonCode:'INVALID_REQUEST'}});
+ }
+ const {plan,day,meal}=plannedMeal(s,mealId);
+ if(day.date<localDate(clockNow(),tz))throw apiError('PAST_DAY_PLAN_IMMUTABLE','Past plan days cannot be modified.',{status:400});
+ if((s.foodEntries||[]).some(e=>e.mealId===meal.id))throw apiError('MEAL_ALREADY_CONSUMED','Cannot modify a meal that has already been logged as consumed.',{status:400});
+ const check=evaluateComponentRemoval({
+  meal,
+  componentKey,
+  day,
+  profile:s.profile||null,
+  minDayEnergyFloor:s.profile?minSafeEnergyFloor(s.profile):null,
+  lib:library,
+  snapshotBuilderFn:snapshotTemplate
+ });
+ if(!check.allowed||!check.nextSnapshot){
+  throw apiError('COMPONENT_REMOVAL_UNAVAILABLE','This ingredient cannot be removed without breaking your meal balance or minimum nutrition targets.',{status:400,params:{ingredientKey:componentKey,reasonCode:check.reasonCode||'BLOCKED'}});
+ }
+ const next=structuredClone(plan);
+ next.id='plan-'+crypto.randomUUID();
+ next.parent_id=plan.id;
+ next.created_at=isoNow();
+ next.changeReason='Meal component removed by user selection';
+ const updated=next.days.find(d=>d.date===day.date);
+ const updatedMeal=updated.meals.find(m=>m.id===meal.id);
+ updatedMeal.snapshot=check.nextSnapshot;
  updated.summary=sumSnapshots(updated.meals.map(m=>m.snapshot));
  next.warnings=next.days.flatMap(d=>{const messages=assessDay(d.summary,d.targets||next.targets);return messages.length?[{date:d.date,messages}]:[];});
  if(s.groceryChecks){
