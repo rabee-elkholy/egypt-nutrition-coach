@@ -1,7 +1,7 @@
 import {clockNow,isoNow,clockDate,clockTimeZone} from './clock.mjs';
 import library from '../data/planning-library.json' with {type:'json'};
 import {alternatives,scaleSnapshot,sumSnapshots,assessDay,nutritionQualityIssues,ingredientAllowed,snapshotTemplate} from '../planner-core.mjs';
-import {computeMealComponentAlternatives,enrichMealIngredientsForRead} from '../egyptian-component-swaps.mjs';
+import {computeMealComponentAlternatives,enrichMealIngredientsForRead,sanitizeFoodDisplayName} from '../egyptian-component-swaps.mjs';
 import {assertDietDay} from '../diet-patterns.mjs';
 import {number,dateForLog as validateLogDate,localDate,resolveClientId} from '../coaching-shared.mjs';
 import {getFoodCatalogItem} from './food-catalog.mjs';
@@ -307,6 +307,12 @@ function resolveMealComponentAlternatives(s,mealId,componentKey,limit=12){
  const target=(meal.snapshot?.ingredients||[]).find(i=>i.key===cleanKey||i.food_id===cleanKey);
  if(!target)throw apiError('COMPONENT_SWAP_UNAVAILABLE','Selected ingredient swap is unavailable or incompatible with your meal or dietary constraints.',{status:400,params:{fromKey:cleanKey,toKey:''}});
  const oldEnergy=Number(meal.snapshot?.values?.energy||0);
+ let baselineDayValid=true;
+ try{
+  assertDietDay(day.meals.map(m=>m.snapshot),s.preferences.diet,day.targets||plan.targets,s.profile);
+ }catch{
+  baselineDayValid=false;
+ }
  const candidates=computeMealComponentAlternatives({
   meal,
   componentKey:target.key,
@@ -317,8 +323,12 @@ function resolveMealComponentAlternatives(s,mealId,componentKey,limit=12){
   snapshotBuilderFn:snapshotTemplate,
   validateDayFn:nextSnapshot=>{
    try{
-    const snapshots=day.meals.map(m=>m.id===mealId?nextSnapshot:m.snapshot);
-    assertDietDay(snapshots,s.preferences.diet,day.targets||plan.targets,s.profile);
+    if(baselineDayValid){
+     const snapshots=day.meals.map(m=>m.id===mealId?nextSnapshot:m.snapshot);
+     assertDietDay(snapshots,s.preferences.diet,day.targets||plan.targets,s.profile);
+    }else{
+     assertDietDay([nextSnapshot],s.preferences.diet,null,s.profile);
+    }
     const nextEnergy=Number(nextSnapshot.values?.energy||0);
     if(oldEnergy>0&&Math.abs(nextEnergy-oldEnergy)>Math.max(220,oldEnergy*0.4))return false;
     return true;
@@ -337,7 +347,7 @@ export function mealComponentAlternatives(s,mealId,componentKey,limit=12){
   mealId:meal.id,
   slot:meal.slot,
   fromKey:target.key,
-  fromNameAr:target.name||libIng?.label||target.key,
+  fromNameAr:sanitizeFoodDisplayName(target.name||libIng?.label||target.key,target.key),
   fromNameEn:target.name_en||libIng?.source_name||target.key,
   componentRole:target.component_role||libIng?.role||'dish',
   freeUnlimited:true,

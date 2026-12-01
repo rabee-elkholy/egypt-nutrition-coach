@@ -15,6 +15,7 @@ import { normalize as normalizeAr, nameScore } from '../core.mjs';
 import { aggregate } from '../calculator.mjs';
 import { volumeGrams } from '../portions.mjs';
 import { apiError } from '../coaching-error.mjs';
+import { sanitizeFoodDisplayName } from '../egyptian-component-swaps.mjs';
 
 // Extended Egyptian Arabic / Gulf / Transliteration synonym & colloquial dictionary
 const EGYPTIAN_SYNONYMS = {
@@ -279,7 +280,8 @@ function ensureCatalogIndex() {
       ...(egEntry ? [egEntry.name_ar, egEntry.name_en, ...(egEntry.aliases || [])] : []),
       ...(estModel ? [estModel.name_ar, ...(estModel.aliases || [])] : [])
     ].filter(Boolean))];
-    const displayName = planIng?.label || item.name_presentation?.display_name || item.name;
+    const rawDisplayName = planIng?.label || item.name_presentation?.display_name || item.name;
+    const displayName = sanitizeFoodDisplayName(rawDisplayName, planIng?.key || null);
     const isNoisyUsda = !planIng && !egEntry && NOISY_USDA_RE.test(displayName || '');
 
     return {
@@ -287,7 +289,7 @@ function ensureCatalogIndex() {
       key: planIng?.key || item.id,
       planningKey: planIng?.key || null,
       name: displayName,
-      name_ar: planIng?.label || egEntry?.name_ar || item.name_presentation?.display_name || item.name,
+      name_ar: sanitizeFoodDisplayName(planIng?.label || egEntry?.name_ar || item.name_presentation?.display_name || item.name, planIng?.key || null),
       name_en: item.english || egEntry?.name_en || item.name_presentation?.source_title || null,
       aliases: searchNames,
       status: item.status,

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import library from '../data/planning-library.json' with { type: 'json' };
 import { makeWeek, snapshotTemplate } from '../planner-core.mjs';
+import { egyptianMenus } from '../egyptian-menu.mjs';
 import { resolveEgyptianHouseholdMeasure } from '../planner-household.mjs';
 import { hasCulinaryAntiPattern } from '../egyptian-component-swaps.mjs';
 import { command, empty } from '../server/coaching.mjs';
@@ -256,4 +257,160 @@ test('Cooking-prep oils deduplicate cleanly, main proteins like liver stay swapp
       );
     }
   }
+
+  // Legacy meal with pre-existing sibling quirk (chickpeas + egg) must still offer bread swaps & clean names
+  let legacyState = empty();
+  legacyState = command(legacyState, 'generate', {
+    name: 'Rabee',
+    age: 30,
+    sex: 'male',
+    weight: 80,
+    height: 176,
+    activity: 'moderate',
+    goal: 'lose',
+    budget: 'medium',
+    dietType: 'balanced',
+    region: 'egypt',
+    serviceTrack: 'nutrition_only',
+    timezone: 'Africa/Cairo'
+  });
+  const active = legacyState.plans.find(p => p.id === legacyState.active_plan_id);
+  const lastDay = active.days[active.days.length - 1];
+  const legacyMeal = {
+    id: 'legacy-chickpeas-egg-bread',
+    slot: 'dinner',
+    snapshot: snapshotTemplate(
+      { id: 'legacy-ceb', name: 'حمص بالبيض والعيش', budget_tier: 'low', regions: ['egypt'] },
+      [
+        { key: 'chickpeas', grams: '123' },
+        { key: 'egg', grams: '150' },
+        { key: 'bread', grams: '29' },
+        { key: 'tomato', grams: '75' },
+        { key: 'olive', grams: '2' }
+      ],
+      library
+    )
+  };
+  lastDay.meals[0] = legacyMeal;
+  const breadAlts = mealComponentAlternatives(legacyState, legacyMeal.id, 'bread', 12);
+  assert.equal(breadAlts.fromNameAr, 'عيش بلدي', 'bread display name must strip academic reference suffix');
+  assert.ok(breadAlts.items.length >= 3, 'baladi bread in legacy meal must offer carb swap alternatives');
+  assert.ok(breadAlts.items.some(i => i.toKey === 'wholebread' || i.toKey === 'toast' || i.toKey === 'potato'));
+  assert.equal(
+    breadAlts.items.some(i => i.nameAr.includes('عينة المرجع') || i.nameAr.includes('الجزء المأكول')),
+    false,
+    'swap alternatives must not expose raw USDA/reference suffixes'
+  );
+  const enrichedLegacy = enrichNutritionPlan(active);
+  const enrichedBread = enrichedLegacy.days.at(-1).meals[0].snapshot.ingredients.find(i => i.key === 'bread');
+  assert.equal(enrichedBread?.name, 'عيش بلدي');
+
+  // Legacy meal with retired taro + cauliflower + tahini siblings must still offer chicken thigh protein swaps
+  const legacyTaroMeal = {
+    id: 'legacy-chickenthigh-taro',
+    slot: 'lunch',
+    snapshot: snapshotTemplate(
+      { id: 'legacy-ct-taro', name: 'ورك دجاج مشوي مع قلقاس مطبوخ وقرنبيط بالطحينة', budget_tier: 'medium', regions: ['egypt'] },
+      [
+        { key: 'chickenthigh', grams: '190' },
+        { key: 'olive', grams: '5' },
+        { key: 'taro', grams: '180' },
+        { key: 'cauliflower', grams: '150' },
+        { key: 'tahini', grams: '11' },
+        { key: 'lemon', grams: '16' }
+      ],
+      library
+    )
+  };
+  lastDay.meals[1] = legacyTaroMeal;
+  const thighAlts = mealComponentAlternatives(legacyState, legacyTaroMeal.id, 'chickenthigh', 12);
+  assert.equal(thighAlts.fromNameAr, 'وراك فراخ مشوية');
+  assert.ok(thighAlts.items.length >= 4, 'grilled chicken thigh in legacy taro meal must always return protein swaps');
+  assert.ok(thighAlts.items.some(i => i.toKey === 'chicken' || i.toKey === 'beef' || i.toKey === 'turkey'));
+});
+
+test('Exhaustive audit: zero dead-end swappable components, zero academic suffixes, and clean half-step counts across all templates and catalog queries', () => {
+  const forbiddenNoiseRe = /عينة المرجع|عينة الدراسة|الجزء المأكول|المأكول فقط|بالحرارة الجافة|قبل النقع|دون دهون مضافة|من سمسم محمص|ناضج مسلوق بدون ملح|محمص بلا ملح/u;
+
+  let state = empty();
+  state = command(state, 'generate', {
+    name: 'AuditUser',
+    age: 30,
+    sex: 'male',
+    weight: 80,
+    height: 176,
+    activity: 'moderate',
+    goal: 'lose',
+    budget: 'medium',
+    dietType: 'balanced',
+    region: 'egypt',
+    serviceTrack: 'nutrition_only',
+    timezone: 'Africa/Cairo'
+  });
+  const active = state.plans.find(p => p.id === state.active_plan_id);
+  const lastDay = active.days[active.days.length - 1];
+
+  const deadEnds = [];
+  const noisyNames = [];
+  let checkedComponents = 0;
+  const allTemplates = [...library.templates, ...egyptianMenus(library)];
+
+  for (const tpl of allTemplates) {
+    const slot = (tpl.meal_slots && tpl.meal_slots[0]) || 'lunch';
+    const snap = snapshotTemplate(tpl, tpl.items, library);
+    const enrichedPlan = enrichNutritionPlan({
+      id: 'audit-plan',
+      days: [{ date: lastDay.date, meals: [{ id: `audit-${tpl.id}`, slot, snapshot: snap }] }]
+    });
+    const enrichedMeal = enrichedPlan.days[0].meals[0];
+    const origMeal = lastDay.meals[0];
+    lastDay.meals[0] = enrichedMeal;
+
+    const prepKeysSeen = new Set();
+    for (const ing of enrichedMeal.snapshot.ingredients) {
+      if (forbiddenNoiseRe.test(ing.name || '')) {
+        noisyNames.push(`${tpl.id}:${ing.key} -> ${ing.name}`);
+      }
+      if (ing.component_role === 'cooking_prep') {
+        assert.equal(prepKeysSeen.has(ing.key), false, `duplicate cooking_prep ${ing.key} in ${tpl.id}`);
+        prepKeysSeen.add(ing.key);
+      }
+      if (ing.household_unit_count != null) {
+        assert.equal(
+          Math.round(ing.household_unit_count * 2),
+          ing.household_unit_count * 2,
+          `non-half household count ${ing.household_unit_count} for ${ing.key} in ${tpl.id}`
+        );
+      }
+      if (ing.swappable) {
+        checkedComponents++;
+        const alts = mealComponentAlternatives(state, enrichedMeal.id, ing.key, 12);
+        if (forbiddenNoiseRe.test(alts.fromNameAr || '')) {
+          noisyNames.push(`from:${tpl.id}:${ing.key} -> ${alts.fromNameAr}`);
+        }
+        for (const a of alts.items) {
+          if (forbiddenNoiseRe.test(a.nameAr || '')) {
+            noisyNames.push(`alt:${tpl.id}:${ing.key}->${a.toKey} (${a.nameAr})`);
+          }
+        }
+        if (alts.items.length === 0) {
+          deadEnds.push(`${tpl.id} [${slot}] -> ${ing.key} (${ing.name}, ${ing.grams}g)`);
+        }
+      }
+    }
+    lastDay.meals[0] = origMeal;
+  }
+
+  for (const q of ['', 'عيش', 'موز', 'برتقال', 'بلطي', 'فول', 'كشري', 'جبنة', 'فراخ', 'شوفان', 'بطاطس']) {
+    const res = searchFoodCatalog({ q, limit: 30 });
+    for (const item of res.items) {
+      if (forbiddenNoiseRe.test(item.name_ar || '') || forbiddenNoiseRe.test(item.name || '')) {
+        noisyNames.push(`catalog(${q}): ${item.id} -> ${item.name_ar || item.name}`);
+      }
+    }
+  }
+
+  assert.ok(checkedComponents >= 400, `expected to audit >= 400 swappable components, audited ${checkedComponents}`);
+  assert.deepEqual(deadEnds, [], `Found swappable components returning 0 alternatives:\n${deadEnds.join('\n')}`);
+  assert.deepEqual(noisyNames, [], `Found raw academic/reference suffixes in food names:\n${noisyNames.join('\n')}`);
 });

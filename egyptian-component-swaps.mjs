@@ -10,6 +10,65 @@ const TIER_RANK = Object.freeze({ low: 1, medium: 2, high: 3 });
 export const COOKING_PREP_KEYS = new Set(['olive', 'sunfloweroil', 'garlic', 'onion', 'lemon', 'parsley']);
 const NON_SWAPPABLE_KEYS = COOKING_PREP_KEYS;
 
+// Clean everyday Egyptian Arabic display names replacing academic/USDA reference suffixes.
+export const CLEAN_INGREDIENT_AR_NAMES = Object.freeze({
+  bread: 'عيش بلدي',
+  wholebread: 'عيش أسمر',
+  cottage: 'جبنة قريش',
+  fish: 'سمك بلطي مشوي',
+  seabass: 'سمك قاروص مشوي',
+  beef: 'لحم بقري مشوي',
+  chicken: 'صدور فراخ مشوية',
+  chickenthigh: 'وراك فراخ مشوية',
+  chickenboiled: 'فراخ مسلوقة',
+  eggwhite: 'بياض بيض مطبوخ',
+  tuna: 'تونة مصفاة',
+  falafel: 'طعمية بيتي',
+  mozzarella: 'جبنة موتزاريلا لايت',
+  milk: 'لبن قليل الدسم',
+  soybeans: 'فول صويا مسلوق',
+  oats: 'شوفان',
+  potato: 'بطاطس مسلوقة',
+  dates: 'تمر',
+  peanuts: 'فول سوداني محمص',
+  tahini: 'طحينة',
+  tomato: 'طماطم طازجة',
+  cucumber: 'خيار طازج',
+  pepper: 'فلفل أخضر رومي',
+  lettuce: 'خس طازج',
+  cabbage: 'كرنب سلطة',
+  carrot: 'جزر طازج',
+  spinach: 'سبانخ مطبوخة',
+  broccoli: 'بروكلي مسلوق',
+  lemon: 'ليمون',
+  apple: 'تفاح',
+  banana: 'موز',
+  orange: 'برتقال',
+  guava: 'جوافة',
+  mango: 'مانجو',
+  melon: 'كنتالوب',
+  watermelon: 'بطيخ',
+  grape: 'عنب'
+});
+
+/**
+ * Strips academic/USDA dataset suffixes (such as "— عينة المرجع" or "— الجزء المأكول")
+ * and maps planning keys to natural everyday Egyptian food names.
+ */
+export function sanitizeFoodDisplayName(rawName, key = null) {
+  if (key && Object.hasOwn(CLEAN_INGREDIENT_AR_NAMES, key)) {
+    return CLEAN_INGREDIENT_AR_NAMES[key];
+  }
+  const text = String(rawName || '').trim();
+  if (!text) return text;
+  const cleaned = text
+    .replace(/\s*[—–-]\s*(?:عينة المرجع|عينة الدراسة|الجزء المأكول|المأكول فقط)\s*/gu, ' ')
+    .replace(/\s*(?:دون دهون مضافة|بالحرارة الجافة|قبل النقع|من سمسم محمص|ناضج مسلوق بدون ملح|محمص بلا ملح)\s*/gu, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  return cleaned || text;
+}
+
 // Slot-aware Egyptian culinary allow-lists by role so swaps always feel authentic in Egypt.
 const BREAKFAST_PROTEINS = new Set([
   'fava', 'egg', 'friedegg', 'eggwhite', 'cottage', 'feta', 'mozzarella',
@@ -88,6 +147,9 @@ export function enrichMealIngredientsForRead(ingredients, lib) {
     }
     const libIng = key ? lib?.ingredients?.[key] : null;
     const item = { ...raw };
+    if (item.name || libIng?.label) {
+      item.name = sanitizeFoodDisplayName(item.name || libIng?.label, key);
+    }
     if (libIng) {
       item.component_role = resolveComponentRole(libIng);
       item.swappable = isSwappableComponent(libIng, grams);
@@ -134,11 +196,32 @@ export function hasCulinaryAntiPattern(ingredientKeys) {
 }
 
 /**
+ * Returns true ONLY when the newly proposed candidateKey itself forms a culinary anti-pattern
+ * with one of the untouched siblingKeys (so legacy meals with pre-existing sibling quirks never
+ * block swapping an unrelated component such as baladi bread).
+ */
+export function hasNewCulinaryAntiPattern(candidateKey, siblingKeys) {
+  const sibSet = new Set(siblingKeys || []);
+  for (const rule of HARD_ANTI_PATTERNS) {
+    const groupA = rule.groupA || [];
+    const groupB = rule.groupB || [];
+    if (groupA.includes(candidateKey) && groupB.some(k => sibSet.has(k))) return true;
+    if (groupB.includes(candidateKey) && groupA.some(k => sibSet.has(k))) return true;
+  }
+  if (candidateKey === 'cottage' && (sibSet.has('potato') || sibSet.has('pasta'))) return true;
+  if ((candidateKey === 'potato' || candidateKey === 'pasta') && sibSet.has('cottage')) return true;
+  if (candidateKey === 'eggwhite' && (sibSet.has('rice') || sibSet.has('brownrice') || sibSet.has('basmati'))) return true;
+  if (['rice', 'brownrice', 'basmati'].includes(candidateKey) && sibSet.has('eggwhite')) return true;
+  if (candidateKey === 'chickpeas' && (sibSet.has('egg') || sibSet.has('friedegg'))) return true;
+  if ((candidateKey === 'egg' || candidateKey === 'friedegg') && sibSet.has('chickpeas')) return true;
+  return false;
+}
+
+/**
  * Checks whether a candidate replacement key fits the Egyptian culinary family of the meal slot and sibling keys.
  */
 export function isCulturallyCompatibleSwap(slot, role, candidateKey, siblingKeys) {
-  const nextKeys = [...siblingKeys, candidateKey];
-  if (hasCulinaryAntiPattern(nextKeys)) return false;
+  if (hasNewCulinaryAntiPattern(candidateKey, siblingKeys)) return false;
 
   const siblings = new Set(siblingKeys);
   const hasSeafood = [...siblings].some(k => SEAFOOD_KEYS.has(k));
@@ -231,15 +314,27 @@ export function computeMealComponentAlternatives({
   const userBudgetRank = TIER_RANK[preferences?.budget || 'medium'] || 2;
   const mealEnergyBefore = Number(meal.snapshot.values?.energy || 0);
   const mealProteinBefore = Number(meal.snapshot.values?.protein || 0);
+  const siblingsSet = new Set(siblingKeys);
+  const hasColdDairySibling = siblingKeys.some(k => COLD_DAIRY_KEYS.has(k));
+  const hasSeafoodSibling = siblingKeys.some(k => SEAFOOD_KEYS.has(k));
 
-  const results = [];
-  for (const cand of Object.values(lib.ingredients)) {
-    if (!cand || cand.key === target.key) continue;
-    if (siblingKeys.includes(cand.key)) continue;
-    if (cand.role !== targetRole) continue;
-    if ((TIER_RANK[cand.budget_tier] || 2) > userBudgetRank) continue;
-    if (!ingredientAllowedFn(cand, preferences, profile)) continue;
-    if (!isCulturallyCompatibleSwap(meal.slot, targetRole, cand.key, siblingKeys)) continue;
+  const evaluateCandidate = (cand, strictCulinary) => {
+    if (!cand || cand.key === target.key) return null;
+    if (siblingKeys.includes(cand.key)) return null;
+    if (cand.role !== targetRole) return null;
+    if (NON_SWAPPABLE_KEYS.has(cand.key)) return null;
+    if ((TIER_RANK[cand.budget_tier] || 2) > userBudgetRank) return null;
+    if (!ingredientAllowedFn(cand, preferences, profile)) return null;
+    if (strictCulinary) {
+      if (!isCulturallyCompatibleSwap(meal.slot, targetRole, cand.key, siblingKeys)) return null;
+    } else {
+      // Even in fallback mode, never pair seafood with cold dairy or suggest retired odd veggies
+      if (SEAFOOD_KEYS.has(cand.key) && hasColdDairySibling) return null;
+      if (COLD_DAIRY_KEYS.has(cand.key) && hasSeafoodSibling) return null;
+      if (targetRole === 'veg' && ['taro', 'cauliflower', 'pumpkin'].includes(cand.key)) return null;
+      if (targetRole === 'protein' && meal.slot === 'breakfast' && ['liver', 'lamb', 'beef', 'shrimp', 'seabass', 'salmon', 'fish'].includes(cand.key)) return null;
+      if (siblingsSet.has(cand.key)) return null;
+    }
 
     const candEnergy100 = Number(cand.values?.energy || 0);
     const candProtein100 = Number(cand.values?.protein || 0);
@@ -258,7 +353,9 @@ export function computeMealComponentAlternatives({
         : { key: ing.key, grams: String(ing.grams), ...(ing.component_id ? { component_id: ing.component_id } : {}) }
     );
 
-    const updatedName = buildUpdatedMealName(meal.snapshot.name, sourceIng.label, cand.label, nextParts, lib);
+    const cleanSourceName = sanitizeFoodDisplayName(sourceIng.label, sourceIng.key);
+    const cleanCandName = sanitizeFoodDisplayName(cand.label, cand.key);
+    const updatedName = buildUpdatedMealName(meal.snapshot.name, cleanSourceName, cleanCandName, nextParts, lib);
     const pseudoTemplate = {
       id: meal.snapshot.template_id || `custom-swap-${meal.id}`,
       name: updatedName,
@@ -267,7 +364,7 @@ export function computeMealComponentAlternatives({
       notes: meal.snapshot.notes || ''
     };
     const nextSnapshot = snapshotBuilderFn(pseudoTemplate, nextParts, lib);
-    if (validateDayFn && !validateDayFn(nextSnapshot)) continue;
+    if (validateDayFn && !validateDayFn(nextSnapshot)) return null;
 
     const nextEnergy = Number(nextSnapshot.values?.energy || 0);
     const nextProtein = Number(nextSnapshot.values?.protein || 0);
@@ -278,14 +375,15 @@ export function computeMealComponentAlternatives({
     const measure = resolveEgyptianHouseholdMeasure(cand.key, grams);
     const mealEnergyDelta = Math.round((nextEnergy - mealEnergyBefore) * 10) / 10;
     const mealProteinDelta = Math.round((nextProtein - mealProteinBefore) * 10) / 10;
-    const score = (Math.abs(mealEnergyDelta) / Math.max(mealEnergyBefore, 100)) * 2 +
+    const score = (strictCulinary ? 0 : 10) +
+      (Math.abs(mealEnergyDelta) / Math.max(mealEnergyBefore, 100)) * 2 +
       (Math.abs(mealProteinDelta) / Math.max(mealProteinBefore, 15)) * 2.5;
 
-    results.push({
+    return {
       fromKey: target.key,
       toKey: cand.key,
       componentRole: resolveComponentRole(cand),
-      nameAr: cand.label,
+      nameAr: cleanCandName,
       nameEn: cand.source_name || cand.english || cand.key,
       grams,
       householdUnitKey: measure?.unitKey || null,
@@ -299,7 +397,30 @@ export function computeMealComponentAlternatives({
       updatedMealName: updatedName,
       snapshot: nextSnapshot,
       _score: score
-    });
+    };
+  };
+
+  const results = [];
+  const seenKeys = new Set();
+  for (const cand of Object.values(lib.ingredients)) {
+    const item = evaluateCandidate(cand, true);
+    if (item) {
+      seenKeys.add(item.toKey);
+      results.push(item);
+    }
+  }
+  // Pass 2: If strict culinary pairings yield < 4 alternatives (e.g. legacy meals with retired
+  // sibling combinations like taro + cauliflower + tahini), fall back safely to clinically valid
+  // same-role swaps so a swappable ingredient never dead-ends with zero choices.
+  if (results.length < 4) {
+    for (const cand of Object.values(lib.ingredients)) {
+      if (!cand || seenKeys.has(cand.key)) continue;
+      const item = evaluateCandidate(cand, false);
+      if (item) {
+        seenKeys.add(item.toKey);
+        results.push(item);
+      }
+    }
   }
 
   return results
