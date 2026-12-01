@@ -446,14 +446,51 @@ export function computeMealComponentAlternatives({
     .map(({ _score, ...clean }) => clean);
 }
 
-function buildUpdatedMealName(originalName, oldLabel, newLabel, parts, lib) {
+const SALAD_VEG_KEYS = new Set(['tomato', 'cucumber', 'pepper', 'lettuce', 'carrot', 'cabbage']);
+
+function formatNaturalArabicMealTitle(labels) {
+  const unique = [...new Set(labels.filter(Boolean))];
+  if (!unique.length) return '';
+  if (unique.length === 1) return unique[0];
+  if (unique.length === 2) return `${unique[0]} مع ${unique[1]}`;
+  return `${unique[0]} مع ${unique.slice(1).join(' و')}`;
+}
+
+export function buildUpdatedMealName(originalName, oldLabel, newLabel, parts, lib) {
   if (originalName && oldLabel && originalName.includes(oldLabel)) {
     return originalName.replace(oldLabel, newLabel).slice(0, 120);
   }
-  const visible = parts
+  const ingredients = parts
     .map(p => lib.ingredients[p.key])
-    .filter(i => i && i.role !== 'fat' && !NON_SWAPPABLE_KEYS.has(i.key))
-    .map(i => i.label);
-  const joined = [...new Set(visible)].join(' + ');
+    .filter(i => i && !NON_SWAPPABLE_KEYS.has(i.key));
+
+  const primary = [];
+  const rawSalad = [];
+  const cookedVeg = [];
+  const swappableFats = [];
+
+  for (const ing of ingredients) {
+    const cleanLabel = sanitizeFoodDisplayName(ing.label, ing.key);
+    if (ing.role === 'fat') {
+      if (SWAPPABLE_HEALTHY_FATS.has(ing.key)) swappableFats.push(cleanLabel);
+      continue;
+    }
+    if (ing.role === 'veg') {
+      if (SALAD_VEG_KEYS.has(ing.key)) rawSalad.push(cleanLabel);
+      else cookedVeg.push(cleanLabel);
+      continue;
+    }
+    primary.push(cleanLabel);
+  }
+
+  const vegLabels = [
+    ...cookedVeg,
+    ...(rawSalad.length >= 2 ? ['خضار طازج'] : rawSalad)
+  ];
+  const visible = primary.length > 0 || vegLabels.length > 0
+    ? [...primary, ...vegLabels]
+    : swappableFats;
+
+  const joined = formatNaturalArabicMealTitle(visible);
   return (joined || newLabel || originalName || 'وجبة').slice(0, 120);
 }

@@ -4,7 +4,7 @@ import library from '../data/planning-library.json' with { type: 'json' };
 import { makeWeek, snapshotTemplate } from '../planner-core.mjs';
 import { egyptianMenus } from '../egyptian-menu.mjs';
 import { resolveEgyptianHouseholdMeasure } from '../planner-household.mjs';
-import { hasCulinaryAntiPattern } from '../egyptian-component-swaps.mjs';
+import { buildUpdatedMealName, hasCulinaryAntiPattern } from '../egyptian-component-swaps.mjs';
 import { command, empty } from '../server/coaching.mjs';
 import { mealComponentAlternatives, enrichNutritionPlan } from '../server/food.mjs';
 import { searchFoodCatalog, getFoodCatalogItem } from '../server/food-catalog.mjs';
@@ -459,4 +459,47 @@ test('Permanent architecture guard: zero Arabic runtime regexes, clean source da
   assert.equal(m.portionSummaryAr.includes('زيت'), false, 'Arabic portion summary must structurally exclude cooking_prep olive oil');
   assert.equal(m.portionSummaryAr.includes('ثوم'), false, 'Arabic portion summary must structurally exclude cooking_prep garlic');
   assert.ok(m.portionSummary && !/olive|garlic/i.test(m.portionSummary), 'English portion summary must structurally exclude cooking_prep items');
+});
+
+test('Swapped meal titles use natural Arabic مع/و conjunctions and group raw salad vegetables with zero + separators', () => {
+  const titleWithSalad = buildUpdatedMealName(
+    'حمص بالطحينة وعيش بلدي',
+    'حمص مسلوق',
+    'فول مسلوق',
+    [
+      { key: 'fava', grams: '320' },
+      { key: 'tahini', grams: '11' },
+      { key: 'bread', grams: '29' },
+      { key: 'tomato', grams: '75' },
+      { key: 'cucumber', grams: '90' },
+      { key: 'pepper', grams: '50' },
+      { key: 'lemon', grams: '16' },
+      { key: 'garlic', grams: '2' }
+    ],
+    library
+  );
+  assert.equal(titleWithSalad.includes('+'), false, `Swapped meal title must not use '+': ${titleWithSalad}`);
+  assert.equal(titleWithSalad, 'فول مسلوق مع عيش بلدي وخضار طازج');
+
+  const titleTwoItems = buildUpdatedMealName(
+    'حمص بالعيش',
+    'حمص مسلوق',
+    'فول مسلوق',
+    [
+      { key: 'fava', grams: '250' },
+      { key: 'bread', grams: '50' }
+    ],
+    library
+  );
+  assert.equal(titleTwoItems, 'فول مسلوق مع عيش بلدي');
+
+  const titleSingleNut = buildUpdatedMealName(
+    'فول سوداني',
+    'فول سوداني محمص',
+    'لوز',
+    [{ key: 'almonds', grams: '50' }],
+    library
+  );
+  assert.equal(titleSingleNut.includes('+'), false);
+  assert.ok(titleSingleNut.length > 0);
 });
