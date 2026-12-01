@@ -35,6 +35,7 @@
   },
   "overrides": {
     "esbuild": "$esbuild",
+    "ws": "8.23.0",
     "miniflare": {
       "sharp": "0.35.5",
       "undici": "7.30.1"
