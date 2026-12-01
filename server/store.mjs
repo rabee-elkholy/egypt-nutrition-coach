@@ -76,7 +76,8 @@ export async function loadAccount(db,user){
       db.prepare('SELECT body FROM coaching_activity_logs WHERE user_id=? ORDER BY date, log_id').bind(user),
       db.prepare('SELECT body FROM coaching_body_measurements WHERE user_id=? ORDER BY date').bind(user),
       db.prepare('SELECT body FROM coaching_food_favorites WHERE user_id=? ORDER BY created_at DESC').bind(user),
-      db.prepare('SELECT date FROM coaching_streak_freezes WHERE user_id=? ORDER BY date').bind(user)
+      db.prepare('SELECT date FROM coaching_streak_freezes WHERE user_id=? ORDER BY date').bind(user),
+      db.prepare('SELECT plan_id,ingredient_key,checked,updated_at FROM coaching_grocery_checks WHERE user_id=?').bind(user)
      );
     }
     const wellnessStart=batchStmts.length;
@@ -95,6 +96,7 @@ export async function loadAccount(db,user){
     const bodyMeas=extendedReady?results[extStart+1]:null;
     const favs=extendedReady?results[extStart+2]:null;
     const freezes=extendedReady?results[extStart+3]:null;
+    const groceryRows=extendedReady?results[extStart+4]:null;
     const recipesRows=wellnessReady?results[wellnessStart]:null;
     const cardioRows=wellnessReady?results[wellnessStart+1]:null;
     const cycleRows=wellnessReady?results[wellnessStart+2]:null;
@@ -153,6 +155,16 @@ export async function loadAccount(db,user){
     }
     if(freezes?.results?.length){
      parsed.streakFreezes=[...new Set([...(parsed.streakFreezes||[]),...freezes.results.map(r=>r.date)])].sort();
+    }
+    if(groceryRows?.results?.length){
+     parsed.groceryChecks||={};
+     for(const r of groceryRows.results){
+      const key=`${r.plan_id}:${r.ingredient_key}`;
+      const existing=parsed.groceryChecks[key];
+      if(!existing||!existing.updatedAt||String(r.updated_at||'')>=String(existing.updatedAt||'')){
+       parsed.groceryChecks[key]={planId:r.plan_id,ingredientKey:r.ingredient_key,checked:Boolean(r.checked),updatedAt:r.updated_at};
+      }
+     }
     }
     if(recipesRows?.results?.length){
      const map=new Map((parsed.customRecipes||[]).map(x=>[x.id,x]));
@@ -216,8 +228,8 @@ export function deriveSyncDeltas(state,action,payload={},nowIso=isoNow(),previou
 }
 
 async function hasExtendedTables(db){
- const result=await db.prepare("SELECT COUNT(*) AS total FROM sqlite_master WHERE type='table' AND name IN ('coaching_activity_logs','coaching_body_measurements','coaching_food_favorites','coaching_usage_quotas','coaching_streak_freezes')").first();
- return result?.total===5;
+ const result=await db.prepare("SELECT COUNT(*) AS total FROM sqlite_master WHERE type='table' AND name IN ('coaching_activity_logs','coaching_body_measurements','coaching_food_favorites','coaching_grocery_checks','coaching_usage_quotas','coaching_streak_freezes')").first();
+ return result?.total===6;
 }
 
 async function hasWellnessTables(db){
@@ -379,6 +391,21 @@ export async function saveAccount(db,user,state,previousRevision,{key,digest,act
     if(dStr)statements.push(db.prepare('INSERT OR IGNORE INTO coaching_streak_freezes(user_id,date,auto_applied,created_at) SELECT ?,?,0,? WHERE EXISTS(SELECT 1 FROM coaching_accounts WHERE user_id=? AND revision=? AND body=?)').bind(user,dStr,nowIso,user,state.revision,body));
    }
   }
+  if(extendedReady){
+   const prevChecks=(previousState._normalizedStorageVersion===1&&!claimSource)?(previousState.groceryChecks||{}):{};
+   const nextChecks=state.groceryChecks||{};
+   for(const [k,v] of Object.entries(nextChecks)){
+    if(!v||typeof v.planId!=='string'||typeof v.ingredientKey!=='string')continue;
+    if(canonicalJson(prevChecks[k])!==canonicalJson(v)){
+     statements.push(db.prepare('INSERT OR REPLACE INTO coaching_grocery_checks(user_id,plan_id,ingredient_key,checked,updated_at) SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM coaching_accounts WHERE user_id=? AND revision=? AND body=?)').bind(user,v.planId,v.ingredientKey,v.checked?1:0,v.updatedAt||nowIso,user,state.revision,body));
+    }
+   }
+   for(const [k,v] of Object.entries(prevChecks)){
+    if(!Object.hasOwn(nextChecks,k)&&v&&typeof v.planId==='string'&&typeof v.ingredientKey==='string'){
+     statements.push(db.prepare('DELETE FROM coaching_grocery_checks WHERE user_id=? AND plan_id=? AND ingredient_key=? AND EXISTS(SELECT 1 FROM coaching_accounts WHERE user_id=? AND revision=? AND body=?)').bind(user,v.planId,v.ingredientKey,user,state.revision,body));
+    }
+   }
+  }
  }
 
  if(coachingReady){
@@ -394,7 +421,7 @@ export async function saveAccount(db,user,state,previousRevision,{key,digest,act
 
  if(claimSource){
   const from=claimSource.userId;
-  for(const [table,columns]of [['coaching_plans','plan_id,created_at,body'],['coaching_workout_plans','plan_id,body'],['coaching_account_consents','consent_type,version,accepted,at']])statements.push(db.prepare(`INSERT OR IGNORE INTO ${table}(user_id,${columns}) SELECT ?,${columns} FROM ${table} WHERE user_id=? AND EXISTS(SELECT 1 FROM coaching_accounts WHERE user_id=? AND revision=? AND body=?)`).bind(user,from,user,state.revision,body));
+  for(const [table,columns]of [['coaching_plans','plan_id,created_at,body'],['coaching_workout_plans','plan_id,body'],['coaching_account_consents','consent_type,version,accepted,at'],...(extendedReady?[['coaching_grocery_checks','plan_id,ingredient_key,checked,updated_at']]:[])])statements.push(db.prepare(`INSERT OR IGNORE INTO ${table}(user_id,${columns}) SELECT ?,${columns} FROM ${table} WHERE user_id=? AND EXISTS(SELECT 1 FROM coaching_accounts WHERE user_id=? AND revision=? AND body=?)`).bind(user,from,user,state.revision,body));
   for(const table of ['coaching_food_entries','coaching_water_logs','coaching_weight_logs','coaching_workout_logs','coaching_sessions','coaching_checkins','coaching_sync_outbox','coaching_account_consents','coaching_requests','coaching_plans','coaching_workout_plans','coaching_changes','coaching_accounts',...(coachingReady?['coaching_cases','coaching_feedback']:[]),...(extendedReady?['coaching_activity_logs','coaching_body_measurements','coaching_food_favorites','coaching_grocery_checks','coaching_streak_freezes']:[]),...(wellnessReady?['coaching_custom_recipes','coaching_cardio_logs','coaching_cycle_logs']:[])])statements.push(db.prepare(`DELETE FROM ${table} WHERE user_id=? AND EXISTS(SELECT 1 FROM coaching_accounts WHERE user_id=? AND revision=? AND body=?)`).bind(from,user,state.revision,body));
   statements.push(db.prepare("INSERT INTO coaching_auth_sessions(user_id,session_id,device_id,created_at,expires_at,revoked_at) SELECT ?,'__claimed__',?,?,NULL,? WHERE EXISTS(SELECT 1 FROM coaching_accounts WHERE user_id=? AND revision=? AND body=?)").bind(from,user,nowIso,nowIso,user,state.revision,body));
  }
@@ -427,6 +454,14 @@ export async function backfillAccountToNormalizedTables(db,user){
  }
  for(const c of s.checkins||[]){
   stmts.push(db.prepare('INSERT OR REPLACE INTO coaching_checkins(user_id,date,at,body) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM coaching_accounts WHERE user_id=? AND revision=?)').bind(user,c.date,c.at||nowIso,JSON.stringify(c),user,s.revision));
+ }
+ const extendedReady=await hasExtendedTables(db);
+ if(extendedReady){
+  for(const v of Object.values(s.groceryChecks||{})){
+   if(v&&typeof v.planId==='string'&&typeof v.ingredientKey==='string'){
+    stmts.push(db.prepare('INSERT OR REPLACE INTO coaching_grocery_checks(user_id,plan_id,ingredient_key,checked,updated_at) SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM coaching_accounts WHERE user_id=? AND revision=?)').bind(user,v.planId,v.ingredientKey,v.checked?1:0,v.updatedAt||nowIso,user,s.revision));
+   }
+  }
  }
  if(stmts.length){const result=await db.batch(stmts);if(!result.some(r=>r.meta.changes))throw apiError('ACCOUNT_BACKFILL_CONFLICT','Account changed during migration backfill; reload and retry.',{status:409});}
  return {

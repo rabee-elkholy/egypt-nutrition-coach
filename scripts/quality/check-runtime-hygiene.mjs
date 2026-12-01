@@ -20,9 +20,11 @@ const NEW_REGEXP_RE = /new\s+RegExp\s*\(([^)]+)\)/g;
 
 const RUNTIME_GUARDED_MODULES = [
   'egyptian-component-swaps.mjs',
+  'grocery-consolidation.mjs',
   'planner-household.mjs',
   'server/food.mjs',
   'server/food-catalog.mjs',
+  'server/nutrition-tools.mjs',
   'scripts/build-catalog-sqlite.mjs'
 ];
 

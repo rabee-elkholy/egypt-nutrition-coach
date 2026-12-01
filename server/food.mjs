@@ -1,7 +1,8 @@
 import {clockNow,isoNow,clockDate,clockTimeZone} from './clock.mjs';
 import library from '../data/planning-library.json' with {type:'json'};
-import {alternatives,scaleSnapshot,sumSnapshots,assessDay,nutritionQualityIssues,ingredientAllowed,snapshotTemplate} from '../planner-core.mjs';
+import {alternatives,scaleSnapshot,sumSnapshots,assessDay,assessDayCodes,nutritionQualityIssues,ingredientAllowed,snapshotTemplate} from '../planner-core.mjs';
 import {buildCleanMealPortionSummary,buildNaturalMealTitleEn,computeMealComponentAlternatives,enrichMealIngredientsForRead,evaluateComponentRemoval,sanitizeFoodDisplayName,sanitizeFoodDisplayNameEn} from '../egyptian-component-swaps.mjs';
+import {canonicalGroceryKey} from '../grocery-consolidation.mjs';
 import {assertDietDay} from '../diet-patterns.mjs';
 import {number,dateForLog as validateLogDate,localDate,minSafeEnergyFloor,resolveClientId} from '../coaching-shared.mjs';
 import {getFoodCatalogItem} from './food-catalog.mjs';
@@ -19,6 +20,7 @@ export function enrichNutritionPlan(plan,profile=null){
   ...plan,
   days:plan.days.map(day=>({
    ...day,
+   warningCodes:day.summary&&(day.targets||plan.targets)?assessDayCodes(day.summary,day.targets||plan.targets):(Array.isArray(day.warningCodes)?day.warningCodes:[]),
    meals:(day.meals||[]).map(meal=>{
     if(!meal?.snapshot)return meal;
     const enrichedIngredients=enrichMealIngredientsForRead(meal.snapshot.ingredients,library,{
@@ -325,6 +327,17 @@ export function mealAlternatives(s,mealId,limit=6){
   return {...a,snapshot:{...a.snapshot,...(resolvedNameEn?{name_en:resolvedNameEn}:{}),ingredients:enrichedIngs}};
  });
 }
+function migratePlanGroceryChecks(s,fromPlanId,toPlanId,fallbackTimestamp){
+ if(!s?.groceryChecks||!fromPlanId||!toPlanId)return;
+ const prefix=fromPlanId+':';
+ for(const [k,v] of Object.entries(s.groceryChecks)){
+  if(k.startsWith(prefix)&&v?.checked){
+   const canonKey=canonicalGroceryKey(k.slice(prefix.length));
+   if(!canonKey)continue;
+   s.groceryChecks[`${toPlanId}:${canonKey}`]={planId:toPlanId,ingredientKey:canonKey,checked:true,updatedAt:v.updatedAt||fallbackTimestamp};
+  }
+ }
+}
 export function replaceMeal(s,p){
  const tz=s?.profile?.timezone||clockTimeZone();
  const {plan,day,meal}=plannedMeal(s,p.mealId);
@@ -336,15 +349,7 @@ export function replaceMeal(s,p){
  const next=structuredClone(plan);next.id='plan-'+crypto.randomUUID();next.parent_id=plan.id;next.created_at=isoNow();next.changeReason='Meal replaced by user selection';
  const updated=next.days.find(d=>d.date===day.date);const updatedMeal=updated.meals.find(m=>m.id===meal.id);updatedMeal.snapshot=alternative.snapshot;if(p.fromPantry===true)updatedMeal.fromPantry=true;
  updated.summary=sumSnapshots(updated.meals.map(m=>m.snapshot));next.warnings=next.days.flatMap(d=>{const messages=assessDay(d.summary,d.targets||next.targets);return messages.length?[{date:d.date,messages}]:[];});
- if(s.groceryChecks){
-  const prefix=plan.id+':';
-  for(const [k,v] of Object.entries(s.groceryChecks)){
-   if(k.startsWith(prefix)&&v?.checked){
-    const ingKey=k.slice(prefix.length);
-    s.groceryChecks[`${next.id}:${ingKey}`]={planId:next.id,ingredientKey:ingKey,checked:true,updatedAt:v.updatedAt||next.created_at};
-   }
-  }
- }
+ migratePlanGroceryChecks(s,plan.id,next.id,next.created_at);
   s.plans.push(next);s.active_plan_id=next.id;return s;
 }
 function resolveMealComponentAlternatives(s,mealId,componentKey,limit=12){
@@ -435,15 +440,7 @@ export function replaceMealComponent(s,p){
  updatedMeal.snapshot=alternative.snapshot;
  updated.summary=sumSnapshots(updated.meals.map(m=>m.snapshot));
  next.warnings=next.days.flatMap(d=>{const messages=assessDay(d.summary,d.targets||next.targets);return messages.length?[{date:d.date,messages}]:[];});
- if(s.groceryChecks){
-  const prefix=plan.id+':';
-  for(const [k,v] of Object.entries(s.groceryChecks)){
-   if(k.startsWith(prefix)&&v?.checked){
-    const ingKey=k.slice(prefix.length);
-    s.groceryChecks[`${next.id}:${ingKey}`]={planId:next.id,ingredientKey:ingKey,checked:true,updatedAt:v.updatedAt||next.created_at};
-   }
-  }
- }
+ migratePlanGroceryChecks(s,plan.id,next.id,next.created_at);
  s.plans.push(next);s.active_plan_id=next.id;return s;
 }
 export function removeMealComponent(s,p){
@@ -478,14 +475,6 @@ export function removeMealComponent(s,p){
  updatedMeal.snapshot=check.nextSnapshot;
  updated.summary=sumSnapshots(updated.meals.map(m=>m.snapshot));
  next.warnings=next.days.flatMap(d=>{const messages=assessDay(d.summary,d.targets||next.targets);return messages.length?[{date:d.date,messages}]:[];});
- if(s.groceryChecks){
-  const prefix=plan.id+':';
-  for(const [k,v] of Object.entries(s.groceryChecks)){
-   if(k.startsWith(prefix)&&v?.checked){
-    const ingKey=k.slice(prefix.length);
-    s.groceryChecks[`${next.id}:${ingKey}`]={planId:next.id,ingredientKey:ingKey,checked:true,updatedAt:v.updatedAt||next.created_at};
-   }
-  }
- }
+ migratePlanGroceryChecks(s,plan.id,next.id,next.created_at);
  s.plans.push(next);s.active_plan_id=next.id;return s;
 }

@@ -1,8 +1,16 @@
 // Nutrition services: Pantry Finder, Smart Grocery List, MENA Barcode Lookup/Submission, and Fasting/Ramadan state
 import { pantryCatalog, pantryAlternatives } from '../pantry.mjs';
 import { groceryList, nutritionQualityIssues, sumSnapshots } from '../planner-core.mjs';
-import { preferredPortion, resolveEgyptianHouseholdMeasure } from '../planner-household.mjs';
-import { sanitizeFoodDisplayName, sanitizeFoodDisplayNameEn } from '../egyptian-component-swaps.mjs';
+import { preferredPortion } from '../planner-household.mjs';
+import {
+  canonicalGroceryKey,
+  estimateRawPurchaseGrams,
+  groceryAliasKeysFor,
+  resolveGroceryWindow,
+  resolveShoppingDisplayNames,
+  resolveShoppingHouseholdMeasure,
+  resolveShoppingPurchaseState
+} from '../grocery-consolidation.mjs';
 import { assertDietDay } from '../diet-patterns.mjs';
 import { library, plannedMeal, activePlan } from './food.mjs';
 import { getFoodCatalogItem } from './food-catalog.mjs';
@@ -79,14 +87,56 @@ export function getPantryAlternatives(s, body = {}) {
 }
 
 export function getPlanGroceryList(s, plan, daysScope = 'all', todayDate = null, { preview = false } = {}) {
-  const mode = daysScope === 'remaining' ? 'remaining' : (daysScope === '3' ? '3' : 'whole');
+  const windowMeta = resolveGroceryWindow(plan, daysScope, todayDate);
+  const mode = windowMeta.daysScope === 'remaining' ? 'remaining' : (windowMeta.daysScope === '3' ? '3' : 'whole');
   const rawItems = groceryList(plan, mode, s.foodEntries || [], todayDate);
   const batchPrepMode = Boolean(plan?.batchPrepMode || s?.preferences?.batchPrepMode || s?.profile?.batchPrepMode);
   const checks = s.groceryChecks || {};
+
+  // Consolidate cooking-method variants (e.g. egg + friedegg, chicken + chickenboiled + shawarma_chicken)
+  // into single canonical supermarket staples with deduplicated mealRefs and summed weights.
+  const consolidatedMap = new Map();
+  for (const item of rawItems) {
+    const rawKey = item.ingredientKey || item.food_id;
+    const canonKey = canonicalGroceryKey(rawKey);
+    const unitBucket = item.grams == null ? (item.unit || 'unit') : 'grams';
+    const mergeKey = `${canonKey}|${unitBucket}`;
+    const existing = consolidatedMap.get(mergeKey);
+    if (!existing) {
+      consolidatedMap.set(mergeKey, {
+        ingredientKey: canonKey,
+        food_id: library.ingredients[canonKey]?.food_id || item.food_id,
+        name: library.ingredients[canonKey]?.label || item.name,
+        state: item.state,
+        grams: item.grams != null ? Number(item.grams) : null,
+        quantity: item.quantity != null ? Number(item.quantity) : null,
+        unit: item.unit,
+        serving_label: item.serving_label,
+        mealRefs: [...(item.mealRefs || [])],
+        sourceKeys: [rawKey],
+        notes: item.notes
+      });
+    } else {
+      if (item.grams != null) {
+        existing.grams = (existing.grams || 0) + Number(item.grams);
+      } else if (item.quantity != null) {
+        existing.quantity = (existing.quantity || 0) + Number(item.quantity);
+      }
+      for (const ref of item.mealRefs || []) {
+        if (!existing.mealRefs.includes(ref)) existing.mealRefs.push(ref);
+      }
+      if (!existing.sourceKeys.includes(rawKey)) existing.sourceKeys.push(rawKey);
+    }
+  }
+
+  const consolidatedItems = [...consolidatedMap.values()].sort((a, b) =>
+    String(a.name || a.ingredientKey).localeCompare(String(b.name || b.ingredientKey), 'en')
+  );
+
   const buckets = new Map();
   let totalItemsCount = 0;
   let batchConsolidatedCount = 0;
-  for (const item of rawItems) {
+  for (const item of consolidatedItems) {
     totalItemsCount++;
     const isBatchPrep = batchPrepMode && (item.mealRefs?.length || 0) >= 2;
     if (isBatchPrep) batchConsolidatedCount++;
@@ -95,39 +145,71 @@ export function getPlanGroceryList(s, plan, daysScope = 'all', todayDate = null,
     if (!buckets.has(aisleKey)) buckets.set(aisleKey, { ...AISLE_META[aisleKey], items: [] });
     const totalGrams = item.grams != null ? Math.round(Number(item.grams)) : null;
     const ing = library.ingredients[item.ingredientKey];
-    let practicalQuantityLabel = totalGrams != null ? `${totalGrams} g` : `${item.quantity} ${item.serving_label || item.unit}`;
+    const purchaseState = resolveShoppingPurchaseState(item.ingredientKey, item.state);
+    const estimatedRawGrams = estimateRawPurchaseGrams(item.ingredientKey, totalGrams, purchaseState);
+    let practicalQuantityLabel = totalGrams != null
+      ? `${totalGrams} g`
+      : `${item.quantity} ${item.serving_label || item.unit}`;
     if (totalGrams != null && ing) {
       try {
         const portion = preferredPortion(ing, totalGrams);
         if (portion?.label) practicalQuantityLabel = `${totalGrams} g (~${portion.label})`;
       } catch {}
     }
-    const checkRecord = checks[`${plan.id}:${item.ingredientKey}`];
+
+    // Honor canonical check state first; fall back to any legacy variant alias check for seamless upgrade.
+    const aliasKeys = [...new Set([...groceryAliasKeysFor(item.ingredientKey), ...(item.sourceKeys || [])])];
+    const canonicalCheck = checks[`${plan.id}:${item.ingredientKey}`];
+    const isChecked = canonicalCheck !== undefined
+      ? Boolean(canonicalCheck?.checked)
+      : aliasKeys.some(k => Boolean(checks[`${plan.id}:${k}`]?.checked));
+
     const catItem = getFoodCatalogItem(item.food_id || item.ingredientKey);
-    const nameAr = sanitizeFoodDisplayName(catItem?.name_ar || ing?.label || item.name, item.ingredientKey);
-    const nameEn = sanitizeFoodDisplayNameEn(catItem?.name_en || ing?.source_name || item.name, item.ingredientKey);
-    const household = totalGrams != null ? resolveEgyptianHouseholdMeasure(item.ingredientKey, totalGrams) : null;
+    const { nameAr, nameEn } = resolveShoppingDisplayNames(
+      item.ingredientKey,
+      catItem?.name_ar || ing?.label || item.name,
+      catItem?.name_en || ing?.source_name || item.name
+    );
+    const household = totalGrams != null
+      ? resolveShoppingHouseholdMeasure(item.ingredientKey, totalGrams, estimatedRawGrams)
+      : null;
+
     buckets.get(aisleKey).items.push({
       ingredientKey: item.ingredientKey,
       foodId: item.food_id,
-      name: item.name,
+      name: nameEn,
       nameEn,
       nameAr,
-      state: item.state,
-      preparationState: item.state,
+      state: purchaseState,
+      preparationState: purchaseState,
       totalGrams,
+      ...(estimatedRawGrams != null ? { estimatedRawGrams } : {}),
       practicalQuantityLabel,
       ...(household ? { householdUnitKey: household.unitKey, householdUnitCount: household.unitCount } : {}),
-      checked: Boolean(checkRecord?.checked),
+      checked: isChecked,
       isBatchPrep,
       batchMealCount: item.mealRefs?.length || 0,
       mealRefs: item.mealRefs || [],
+      ...(item.sourceKeys.length > 1 ? { sourceKeys: item.sourceKeys } : {}),
       notes: item.notes
     });
   }
   return {
     planId: plan.id,
-    daysScope: daysScope === 'remaining' || daysScope === '3' || daysScope === '7' ? daysScope : 'all',
+    daysScope: windowMeta.daysScope,
+    serverDate: windowMeta.serverDate,
+    planStartDate: windowMeta.planStartDate,
+    planEndDate: windowMeta.planEndDate,
+    scopeStartDate: windowMeta.scopeStartDate,
+    scopeEndDate: windowMeta.scopeEndDate,
+    scopeDaysCount: windowMeta.scopeDaysCount,
+    remainingPlanDaysCount: windowMeta.remainingPlanDaysCount,
+    planWindowStatus: windowMeta.planWindowStatus,
+    recommendedScope: windowMeta.recommendedScope,
+    excludesLoggedMeals: windowMeta.excludesLoggedMeals,
+    canPrepareNextWeek: windowMeta.canPrepareNextWeek,
+    nextWeekStartDate: windowMeta.nextWeekStartDate,
+    nextWeekEndDate: windowMeta.nextWeekEndDate,
     budgetTier: s?.preferences?.budget || null,
     batchPrepMode,
     batchConsolidatedCount,

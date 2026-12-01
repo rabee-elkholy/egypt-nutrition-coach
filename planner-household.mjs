@@ -285,6 +285,9 @@ const EGYPTIAN_HOUSEHOLD_BY_KEY=Object.freeze({
  garlic:{unitKey:'clove',unitGrams:3,step:1}
 });
 
+const QUARTER_LOAF_KEYS = new Set(['bread', 'wholebread']);
+const CUP_PROMOTED_GRAIN_KEYS = new Set(['rice', 'basmati', 'brownrice', 'pasta', 'bulgur', 'couscous', 'quinoa']);
+
 /**
  * Resolves a structured, English-keyed Egyptian household measure for a planning ingredient key and gram weight.
  */
@@ -294,9 +297,14 @@ export function resolveEgyptianHouseholdMeasure(key,grams){
  let spec=EGYPTIAN_HOUSEHOLD_BY_KEY[key]||null;
  if(key==='olive'){
   spec=numericGrams>=12?{unitKey:'tbsp',unitGrams:14,step:.5}:{unitKey:'tsp',unitGrams:5,step:.5};
+ }else if(CUP_PROMOTED_GRAIN_KEYS.has(key)&&numericGrams>=160){
+  spec={unitKey:'cup',unitGrams:160,step:.5};
  }
  if(!spec)return null;
  const rawCount=numericGrams/spec.unitGrams;
+ if(QUARTER_LOAF_KEYS.has(key)&&rawCount<0.38){
+  return {unitKey:spec.unitKey,unitCount:0.25,unitGrams:spec.unitGrams,step:0.25};
+ }
  const effectiveStep=spec.step>=1?1:0.5;
  const snapped=Math.max(effectiveStep,Math.round(rawCount/effectiveStep)*effectiveStep);
  const unitCount=Math.round(snapped*2)/2;

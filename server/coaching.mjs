@@ -20,6 +20,7 @@ import {applyDiningOutLog,applyPostFeastRebalance} from './dining-out.mjs';
 import {applyOpenWorkoutSession} from './workouts-adaptive-sessions.mjs';
 import {applySaveCustomWorkoutPlan} from './custom-workout-builder.mjs';
 import {applyCommitCustomMealPlan} from './custom-meal-builder.mjs';
+import {canonicalGroceryKey,groceryAliasKeysFor} from '../grocery-consolidation.mjs';
 import {apiError} from '../coaching-error.mjs';
 
 const userTz=s=>s?.profile?.timezone||clockTimeZone()||'Africa/Cairo';
@@ -889,7 +890,7 @@ export function command(input,action,p){
  const tz=userTz(s),currDate=userToday(s);
  if(settingsActions.has(action)){const result=applySettingsCommand(s,action,p);s.lastReview=null;if(['steps','activity'].includes(action)&&p?.preservePending!==true)discardPending(s);return result;}
  if(action!=='review')s.lastReview=null;
- if(!['review','adaptation','timezone','notification_preferences','voice_coaching_preferences','workout_ui_mode','profile_update','food_favorite','grocery_toggle','fasting_log','ramadan_mode','seasonal_flex','cycle_gentle_session','body_measurement','streak_freeze','post_feast_rebalance','open_workout_session'].includes(action))discardPending(s);
+ if(!['review','adaptation','timezone','notification_preferences','voice_coaching_preferences','workout_ui_mode','profile_update','food_favorite','grocery_toggle','grocery_batch_toggle','fasting_log','ramadan_mode','seasonal_flex','cycle_gentle_session','body_measurement','streak_freeze','post_feast_rebalance','open_workout_session'].includes(action))discardPending(s);
  if(action==='confirm_schedule'){
   if(!needsScheduleConfirmation(s))throw apiError('SCHEDULE_ALREADY_CONFIRMED','Workout schedule weekday convention has already been confirmed.',{status:400});
   const map=plainRecord(p.dayMap,'dayMap'),before=s.workoutPlan;
@@ -1227,10 +1228,43 @@ export function command(input,action,p){
   s.foodLogs=(s.foodLogs||[]).filter(d=>d.date!==toDate);
   s.foodLogs.push({date:toDate,complete:false,energy,protein:totals.protein,plannedEnergy,adherence,source:'entries',planId:s.active_plan_id,completionPolicy:1,confirmedAt:null});
  }else if(action==='grocery_toggle'){
-  const ingredientKey=p.ingredientKey||p.itemKey;
-  if(typeof p.planId!=='string'||!p.planId||typeof ingredientKey!=='string'||!ingredientKey||typeof p.checked!=='boolean')throw apiError('VALIDATION_ERROR','planId, ingredientKey, and boolean checked are required.',{status:400});
+  const rawKey=p.ingredientKey||p.itemKey;
+  if(typeof p.planId!=='string'||!p.planId||typeof rawKey!=='string'||!rawKey.trim()||typeof p.checked!=='boolean')throw apiError('VALIDATION_ERROR','planId, ingredientKey, and boolean checked are required.',{status:400});
+  const ingredientKey=canonicalGroceryKey(rawKey);
+  const nowTs=isoNow();
   s.groceryChecks||={};
-  s.groceryChecks[`${p.planId}:${ingredientKey}`]={planId:p.planId,ingredientKey,checked:p.checked,updatedAt:isoNow()};
+  for(const alias of groceryAliasKeysFor(ingredientKey)){
+   if(alias!==ingredientKey)delete s.groceryChecks[`${p.planId}:${alias}`];
+  }
+  s.groceryChecks[`${p.planId}:${ingredientKey}`]={planId:p.planId,ingredientKey,checked:p.checked,updatedAt:nowTs};
+ }else if(action==='grocery_batch_toggle'){
+  if(typeof p.planId!=='string'||!p.planId.trim())throw apiError('VALIDATION_ERROR','planId is required for grocery_batch_toggle.',{status:400});
+  const targetPlanId=p.planId.trim();
+  const nowTs=isoNow();
+  s.groceryChecks||={};
+  if(p.uncheckAll===true){
+   const prefix=targetPlanId+':';
+   for(const [k,v] of Object.entries(s.groceryChecks)){
+    if(k.startsWith(prefix)&&v?.checked){
+     const canonKey=canonicalGroceryKey(k.slice(prefix.length));
+     if(canonKey&&canonKey!==k.slice(prefix.length))delete s.groceryChecks[k];
+     if(canonKey)s.groceryChecks[`${targetPlanId}:${canonKey}`]={planId:targetPlanId,ingredientKey:canonKey,checked:false,updatedAt:nowTs};
+    }
+   }
+  }else{
+   const keys=Array.isArray(p.ingredientKeys)?p.ingredientKeys:null;
+   if(!keys||keys.length<1||keys.length>100||typeof p.checked!=='boolean'){
+    throw apiError('VALIDATION_ERROR','grocery_batch_toggle requires uncheckAll: true or ingredientKeys (1..100) with boolean checked.',{status:400});
+   }
+   const uniqueCanon=[...new Set(keys.map(k=>canonicalGroceryKey(typeof k==='string'?k:'')).filter(Boolean))];
+   if(!uniqueCanon.length)throw apiError('VALIDATION_ERROR','At least one valid ingredientKey is required.',{status:400});
+   for(const ingredientKey of uniqueCanon){
+    for(const alias of groceryAliasKeysFor(ingredientKey)){
+     if(alias!==ingredientKey)delete s.groceryChecks[`${targetPlanId}:${alias}`];
+    }
+    s.groceryChecks[`${targetPlanId}:${ingredientKey}`]={planId:targetPlanId,ingredientKey,checked:p.checked,updatedAt:nowTs};
+   }
+  }
  }else if(action==='fasting_log'){
   if(!['start','end','adjust_window'].includes(p.op))throw apiError('INVALID_FASTING_REQUEST','op must be start, end, or adjust_window.',{status:400});
   const atIso=p.at&&Number.isFinite(Date.parse(p.at))?new Date(Date.parse(p.at)).toISOString():isoNow();

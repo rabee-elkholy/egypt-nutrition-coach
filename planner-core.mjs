@@ -1558,6 +1558,30 @@ export function nutritionQualityIssues(summary,targets){
  if(summary.values.protein==null||!Number.isFinite(protein)||protein<targets.protein*.8)messages.push('البروتين أقل من 80% من الهدف.');
  return messages;
 }
+export function assessDayCodes(summary, targets) {
+  const codes = [];
+  const v = summary?.values || {};
+  if (v.energy == null) codes.push("MISSING_ENERGY");
+  else if (targets?.energy && Math.abs(Number(v.energy) - targets.energy) > targets.energy * 0.08)
+    codes.push("CALORIE_DRIFT_OVER_8PCT");
+  if (v.protein == null || (targets?.protein && Number(v.protein) < targets.protein * 0.9))
+    codes.push("LOW_PROTEIN_UNDER_90PCT");
+  if ((summary?.fruit_veg_g ?? 0) < 400)
+    codes.push("LOW_FRUIT_VEG_UNDER_400G");
+  if (v.fiber != null && Number(v.fiber) < 25)
+    codes.push("LOW_FIBER_UNDER_25G");
+  if (v.sodium != null && Number(v.sodium) > 2000)
+    codes.push("HIGH_SODIUM_OVER_2000MG");
+  if (
+    v.saturated != null &&
+    v.energy != null &&
+    Number(v.saturated) * 9 > Number(v.energy) * 0.1
+  )
+    codes.push("HIGH_SATURATED_FAT");
+  if (v.carbs == null)
+    codes.push("MIXED_CARB_DEFINITIONS");
+  return codes;
+}
 export function assessDay(summary, targets) {
   const out = [],
     v = summary.values;
@@ -1972,12 +1996,17 @@ export function groceryList(plan, mode = "whole", diary = [], todayDate = null) 
     map = new Map();
   let days = plan.days || [];
   if (mode === "3") {
-    const startIdx = todayDate ? Math.max(0, days.findIndex((d) => d.date >= todayDate)) : 0;
-    days = days.slice(startIdx, startIdx + 3);
+    if (todayDate) {
+      const startIdx = days.findIndex((d) => d.date >= todayDate);
+      days = startIdx >= 0 ? days.slice(startIdx, startIdx + 3) : [];
+    } else {
+      days = days.slice(0, 3);
+    }
   }
   for (const day of days)
     for (const m of day.meals) {
       if (mode === "remaining" && (done.has(m.id) || (todayDate && day.date < todayDate))) continue;
+      if (mode === "3" && done.has(m.id)) continue;
       for (const i of m.snapshot.ingredients || []) {
         const key =
           (i.key || i.food_id) +

@@ -394,9 +394,10 @@ test('Exhaustive audit: zero dead-end swappable components, zero academic suffix
         prepKeysSeen.add(ing.key);
       }
       if (ing.household_unit_count != null) {
+        const isQuarterLoaf = ing.household_unit_key === 'baladi_loaf' && ing.household_unit_count === 0.25;
         assert.equal(
-          Math.round(ing.household_unit_count * 2),
-          ing.household_unit_count * 2,
+          isQuarterLoaf || Math.round(ing.household_unit_count * 2) === ing.household_unit_count * 2,
+          true,
           `non-half household count ${ing.household_unit_count} for ${ing.key} in ${tpl.id}`
         );
       }
