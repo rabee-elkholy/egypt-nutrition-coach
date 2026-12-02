@@ -95,16 +95,22 @@ const FALLBACK_UNITS={
  babaghanouj:['طبق صغير (6 ملاعق كبيرة)',100,.5,'118489d8-53e6-4287-9daa-a8ffd8ff13fb','100 g (6 Tbsp)']
 };
 
+const _preferredPortionCache=new WeakMap();
 export function preferredPortion(i){
+ if(i&&typeof i==='object'&&_preferredPortionCache.has(i))return _preferredPortionCache.get(i);
  const rows=(i.portions||[]).filter(p=>Number(p.grams)>0&&Number.isFinite(Number(p.grams)));
  const pick=(re,label,step)=>{const p=rows.find(p=>re.test(p.label.trim().replace(/\s*undetermined$/i,'')));return p?{...p,original_label:p.label,label,step}:null};
- if(['egg','friedegg'].includes(i.key))return pick(/^1 large$/i,'بيضة كبيرة',1)||pick(/^1 egg$/i,'بيضة',1);
- if(i.key==='bread'){const p=rows.find(r=>r.id==='efca6a6e-26ca-42e1-bb81-93593bf74906')||rows[0];return p?{...p,original_label:p.label,label:'رغيف بلدي',step:.25}:null;}
- if(i.role==='fruit'){const p=pick(/^1 medium\b/i,'حبة متوسطة',1);if(p)return p;}
- if(i.role==='fat')return pick(/^1 (tsp|teaspoon)$/i,'ملعقة صغيرة',.5)||pick(/^1 (tbsp|tablespoon)$/i,'ملعقة كبيرة',.25);
- const p=rows.find(p=>/^1 cup(?:\b|,)/i.test(p.label.trim())&&!/mashed|chopped|sliced|crumbled|shredded|diced|quartered/i.test(p.label));
- if(p)return {...p,label:'كوب',step:.25};
- return null;
+ let res=null;
+ if(['egg','friedegg'].includes(i.key))res=pick(/^1 large$/i,'بيضة كبيرة',1)||pick(/^1 egg$/i,'بيضة',1);
+ else if(i.key==='bread'){const p=rows.find(r=>r.id==='efca6a6e-26ca-42e1-bb81-93593bf74906')||rows[0];res=p?{...p,original_label:p.label,label:'رغيف بلدي',step:.25}:null;}
+ else if(i.role==='fruit'){res=pick(/^1 medium\b/i,'حبة متوسطة',1);}
+ else if(i.role==='fat')res=pick(/^1 (tsp|teaspoon)$/i,'ملعقة صغيرة',.5)||pick(/^1 (tbsp|tablespoon)$/i,'ملعقة كبيرة',.25);
+ if(!res&&i.key!=='egg'&&i.key!=='friedegg'&&i.key!=='bread'&&i.role!=='fat'){
+  const p=rows.find(p=>/^1 cup(?:\b|,)/i.test(p.label.trim())&&!/mashed|chopped|sliced|crumbled|shredded|diced|quartered/i.test(p.label));
+  if(p)res={...p,label:'كوب',step:.25};
+ }
+ if(i&&typeof i==='object')_preferredPortionCache.set(i,res);
+ return res;
 }
 
 export function displayPortion(i){
@@ -183,8 +189,14 @@ export function practicalParts(parts,lib){
     return {...p,grams:String(Number((count*egyptStep).toFixed(6)))};
    }
   }
-  const unit=preferredPortion(i);if(!unit){const g=Number(roundedHouseholdGrams({...i,grams:p.grams}));return {...p,grams:String(Math.max(Math.max(i.min_g,p.min_g||0),Math.min(p.max_g??i.max_g,g)))};}
-  const step=Number(unit.grams)*unit.step,lo=Math.max(i.min_g,p.min_g||0),hi=p.max_g??i.max_g;
+  const unit=preferredPortion(i);
+  const lo=Math.max(i.min_g,p.min_g||0),hi=p.max_g??i.max_g;
+  if(!unit){
+   const gNum=Number(p.grams);
+   const g=(p.grams==null||!Number.isFinite(gNum)||gNum<=0)?gNum:Number((Math.max(1,Math.round(gNum/(gNum<10?1:10)))*(gNum<10?1:10)).toFixed(6));
+   return {...p,grams:String(Math.max(lo,Math.min(hi,g)))};
+  }
+  const step=Number(unit.grams)*unit.step;
   const min=Math.max(1,Math.ceil(lo/step)),max=Math.floor(hi/step);if(min>max)return p;
   const count=Math.max(min,Math.min(max,Math.round(Number(p.grams)/step)));
   return {...p,grams:String(Number((count*step).toFixed(6)))};

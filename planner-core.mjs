@@ -56,6 +56,9 @@ const FALLBACK_MICROS = {
   fattoush: { fiber: "2.1", saturated: "0.3", sodium: "210", sugars: "1.4" },
   babaghanouj: { fiber: "2.5", saturated: "0.4", sodium: "190", sugars: "1.5" },
 };
+const UNIT_FACTORS = Object.freeze(Object.fromEntries(METRICS.map((k) => [k, "1"])));
+const FALLBACK_METRIC_KEYS = ["fiber", "saturated", "sodium", "sugars"];
+const ANIMAL_GROUPS = new Set(["chicken", "fish", "meat", "eggs", "dairy"]);
 
 const finite = (x, min, max, field) => {
   if (
@@ -504,8 +507,36 @@ export function validatePreferences(p, library) {
   fastingTimes(result,result.meals);
   return result;
 }
-export function ingredientAllowed(i, p, profile = null) {
+function buildAllowedContext(p, profile = null) {
+  return {
+    medBlocked: profile ? medicalContraindicatedKeys(profile) : null,
+    excludedKeys: new Set(expandedKeys(p)),
+    excludedFoodIds: new Set(p.excludedFoodIds || []),
+    proteins: new Set(p.proteins || []),
+    region: p.region ?? "egypt",
+    diet: p.diet,
+  };
+}
+function cloneTemplate(t) {
+  const out = { ...t };
+  if (t.regions) out.regions = [...t.regions];
+  if (t.meal_slots) out.meal_slots = [...t.meal_slots];
+  if (t.items) out.items = t.items.map((part) => ({ ...part }));
+  if (t.component_definitions) out.component_definitions = t.component_definitions.map((c) => ({ ...c }));
+  return out;
+}
+export function ingredientAllowed(i, p, profile = null, ctx = null) {
   if (!i) return false;
+  if (ctx) {
+    if (ctx.medBlocked && ctx.medBlocked.has(i.key)) return false;
+    return (
+      dietIngredientAllowed(i, ctx.diet) &&
+      regionAllows(i, ctx.region) &&
+      !ctx.excludedKeys.has(i.key) &&
+      !ctx.excludedFoodIds.has(i.food_id) &&
+      (!i.protein_group || ctx.proteins.has(i.protein_group))
+    );
+  }
   if (profile) {
     const medBlocked = medicalContraindicatedKeys(profile);
     if (medBlocked.has(i.key)) return false;
@@ -519,37 +550,38 @@ export function ingredientAllowed(i, p, profile = null) {
   );
 }
 const tiers = { low: 1, medium: 2, high: 3 };
-export function prepareTemplate(t, lib, p, profile = null) {
+export function prepareTemplate(t, lib, p, profile = null, ctx = null) {
+  const allowCtx = ctx || buildAllowedContext(p, profile);
   if (
-    !regionAllows(t, p.region ?? "egypt") ||
+    !regionAllows(t, allowCtx.region) ||
     tiers[t.budget_tier] > tiers[p.budget]
   )
     return null;
   if (t.component_definitions) {
     let candidate = t;
-    if (profile?.diseases?.includes("hypertension") && t.items.some(part => part.key === "bread") && lib.ingredients.wholebread && ingredientAllowed(lib.ingredients.wholebread, p, profile)) {
+    if (profile?.diseases?.includes("hypertension") && t.items.some(part => part.key === "bread") && lib.ingredients.wholebread && ingredientAllowed(lib.ingredients.wholebread, p, profile, allowCtx)) {
       const replaceName = s => String(s || "").replace(/عيش بلدي/g, "خبز قمح كامل");
       candidate = {
-        ...copy(t),
+        ...cloneTemplate(t),
         name: replaceName(t.name),
         items: t.items.map(part => part.key === "bread" ? { ...part, key: "wholebread" } : { ...part }),
         component_definitions: t.component_definitions.map(c => ({ ...c, name: replaceName(c.name) }))
       };
     }
-    if (candidate.items.some(part=>!ingredientAllowed(lib.ingredients[part.key],p,profile))) return null;
-    return copy(candidate);
+    if (candidate.items.some(part=>!ingredientAllowed(lib.ingredients[part.key],p,profile,allowCtx))) return null;
+    return candidate === t ? cloneTemplate(t) : candidate;
   }
   const items = [];
   let substituted = false;
   for (const part of t.items) {
     let i = lib.ingredients[part.key];
-    if (!ingredientAllowed(i, p, profile)) {
+    if (!ingredientAllowed(i, p, profile, allowCtx)) {
       if (i.role !== "veg") return null;
       const chosen = lib.vegetable_substitutes
         .map((k) => lib.ingredients[k])
         .filter(
           (x) =>
-            ingredientAllowed(x, p, profile) && tiers[x.budget_tier] <= tiers[p.budget],
+            ingredientAllowed(x, p, profile, allowCtx) && tiers[x.budget_tier] <= tiers[p.budget],
         );
       i = chosen.find((x) => !items.some((q) => q.key === x.key)) || chosen[0];
       if (!i) return null;
@@ -565,7 +597,7 @@ export function prepareTemplate(t, lib, p, profile = null) {
   const labels = items.map((p) => lib.ingredients[p.key].label);
   const fullName = "وجبة " + labels.join(" + ");
   const prepared = {
-    ...copy(t),
+    ...cloneTemplate(t),
     items,
     ...(substituted
       ? {
@@ -578,16 +610,17 @@ export function prepareTemplate(t, lib, p, profile = null) {
         }
       : {}),
   };
-  if ((p.region ?? "egypt") !== "egypt") return prepared;
-  const local = egyptianBreadChoice(prepared, lib, { ...p, region: "egypt" }, (ing, pr) => ingredientAllowed(ing, pr, profile));
+  if (allowCtx.region !== "egypt") return prepared;
+  const local = egyptianBreadChoice(prepared, lib, { ...p, region: "egypt" }, (ing, pr) => ingredientAllowed(ing, pr, profile, pr.region === allowCtx.region ? allowCtx : null));
   return { ...local, name: egyptianMealName(local, lib), editorial_policy_version: EGYPTIAN_POLICY_VERSION };
 }
 // Substitution can make distinct templates identical. Preserve all supported
 // meal slots when deduplicating so a valid lunch/dinner does not disappear.
 function preparePool(lib, prefs, profile = null, includeRegional = true, selectionSeed = null) {
   const pool = new Map();
+  const allowCtx = buildAllowedContext(prefs, profile);
   for (const template of planningTemplates(lib, prefs, includeRegional, profile)) {
-    const t = prepareTemplate(template, lib, prefs, profile);
+    const t = prepareTemplate(template, lib, prefs, profile, allowCtx);
     if (!t) continue;
     const key = JSON.stringify(t.items.map((i) => [i.key, Number(i.grams)]).sort());
     const previous = pool.get(key);
@@ -666,6 +699,77 @@ function ingredientIdentity(snapshot) {
   if (!snapshot.ingredients?.length) return null;
   return JSON.stringify([...new Set(snapshot.ingredients.map((i) => i.food_id))].sort());
 }
+function partsIngredientIdentity(parts, lib) {
+  const ids = [];
+  for (let idx = 0; idx < parts.length; idx++) {
+    const g = Number(parts[idx].grams);
+    if (!Number.isFinite(g) || g <= 0) continue;
+    const fid = lib.ingredients[parts[idx].key]?.food_id;
+    if (!ids.includes(fid)) ids.push(fid);
+  }
+  if (!ids.length) return null;
+  return JSON.stringify(ids.sort());
+}
+function fastEvalParts(template, parts, lib) {
+  let energy = 0, protein = 0, fat = 0, carbs = 0, fiber = 0, saturated = 0, sodium = 0, sugars = 0;
+  let estSaturated = 0;
+  let missE = false, missP = false, missFat = false, missC = false, missFib = false, missSat = false, missEstSat = false, missSod = false, missSug = false;
+  let potMg = 0, phosMg = 0, bioPhosMg = 0, hasPot = false, hasPhos = false, tunaGrams = 0;
+  let firstCarbId = null, multiCarb = false;
+  for (let idx = 0; idx < parts.length; idx++) {
+    const p = parts[idx];
+    const g = Number(p.grams);
+    if (!Number.isFinite(g) || g <= 0) continue;
+    const i = lib.ingredients[p.key];
+    const v = i.values;
+    const f = g / 100;
+    if (v.energy == null) missE = true; else energy += Number(v.energy) * f;
+    if (v.protein == null) missP = true; else protein += Number(v.protein) * f;
+    if (v.fat == null) missFat = true; else fat += Number(v.fat) * f;
+    if (v.carbs == null) missC = true; else carbs += Number(v.carbs) * f;
+    if (v.fiber == null) missFib = true; else fiber += Number(v.fiber) * f;
+    if (v.saturated == null) missSat = true; else saturated += Number(v.saturated) * f;
+    const estSatVal = v.saturated ?? FALLBACK_MICROS[p.key]?.saturated;
+    if (estSatVal == null) missEstSat = true; else estSaturated += Number(estSatVal) * f;
+    if (v.sodium == null) missSod = true; else sodium += Number(v.sodium) * f;
+    if (v.sugars == null) missSug = true; else sugars += Number(v.sugars) * f;
+    if (firstCarbId === null) firstCarbId = i.carb_id;
+    else if (i.carb_id !== firstCarbId) multiCarb = true;
+    if (p.key === "tuna") tunaGrams += g;
+    const ev = i.nutrient_evidence;
+    if (ev) {
+      const kVal = ev["fdc:1092"]?.value != null ? Number(ev["fdc:1092"].value) : null;
+      const pVal = ev["fdc:1091"]?.value != null ? Number(ev["fdc:1091"].value) : null;
+      if (kVal != null && Number.isFinite(kVal)) { hasPot = true; potMg += kVal * f; }
+      if (pVal != null && Number.isFinite(pVal)) {
+        hasPhos = true;
+        const itemPhos = pVal * f;
+        phosMg += itemPhos;
+        bioPhosMg += itemPhos * (ANIMAL_GROUPS.has(i.protein_group) ? 0.65 : 0.40);
+      }
+    }
+  }
+  return {
+    values: {
+      energy: missE ? null : energy,
+      protein: missP ? null : protein,
+      fat: missFat ? null : fat,
+      carbs: (missC || multiCarb) ? null : carbs,
+      fiber: missFib ? null : fiber,
+      saturated: missSat ? null : saturated,
+      sodium: (template.nutrition_confidence || missSod) ? null : sodium,
+      sugars: missSug ? null : sugars,
+    },
+    estimated_values: { saturated: missEstSat ? null : estSaturated },
+    clinical_micros: {
+      potassium_mg: hasPot ? Math.round(potMg) : null,
+      phosphorus_mg: hasPhos ? Math.round(phosMg) : null,
+      bioavailable_phosphorus_mg: hasPhos ? Math.round(bioPhosMg) : null,
+    },
+    carb_ids: multiCarb ? ["__multi__"] : (firstCarbId ? [firstCarbId] : []),
+    tunaGrams,
+  };
+}
 export const MIN_MEAL_CHOICES = 3;
 export function mealAvailability(prefs, lib, profile = null) {
   const p = validatePreferences(prefs, lib);
@@ -704,6 +808,15 @@ export function checkPlanFeasibility(profile, prefs, lib, seed = 'preview') {
       }
     }
     const fitted = new Map();
+    const getOrFit = (template, desiredE, desiredP, key) => {
+      let entry = fitted.get(key);
+      if (!entry) {
+        const parts = fitMealParts(template, desiredE, desiredP, lib, fitOpts);
+        entry = { parts, evalFast: fastEvalParts(template, parts, lib), snapshot: null };
+        fitted.set(key, entry);
+      }
+      return entry;
+    };
     const meals = [];
     const hasGlycemic = Array.isArray(profile?.diseases) && profile.diseases.some(d => ['diabetes', 'diabetes_t1', 'diabetes_t2', 'insulin_resistance', 'pcos'].includes(d));
     const fitOpts = {
@@ -714,11 +827,17 @@ export function checkPlanFeasibility(profile, prefs, lib, seed = 'preview') {
       const desired = targets.energy * slot.share;
       const protein = targets.protein * slot.share;
       const slotPool = egyptianSlotPool(pool, p.region, slot.slot);
+      const usedSod = sodiumLimitMg != null ? meals.reduce((s, m) => s + Number(m.snapshot.values.sodium || 0), 0) : 0;
+      const usedSat = hasCholesterol ? meals.reduce((s, m) => s + snapSatKcal(m.snapshot), 0) : 0;
+      const usedCarbs = (p.diet === 'keto' || p.diet === 'low_carb') ? meals.reduce((s, m) => s + Number(m.snapshot.values.carbs || 0), 0) : 0;
+      const remainingSlots = Math.max(0, slots.length - meals.length - 1);
+      const reserveCarbs = remainingSlots * (p.diet === 'keto' ? 6 : 15);
+      const maxDietCarbs = p.diet === 'keto' ? 50 : 130;
       const candidates = slotPool.map((t) => {
         const key = t.id + '|' + Math.round(desired) + '|' + Math.round(protein) + (fitOpts.capProtein ? '|cap' : '') + (fitOpts.reduceCarbs ? '|rc' : '');
-        if (!fitted.has(key)) fitted.set(key, fitMeal(t, desired, protein, lib, fitOpts));
-        const snapshot = fitted.get(key);
-        const v = snapshot.values;
+        const entry = getOrFit(t, desired, protein, key);
+        const fast = entry.evalFast;
+        const v = fast.values;
         const carbCap = targets.carbs * slot.share;
         const glycemicPenalty = fitOpts.reduceCarbs && v.carbs != null
           ? Math.max(0, Number(v.carbs) - carbCap * 1.1) / Math.max(10, carbCap) * 2.5
@@ -727,26 +846,20 @@ export function checkPlanFeasibility(profile, prefs, lib, seed = 'preview') {
           ? Math.max(0, Number(v.protein) - protein * 1.12) / Math.max(10, protein) * 2.5
           : 0;
         const satPenalty = hasCholesterol
-          ? Math.max(0, snapSatKcal(snapshot) - satLimitFor(desired)) / Math.max(10, satLimitFor(desired)) * 3.0
+          ? Math.max(0, snapSatKcal(fast) - satLimitFor(desired)) / Math.max(10, satLimitFor(desired)) * 3.0
           : 0;
         const score = (Math.abs(Number(v.energy) - desired) / desired) * 5 + (Math.abs(protein - Number(v.protein)) / Math.max(1, protein)) * 1.5 + glycemicPenalty + renalPenalty + satPenalty;
-        return { t, snapshot, score };
+        return { t, entry, fast, score };
       }).filter((a) => {
         if (sodiumLimitMg != null) {
-          const sod = a.snapshot.values.sodium;
-          const usedSod = meals.reduce((s, m) => s + Number(m.snapshot.values.sodium || 0), 0);
+          const sod = a.fast.values.sodium;
           return sod != null && (usedSod + Number(sod) <= sodiumLimitMg) && Number(sod) <= sodiumLimitMg * slot.share * 1.35;
         }
         if (hasCholesterol) {
-          const usedSat = meals.reduce((s, m) => s + snapSatKcal(m.snapshot), 0);
-          if (usedSat + snapSatKcal(a.snapshot) > satLimitFor(targets.energy) + 0.5) return false;
+          if (usedSat + snapSatKcal(a.fast) > satLimitFor(targets.energy) + 0.5) return false;
         }
         if (p.diet === 'keto' || p.diet === 'low_carb') {
-          const maxCarbs = p.diet === 'keto' ? 50 : 130;
-          const usedCarbs = meals.reduce((s, m) => s + Number(m.snapshot.values.carbs || 0), 0);
-          const remainingSlots = Math.max(0, slots.length - meals.length - 1);
-          const reserveCarbs = remainingSlots * (p.diet === 'keto' ? 6 : 15);
-          return usedCarbs + Number(a.snapshot.values.carbs || 0) <= maxCarbs - reserveCarbs;
+          return usedCarbs + Number(a.fast.values.carbs || 0) <= maxDietCarbs - reserveCarbs;
         }
         return true;
       }).sort((a, b) => a.score - b.score || a.t.id.localeCompare(b.t.id));
@@ -759,12 +872,15 @@ export function checkPlanFeasibility(profile, prefs, lib, seed = 'preview') {
           stage: 'NO_CANDIDATE_WITHIN_DIET_LIMITS'
         };
       }
-      meals.push({ slot: slot.slot, target_energy: round(desired), target_protein: round(protein), snapshot: copy(candidates[0].snapshot) });
+      const bestCand = candidates[0];
+      const bestSnapshot = bestCand.entry.snapshot || (bestCand.entry.snapshot = snapshotTemplate(bestCand.t, bestCand.entry.parts, lib));
+      meals.push({ slot: slot.slot, target_energy: round(desired), target_protein: round(protein), snapshot: copy(bestSnapshot) });
     }
     const mains = meals.filter(m => m.slot !== 'snack');
     if (mains.length) {
       for (let pass = 0; pass < 3; pass++) {
-        const curSum = sumSnapshots(meals.map(m => m.snapshot)).values;
+        const curSummary = sumSnapshots(meals.map(m => m.snapshot));
+        const curSum = curSummary.values;
         const gap = targets.energy - Number(curSum.energy);
         const pGap = Math.max(0, targets.protein - Number(curSum.protein));
         if (Math.abs(gap) < targets.energy * 0.02 && pGap < 4) break;
@@ -773,12 +889,14 @@ export function checkPlanFeasibility(profile, prefs, lib, seed = 'preview') {
           if (!template) continue;
           const nextE = Math.max(1, Number(m.snapshot.values.energy) + gap / mains.length);
           const nextP = Math.max(m.target_protein, Number(m.snapshot.values.protein) + pGap / mains.length);
-          const next = fitMeal(template, nextE, nextP, lib, fitOpts);
+          const nextParts = fitMealParts(template, nextE, nextP, lib, fitOpts);
+          const next = snapshotTemplate(template, nextParts, lib);
           const nextSnaps = meals.map(x => x === m ? next : x.snapshot);
-          const dashOk = sodiumLimitMg == null || (sumSnapshots(nextSnaps).values.sodium != null && Number(sumSnapshots(nextSnaps).values.sodium) <= sodiumLimitMg);
-          const cholOk = !hasCholesterol || nextSnaps.reduce((s, sn) => s + snapSatKcal(sn), 0) <= satLimitFor(Number(sumSnapshots(nextSnaps).values.energy || targets.energy)) + 0.5;
-          const carbOk = !['keto', 'low_carb'].includes(p.diet) || Number(sumSnapshots(nextSnaps).values.carbs ?? 0) <= (p.diet === 'keto' ? 50 : 130);
-          if (nutritionObjective(sumSnapshots(nextSnaps), targets) < nutritionObjective(sumSnapshots(meals.map(x => x.snapshot)), targets) && dashOk && cholOk && carbOk) {
+          const nextSummary = sumSnapshots(nextSnaps);
+          const dashOk = sodiumLimitMg == null || (nextSummary.values.sodium != null && Number(nextSummary.values.sodium) <= sodiumLimitMg);
+          const cholOk = !hasCholesterol || nextSnaps.reduce((s, sn) => s + snapSatKcal(sn), 0) <= satLimitFor(Number(nextSummary.values.energy || targets.energy)) + 0.5;
+          const carbOk = !['keto', 'low_carb'].includes(p.diet) || Number(nextSummary.values.carbs ?? 0) <= (p.diet === 'keto' ? 50 : 130);
+          if (nutritionObjective(nextSummary, targets) < nutritionObjective(sumSnapshots(meals.map(x => x.snapshot)), targets) && dashOk && cholOk && carbOk) {
             m.snapshot = next;
           }
         }
@@ -788,15 +906,40 @@ export function checkPlanFeasibility(profile, prefs, lib, seed = 'preview') {
       const currentSummary = sumSnapshots(meals.map(m => m.snapshot));
       let best = null, current = repairObjective(currentSummary, targets);
       const gap = Math.max(0, targets.protein - Number(currentSummary.values.protein));
-      for (const meal of meals) for (const template of pool.filter(t => t.meal_slots.includes(meal.slot))) {
+      for (const meal of meals) {
+        let baseE = 0, baseP = 0, baseC = 0, baseCNull = false, baseCarbId = null, baseMultiCarb = false;
+        let baseSod = 0, baseSodNull = false;
+        for (const m of meals) {
+          if (m === meal) continue;
+          const sv = m.snapshot.values;
+          baseE += Number(sv.energy || 0);
+          baseP += Number(sv.protein || 0);
+          if (sv.carbs == null) baseCNull = true; else baseC += Number(sv.carbs);
+          for (const cid of m.snapshot.carb_ids || []) {
+            if (baseCarbId === null) baseCarbId = cid;
+            else if (cid !== baseCarbId) baseMultiCarb = true;
+          }
+          if (sv.sodium == null) baseSodNull = true; else baseSod += Number(sv.sodium);
+        }
         const desiredEnergy = Math.max(1, targets.energy - Number(currentSummary.values.energy) + Number(meal.snapshot.values.energy));
         const desiredProtein = meal.target_protein + gap / Math.max(1, meals.length - 1);
-        const key = template.id + '|p|' + Math.round(desiredEnergy) + '|' + Math.round(desiredProtein) + (fitOpts.capProtein ? '|cap' : '');
-        if (!fitted.has(key)) fitted.set(key, fitMeal(template, desiredEnergy, desiredProtein, lib, fitOpts));
-        const snapshot = fitted.get(key), snapshots = meals.map(m => m === meal ? snapshot : m.snapshot);
-        try { assertDietDay(snapshots, p.diet, targets, profile); } catch { continue; }
-        const score = repairObjective(sumSnapshots(snapshots), targets);
-        if (score < current) { best = { meal, snapshot }; current = score; }
+        for (const template of pool) {
+          if (!template.meal_slots.includes(meal.slot)) continue;
+          const key = template.id + '|p|' + Math.round(desiredEnergy) + '|' + Math.round(desiredProtein) + (fitOpts.capProtein ? '|cap' : '');
+          const entry = getOrFit(template, desiredEnergy, desiredProtein, key);
+          const fv = entry.evalFast.values;
+          if (sodiumLimitMg != null && (baseSodNull || fv.sodium == null || baseSod + fv.sodium > sodiumLimitMg + 0.5)) continue;
+          const candMultiCarb = baseMultiCarb || entry.evalFast.carb_ids.length > 1 || (baseCarbId != null && entry.evalFast.carb_ids.length === 1 && entry.evalFast.carb_ids[0] !== baseCarbId);
+          const candCarbs = (baseCNull || fv.carbs == null || candMultiCarb) ? null : baseC + fv.carbs;
+          if ((p.diet === 'keto' || p.diet === 'low_carb') && (candCarbs == null || candCarbs > (p.diet === 'keto' ? 50.5 : 130.5))) continue;
+          const fastScore = repairObjective({ values: { energy: baseE + (fv.energy || 0), protein: baseP + (fv.protein || 0), carbs: candCarbs } }, targets);
+          if (fastScore >= current + 1e-4) continue;
+          const snapshot = entry.snapshot || (entry.snapshot = snapshotTemplate(template, entry.parts, lib));
+          const snapshots = meals.map(m => m === meal ? snapshot : m.snapshot);
+          try { assertDietDay(snapshots, p.diet, targets, profile); } catch { continue; }
+          const score = repairObjective(sumSnapshots(snapshots), targets);
+          if (score < current) { best = { meal, snapshot }; current = score; }
+        }
       }
       if (!best) break;
       best.meal.snapshot = copy(best.snapshot);
@@ -840,37 +983,56 @@ function totalsForParts(parts, lib) {
     return {
       grams: p.grams,
       values: i.values,
-      factors: Object.fromEntries(METRICS.map((k) => [k, "1"])),
+      factors: UNIT_FACTORS,
     };
   });
   const result = aggregate(items, METRICS);
-  const estItems = activeParts.map((p) => {
-    const i = lib.ingredients[p.key];
-    const fb = FALLBACK_MICROS[p.key] || {};
-    return {
-      grams: p.grams,
-      values: {
-        ...i.values,
-        fiber: i.values.fiber ?? fb.fiber ?? null,
-        saturated: i.values.saturated ?? fb.saturated ?? null,
-        sodium: i.values.sodium ?? fb.sodium ?? null,
-        sugars: i.values.sugars ?? fb.sugars ?? null,
-      },
-      factors: Object.fromEntries(METRICS.map((k) => [k, "1"])),
-    };
-  });
-  const estResult = aggregate(estItems, METRICS);
+  const fallbackMetricsNeeded = [];
+  for (let mi = 0; mi < FALLBACK_METRIC_KEYS.length; mi++) {
+    const k = FALLBACK_METRIC_KEYS[mi];
+    for (let pi = 0; pi < activeParts.length; pi++) {
+      const key = activeParts[pi].key;
+      if (lib.ingredients[key].values[k] == null && FALLBACK_MICROS[key]?.[k] != null) {
+        fallbackMetricsNeeded.push(k);
+        break;
+      }
+    }
+  }
+  const values = {};
+  const estimated_values = {};
+  for (let mi = 0; mi < METRICS.length; mi++) {
+    const k = METRICS[mi];
+    const totalVal = result.nutrients[k].total;
+    values[k] = totalVal;
+    estimated_values[k] = totalVal;
+  }
+  if (fallbackMetricsNeeded.length > 0) {
+    const estItems = activeParts.map((p) => {
+      const i = lib.ingredients[p.key];
+      const fb = FALLBACK_MICROS[p.key];
+      if (!fb) return { grams: p.grams, values: i.values, factors: UNIT_FACTORS };
+      return {
+        grams: p.grams,
+        values: {
+          ...i.values,
+          fiber: i.values.fiber ?? fb.fiber ?? null,
+          saturated: i.values.saturated ?? fb.saturated ?? null,
+          sodium: i.values.sodium ?? fb.sodium ?? null,
+          sugars: i.values.sugars ?? fb.sugars ?? null,
+        },
+        factors: UNIT_FACTORS,
+      };
+    });
+    const estResult = aggregate(estItems, fallbackMetricsNeeded);
+    for (let mi = 0; mi < fallbackMetricsNeeded.length; mi++) {
+      const k = fallbackMetricsNeeded[mi];
+      estimated_values[k] = estResult.nutrients[k].total;
+    }
+  }
   const carbIds = [
     ...new Set(activeParts.map((p) => lib.ingredients[p.key].carb_id)),
   ];
-  const values = Object.fromEntries(
-    METRICS.map((k) => [k, result.nutrients[k].total]),
-  );
-  const estimated_values = Object.fromEntries(
-    METRICS.map((k) => [k, estResult.nutrients[k].total]),
-  );
   if (carbIds.length > 1) values.carbs = null;
-  const ANIMAL_GROUPS = new Set(["chicken", "fish", "meat", "eggs", "dairy"]);
   let potMg = 0, phosMg = 0, bioPhosMg = 0, ironMg = 0;
   let hasPot = false, hasPhos = false, hasIron = false;
   for (const p of activeParts) {
@@ -981,125 +1143,125 @@ export function snapshotTemplate(template, parts, lib) {
   }
   return result;
 }
-export function fitMeal(t, desiredEnergy, desiredProtein, lib, options = {}) {
+export function fitMealParts(t, desiredEnergy, desiredProtein, lib, options = {}) {
   const capProtein = Boolean(options?.capProtein);
   const reduceCarbs = Boolean(options?.reduceCarbs);
   const isKeto = Boolean(t.id && String(t.id).startsWith("keto-"));
   const isPart = Boolean(t.id && String(t.id).startsWith("part-"));
-  const isMainMeal = !isPart && (!t.meal_slots || t.meal_slots.some(s => ["breakfast", "lunch", "dinner"].includes(s)));
-  const lower = (p) => {
-    const baseMin = Math.max(lib.ingredients[p.key].min_g, p.min_g || 0);
+  const isMainMeal = !isPart && (!t.meal_slots || t.meal_slots.some(s => s === "breakfast" || s === "lunch" || s === "dinner"));
+  const items = t.items;
+  const len = items.length;
+  let baseEnergy = 0;
+  for (let idx = 0; idx < len; idx++) {
+    const p = items[idx];
+    baseEnergy += Number(lib.ingredients[p.key].values.energy) * (Number(p.grams) / 100);
+  }
+  const scale = clamp(desiredEnergy / Math.max(1, baseEnergy), 0.65, 2.2);
+  const nArr = new Array(len);
+  const parts = new Array(len);
+  const protIndices = [];
+  const protIndicesOrig = [];
+  const energyIndices = [];
+  for (let idx = 0; idx < len; idx++) {
+    const p = items[idx];
     const i = lib.ingredients[p.key];
-    // Protect complete animal protein in main meals unless renal/gout protein cap is active
-    if (!capProtein && isMainMeal && i.role === "protein" && ["chicken", "meat", "fish"].includes(i.protein_group) && desiredProtein >= 22) {
-      return Math.max(baseMin, Math.min(Number(p.grams) || 120, desiredEnergy >= 750 ? 140 : 110));
+    const baseMin = Math.max(i.min_g, p.min_g || 0);
+    const lo = (!capProtein && isMainMeal && i.role === "protein" && (i.protein_group === "chicken" || i.protein_group === "meat" || i.protein_group === "fish") && desiredProtein >= 22)
+      ? Math.max(baseMin, Math.min(Number(p.grams) || 120, desiredEnergy >= 750 ? 140 : 110))
+      : baseMin;
+    const hi = (p.key === "olive" && !isKeto && p.max_g == null)
+      ? (desiredEnergy > 850 ? 22 : 12)
+      : (p.max_g ?? i.max_g);
+    const g = Math.round(clamp(Number(p.grams) * scale, lo, hi));
+    const ePer100 = Number(i.values.energy);
+    const pPer100 = Number(i.values.protein);
+    nArr[idx] = { g, lo, hi, ePer100, pPer100, eRate: ePer100 / 100, pRate: pPer100 / 100, role: i.role };
+    parts[idx] = { ...p, grams: String(g) };
+    if (i.role === "protein") {
+      protIndices.push(idx);
+      protIndicesOrig.push(idx);
     }
-    return baseMin;
-  };
-  const upper = (p) => {
-    if (p.key === "olive" && !isKeto && p.max_g == null) {
-      return desiredEnergy > 850 ? 22 : 12;
+    if (isKeto
+      ? (i.role === "fat" || i.role === "protein" || i.role === "veg")
+      : (i.role === "carb" || i.role === "fat" || i.role === "fruit" || i.role === "protein")) {
+      energyIndices.push(idx);
     }
-    return p.max_g ?? lib.ingredients[p.key].max_g;
-  };
-  const fastEnergyAndProtein = (arr) => { let energy = 0, protein = 0; for (const p of arr) { const i = lib.ingredients[p.key], g = Number(p.grams) / 100; energy += Number(i.values.energy) * g; protein += Number(i.values.protein) * g; } return { energy, protein }; };
-  let base = fastEnergyAndProtein(t.items);
-  const scale = clamp(desiredEnergy / Math.max(1, base.energy), 0.65, 2.2);
-  let parts = t.items.map((p) => ({
-    ...p,
-    grams: String(Math.round(clamp(Number(p.grams) * scale, lower(p), upper(p)))),
-  }));
-  const get = () => fastEnergyAndProtein(parts);
-  // Count reference protein grams without inventing digestibility percentages for food groups.
-  const effectiveProtein = () => {
+  }
+  if (protIndices.length > 1) {
+    protIndices.sort((a, b) =>
+      nArr[b].pPer100 / Math.max(1, nArr[b].ePer100) -
+      nArr[a].pPer100 / Math.max(1, nArr[a].ePer100)
+    );
+  }
+  const roleOrderPos = isKeto
+    ? { fat: 0, protein: 1, veg: 2 }
+    : reduceCarbs
+      ? { fat: 0, protein: 1, carb: 2, fruit: 3 }
+      : { carb: 0, fruit: 1, fat: 2, protein: 3 };
+  const roleOrderNeg = isKeto
+    ? { fat: 0, protein: 1, veg: 2 }
+    : { carb: 0, fruit: 1, fat: 2, protein: 3 };
+  const energyPos = energyIndices.length > 1 ? [...energyIndices].sort((a, b) => roleOrderPos[nArr[a].role] - roleOrderPos[nArr[b].role]) : energyIndices;
+  const energyNeg = (reduceCarbs && !isKeto && energyIndices.length > 1) ? [...energyIndices].sort((a, b) => roleOrderNeg[nArr[a].role] - roleOrderNeg[nArr[b].role]) : energyPos;
+
+  const calcProt = () => {
     let total = 0;
-    for (const p of parts) {
-      const i = lib.ingredients[p.key];
-      const prot = (Number(i.values.protein) * Number(p.grams)) / 100;
-      total += prot;
-    }
+    for (let idx = 0; idx < len; idx++) total += (nArr[idx].pPer100 * nArr[idx].g) / 100;
     return total;
   };
+  const calcEnergyAndProt = () => {
+    let energy = 0, protein = 0;
+    for (let idx = 0; idx < len; idx++) {
+      const m = nArr[idx];
+      const f = m.g / 100;
+      energy += m.ePer100 * f;
+      protein += m.pPer100 * f;
+    }
+    return { energy, protein };
+  };
+  const trimThreshold = capProtein ? 1.04 : 1.15;
 
   for (let iteration = 0; iteration < 6; iteration++) {
-    const effP = effectiveProtein();
-    const deficit = desiredProtein - effP;
-    if (deficit > 2) {
-      const candidates = parts
-        .filter((p) => lib.ingredients[p.key].role === "protein")
-        .sort((a, b) => {
-          const av = lib.ingredients[a.key].values,
-            bv = lib.ingredients[b.key].values;
-          return (
-            Number(bv.protein) / Math.max(1, Number(bv.energy)) -
-            Number(av.protein) / Math.max(1, Number(av.energy))
-          );
-        });
-      for (const p of candidates) {
-        const i = lib.ingredients[p.key],
-          rate = Number(i.values.protein) / 100;
-        if (rate <= 0) continue;
-        const need = Math.max(0, desiredProtein - effectiveProtein());
-        p.grams = String(
-          Math.round(clamp(Number(p.grams) + need / rate, lower(p), upper(p))),
-        );
+    const effP = calcProt();
+    if (desiredProtein - effP > 2) {
+      for (let pi = 0; pi < protIndices.length; pi++) {
+        const m = nArr[protIndices[pi]];
+        if (m.pRate <= 0) continue;
+        const need = Math.max(0, desiredProtein - calcProt());
+        m.g = Math.round(clamp(m.g + need / m.pRate, m.lo, m.hi));
         if (need < 2) break;
       }
     }
-    let v = get();
-    const trimThreshold = capProtein ? 1.04 : 1.15;
-    if (Number(v.protein) > desiredProtein * trimThreshold) {
-      for (const p of parts.filter(
-        (p) => lib.ingredients[p.key].role === "protein",
-      )) {
-        const i = lib.ingredients[p.key],
-          rate = Number(i.values.protein) / 100;
-        if (rate > 0)
-          p.grams = String(
-            Math.round(
-              clamp(
-                Number(p.grams) -
-                  (Number(get().protein) - desiredProtein) / rate,
-                lower(p),
-                upper(p),
-              ),
-            ),
-          );
+    let v = calcEnergyAndProt();
+    if (v.protein > desiredProtein * trimThreshold) {
+      for (let pi = 0; pi < protIndicesOrig.length; pi++) {
+        const m = nArr[protIndicesOrig[pi]];
+        if (m.pRate > 0) {
+          m.g = Math.round(clamp(m.g - (calcEnergyAndProt().protein - desiredProtein) / m.pRate, m.lo, m.hi));
+        }
       }
     }
-    v = get();
-    let difference = desiredEnergy - Number(v.energy);
-    const candidates = parts
-      .filter((p) => {
-        const r = lib.ingredients[p.key].role;
-        if (capProtein && r === "protein" && difference > 0 && effectiveProtein() >= desiredProtein) return false;
-        return isKeto
-          ? ["fat", "protein", "veg"].includes(r)
-          : ["carb", "fat", "fruit", "protein"].includes(r);
-      })
-      .sort((a, b) => {
-        const role = isKeto
-          ? { fat: 0, protein: 1, veg: 2 }
-          : (reduceCarbs && difference > 0)
-            ? { fat: 0, protein: 1, carb: 2, fruit: 3 }
-            : { carb: 0, fruit: 1, fat: 2, protein: 3 };
-        return (
-          role[lib.ingredients[a.key].role] - role[lib.ingredients[b.key].role]
-        );
-      });
-    for (const p of candidates) {
+    v = calcEnergyAndProt();
+    let difference = desiredEnergy - v.energy;
+    const skipCapProt = capProtein && difference > 0 && calcProt() >= desiredProtein;
+    const eCands = difference > 0 ? energyPos : energyNeg;
+    for (let ci = 0; ci < eCands.length; ci++) {
       if (Math.abs(difference) < 8) break;
-      const i = lib.ingredients[p.key],
-        rate = Number(i.values.energy) / 100;
-      if (!rate) continue;
-      if (i.role === "protein" && difference < 0) continue;
-      const old = Number(p.grams),
-        next = Math.round(clamp(old + difference / rate, lower(p), upper(p)));
-      p.grams = String(next);
-      difference -= rate * (next - old);
+      const m = nArr[eCands[ci]];
+      if (skipCapProt && m.role === "protein") continue;
+      if (!m.eRate) continue;
+      if (m.role === "protein" && difference < 0) continue;
+      const old = m.g;
+      const next = Math.round(clamp(old + difference / m.eRate, m.lo, m.hi));
+      m.g = next;
+      difference -= m.eRate * (next - old);
     }
   }
-  return snapshotTemplate(t, (t.component_definitions || t.practical_portions) ? practicalParts(parts,lib) : parts, lib);
+  for (let idx = 0; idx < len; idx++) parts[idx].grams = String(nArr[idx].g);
+  return (t.component_definitions || t.practical_portions) ? practicalParts(parts, lib) : parts;
+}
+export function fitMeal(t, desiredEnergy, desiredProtein, lib, options = {}) {
+  return snapshotTemplate(t, fitMealParts(t, desiredEnergy, desiredProtein, lib, options), lib);
 }
 export function sumSnapshots(meals) {
   const snaps = meals.filter(Boolean),
@@ -1403,19 +1565,36 @@ function buildWeek(profile, prefs, lib, startDate, seed, acceptedEnergy, include
       const differentDay = slotPool.filter(t => egyptianMealFamily(t, lib, p.region) !== previousSlotFamily.get(slot.id));
       if (differentDay.length) slotPool = differentDay;
 
+      const getOrFit = (template, desiredE, desiredP, key) => {
+        let entry = fitted.get(key);
+        if (!entry) {
+          const parts = fitMealParts(template, desiredE, desiredP, lib, fitOpts);
+          entry = { parts, evalFast: fastEvalParts(template, parts, lib), snapshot: null };
+          fitted.set(key, entry);
+        }
+        return entry;
+      };
+      const usedCarbsSoFar = (fitOpts.reduceCarbs || p.diet === 'keto' || p.diet === 'low_carb') ? meals.reduce((s, m) => s + Number(m.snapshot.values.carbs || 0), 0) : 0;
+      const usedPotSoFar = hasKidney ? meals.reduce((s, m) => s + Number(m.snapshot.clinical_micros?.potassium_mg || 0), 0) : 0;
+      const usedPhosSoFar = hasKidney ? meals.reduce((s, m) => s + Number(m.snapshot.clinical_micros?.bioavailable_phosphorus_mg || 0), 0) : 0;
+      const usedSodSoFar = sodiumLimitMg != null ? meals.reduce((s, m) => s + Number(m.snapshot.values.sodium || 0), 0) : 0;
+      const usedSatSoFar = hasCholesterol ? meals.reduce((s, m) => s + snapSatKcal(m.snapshot), 0) : 0;
+      const usedTunaGSoFar = isPregnant ? meals.flatMap(m => m.snapshot.ingredients || []).filter(i => i.key === 'tuna').reduce((s, i) => s + Number(i.grams || 0), 0) : 0;
+      const remainingSlots = Math.max(0, slots.length - meals.length - 1);
+      const reserveDietCarbs = remainingSlots * (p.diet === 'keto' ? 6 : 15);
+      const maxDietCarbs = p.diet === 'keto' ? 50 : 130;
+
       const rankCandidates = rankedPool => rankedPool.map((t) => {
           const key = t.id + "|" + Math.round(desired) + "|" + Math.round(protein) + (fitOpts.capProtein ? "|cap" : "") + (fitOpts.reduceCarbs ? "|rc" : "");
-          if (!fitted.has(key))
-            fitted.set(key, fitMeal(t, desired, protein, lib, fitOpts));
-          const snapshot = fitted.get(key),
-            v = snapshot.values;
+          const entry = getOrFit(t, desired, protein, key);
+          const fast = entry.evalFast;
+          const v = fast.values;
           const family = t.items
             .map((i) => lib.ingredients[i.key])
             .find((i) => i.role === "protein")?.protein_group;
           const isAnimalMain = ["chicken", "meat", "fish"].includes(family);
           const isRegionalMenu = Boolean(t.component_definitions && t.dish_family);
           const slotCarbCap = dayTargets.carbs * slot.share;
-          const usedCarbsSoFar = fitOpts.reduceCarbs ? meals.reduce((s, m) => s + Number(m.snapshot.values.carbs || 0), 0) : 0;
           const glycemicMaxDayCarbs = (dayTargets.energy * 0.475) / 4;
           const projectedDayCarbs = usedCarbsSoFar + Number(v.carbs || 0);
           const glycemicPenalty = fitOpts.reduceCarbs && v.carbs != null
@@ -1425,16 +1604,14 @@ function buildWeek(profile, prefs, lib, startDate, seed, acceptedEnergy, include
           const renalPenalty = fitOpts.capProtein && v.protein != null
             ? Math.max(0, Number(v.protein) - protein * 1.12) / Math.max(10, protein) * 2.5
             : 0;
-          const usedPotSoFar = hasKidney ? meals.reduce((s, m) => s + Number(m.snapshot.clinical_micros?.potassium_mg || 0), 0) : 0;
-          const usedPhosSoFar = hasKidney ? meals.reduce((s, m) => s + Number(m.snapshot.clinical_micros?.bioavailable_phosphorus_mg || 0), 0) : 0;
           const ckdMicroPenalty = hasKidney
-            ? (Math.max(0, usedPotSoFar + Number(snapshot.clinical_micros?.potassium_mg || 0) - CLINICAL_CONSTANTS.CKD_POTASSIUM_LIMIT_MG) / 300) * 3.0 +
-              (Math.max(0, usedPhosSoFar + Number(snapshot.clinical_micros?.bioavailable_phosphorus_mg || 0) - CLINICAL_CONSTANTS.CKD_PHOSPHORUS_LIMIT_MG * 0.65) / 150) * 3.0
+            ? (Math.max(0, usedPotSoFar + Number(fast.clinical_micros?.potassium_mg || 0) - CLINICAL_CONSTANTS.CKD_POTASSIUM_LIMIT_MG) / 300) * 3.0 +
+              (Math.max(0, usedPhosSoFar + Number(fast.clinical_micros?.bioavailable_phosphorus_mg || 0) - CLINICAL_CONSTANTS.CKD_PHOSPHORUS_LIMIT_MG * 0.65) / 150) * 3.0
             : 0;
           const satPenalty = hasCholesterol
-            ? Math.max(0, snapSatKcal(snapshot) - satLimitFor(desired)) / Math.max(10, satLimitFor(desired)) * 3.0
+            ? Math.max(0, snapSatKcal(fast) - satLimitFor(desired)) / Math.max(10, satLimitFor(desired)) * 3.0
             : hasFattyLiver
-              ? Math.max(0, snapSatKcal(snapshot) - desired * 0.10) / Math.max(10, desired * 0.10) * 2.0 +
+              ? Math.max(0, snapSatKcal(fast) - desired * 0.10) / Math.max(10, desired * 0.10) * 2.0 +
                 Math.max(0, Number(v.sugars || 0) - 10) * 0.15
               : 0;
           const score =
@@ -1455,29 +1632,22 @@ function buildWeek(profile, prefs, lib, startDate, seed, acceptedEnergy, include
             (slot.slot === "lunch" && isAnimalMain && (profile.goal === "muscle_gain" || desired >= 750) ? 0.25 : 0) -
             (isRegionalMenu ? 0.15 : 0) +
             noise(seed, day + slot.id + t.id) * 0.3;
-          return { t, snapshot, score, family };
+          return { t, entry, fast, score, family };
         })
         .filter(a=>{
           if (sodiumLimitMg != null) {
-            const sod = a.snapshot.values.sodium;
-            const usedSod = meals.reduce((s, m) => s + Number(m.snapshot.values.sodium || 0), 0);
-            if (sod == null || usedSod + Number(sod) > sodiumLimitMg || Number(sod) > sodiumLimitMg * slot.share * 1.35) return false;
+            const sod = a.fast.values.sodium;
+            if (sod == null || usedSodSoFar + Number(sod) > sodiumLimitMg || Number(sod) > sodiumLimitMg * slot.share * 1.35) return false;
           }
           if (hasCholesterol) {
-            const usedSat = meals.reduce((s, m) => s + snapSatKcal(m.snapshot), 0);
-            if (usedSat + snapSatKcal(a.snapshot) > satLimitFor(dayTargets.energy) + 0.5) return false;
+            if (usedSatSoFar + snapSatKcal(a.fast) > satLimitFor(dayTargets.energy) + 0.5) return false;
           }
           if (isPregnant) {
-            const mealTunaG = (a.snapshot.ingredients || []).filter(i => i.key === 'tuna').reduce((s, i) => s + Number(i.grams || 0), 0);
-            const usedTunaG = meals.flatMap(m => m.snapshot.ingredients || []).filter(i => i.key === 'tuna').reduce((s, i) => s + Number(i.grams || 0), 0);
-            if (mealTunaG > 0 && (tunaMealsUsed >= CLINICAL_CONSTANTS.PREGNANCY_TUNA_MAX_WEEKLY_SERVINGS || usedTunaG + mealTunaG > CLINICAL_CONSTANTS.PREGNANCY_TUNA_MAX_DAILY_G)) return false;
+            const mealTunaG = a.fast.tunaGrams;
+            if (mealTunaG > 0 && (tunaMealsUsed >= CLINICAL_CONSTANTS.PREGNANCY_TUNA_MAX_WEEKLY_SERVINGS || usedTunaGSoFar + mealTunaG > CLINICAL_CONSTANTS.PREGNANCY_TUNA_MAX_DAILY_G)) return false;
           }
           if (p.diet === 'keto' || p.diet === 'low_carb') {
-            const maxCarbs = p.diet === 'keto' ? 50 : 130;
-            const usedCarbs = meals.reduce((s, m) => s + Number(m.snapshot.values.carbs || 0), 0);
-            const remainingSlots = Math.max(0, slots.length - meals.length - 1);
-            const reserveCarbs = remainingSlots * (p.diet === 'keto' ? 6 : 15);
-            return usedCarbs + Number(a.snapshot.values.carbs || 0) <= maxCarbs - reserveCarbs;
+            return usedCarbsSoFar + Number(a.fast.values.carbs || 0) <= maxDietCarbs - reserveDietCarbs;
           }
           return true;
         })
@@ -1497,6 +1667,7 @@ function buildWeek(profile, prefs, lib, startDate, seed, acceptedEnergy, include
       }
       if(!candidates.length)throw planCoverageError('NO_CANDIDATE_WITHIN_DIET_LIMITS','No candidate satisfies diet rules for this meal slot with your current preferences.');
       const best = candidates[0];
+      const bestSnapshot = best.entry.snapshot || (best.entry.snapshot = snapshotTemplate(best.t, best.entry.parts, lib));
       if (batchPrepMode && isBatchBlockStart && ['lunch', 'dinner'].includes(slot.slot)) {
         batchSlotTemplates.set(slot.id, best.t);
         const blockLen = batchBlockIndex === 0 ? 3 : 2;
@@ -1504,13 +1675,13 @@ function buildWeek(profile, prefs, lib, startDate, seed, acceptedEnergy, include
           blockIndex: batchBlockIndex,
           slot: slot.slot,
           templateId: best.t.id,
-          dishName: best.snapshot.name,
+          dishName: bestSnapshot.name,
           daysCount: blockLen,
           startDate: addDays(startDate, day),
           endDate: addDays(startDate, day + blockLen - 1)
         });
       }
-      if (isPregnant && (best.snapshot.ingredients || []).some(i => i.key === 'tuna')) tunaMealsUsed += 1;
+      if (isPregnant && (bestSnapshot.ingredients || []).some(i => i.key === 'tuna')) tunaMealsUsed += 1;
       const mealFamily = egyptianMealFamily(best.t, lib, p.region);
       counts.set(mealFamily, (counts.get(mealFamily) || 0) + 1);
       chosen.add(best.t.id);
@@ -1531,14 +1702,15 @@ function buildWeek(profile, prefs, lib, startDate, seed, acceptedEnergy, include
         slot_id: slot.id,
         target_energy: round(desired),
         target_protein: round(protein),
-        snapshot: copy(best.snapshot),
+        snapshot: copy(bestSnapshot),
       });
     }
     // Redistribute remaining energy/protein across main dishes within source bounds
     const mains = meals.filter(m => m.slot !== 'snack');
     if (mains.length) {
       for(let pass=0;pass<3;pass++) {
-        const curSum = sumSnapshots(meals.map(m=>m.snapshot)).values;
+        let currentSummary = sumSnapshots(meals.map(m=>m.snapshot));
+        const curSum = currentSummary.values;
         const gap = dayTargets.energy - Number(curSum.energy);
         const pGap = Math.max(0, dayTargets.protein - Number(curSum.protein));
         if(Math.abs(gap)<dayTargets.energy*.02 && pGap < 4)break;
@@ -1547,16 +1719,17 @@ function buildWeek(profile, prefs, lib, startDate, seed, acceptedEnergy, include
           if(!template)continue;
           const nextE = Math.max(1, Number(m.snapshot.values.energy) + gap / mains.length);
           const nextP = Math.max(m.target_protein, Number(m.snapshot.values.protein) + pGap / mains.length);
-          const next=fitMeal(template, nextE, nextP, lib, fitOpts);
+          const nextParts = fitMealParts(template, nextE, nextP, lib, fitOpts);
+          const next=snapshotTemplate(template, nextParts, lib);
           const nextSnaps=meals.map(x=>x===m?next:x.snapshot);
           const nextSummary=sumSnapshots(nextSnaps);
           const dashOk = sodiumLimitMg == null || (nextSummary.values.sodium != null && Number(nextSummary.values.sodium)<=sodiumLimitMg);
           const cholOk = !hasCholesterol || nextSnaps.reduce((s,sn)=>s+snapSatKcal(sn),0)<=satLimitFor(Number(nextSummary.values.energy||dayTargets.energy))+0.5;
           const tunaOk = !isPregnant || nextSnaps.flatMap(sn=>sn.ingredients||[]).filter(i=>i.key==='tuna').reduce((s,i)=>s+Number(i.grams||0),0)<=CLINICAL_CONSTANTS.PREGNANCY_TUNA_MAX_DAILY_G;
           const carbOk = !['keto','low_carb'].includes(p.diet) || Number(nextSummary.values.carbs ?? 0)<=(p.diet==='keto'?50:130);
-          const currentSummary=sumSnapshots(meals.map(x=>x.snapshot));
           if(nutritionObjective(nextSummary,dayTargets)<nutritionObjective(currentSummary,dayTargets) && dashOk && cholOk && tunaOk && carbOk) {
             m.snapshot=next;
+            currentSummary=nextSummary;
           }
         }
       }
@@ -1566,19 +1739,66 @@ function buildWeek(profile, prefs, lib, startDate, seed, acceptedEnergy, include
     // Allow bounded improvements across the whole day. Two swaps could reject
     // a feasible four-meal day before the remaining meals were repaired.
     const repairBudget=meals.length*2;
+    const getOrFitRepair = (template, desiredE, desiredP, key) => {
+      let entry = fitted.get(key);
+      if (!entry) {
+        const parts = fitMealParts(template, desiredE, desiredP, lib, fitOpts);
+        entry = { parts, evalFast: fastEvalParts(template, parts, lib), snapshot: null };
+        fitted.set(key, entry);
+      }
+      return entry;
+    };
     for(let repair=0;repair<repairBudget&&needsNutritionImprovement(sumSnapshots(meals.map(m=>m.snapshot)),dayTargets);repair++){
       const currentSummary=sumSnapshots(meals.map(m=>m.snapshot));
+      const curHasIssues=nutritionQualityIssues(currentSummary,dayTargets).length>0;
       let best=null,current=repairObjective(currentSummary,dayTargets);
       const gap=Math.max(0,dayTargets.protein-Number(currentSummary.values.protein));
-      for(const meal of meals)for(const template of pool.filter(t=>t.meal_slots.includes(meal.slot)&&(!isPregnant||tunaMealsUsed<CLINICAL_CONSTANTS.PREGNANCY_TUNA_MAX_WEEKLY_SERVINGS||!t.items.some(i=>i.key==='tuna'))))for(const desiredEnergy of new Set([meal.target_energy,Math.max(1,dayTargets.energy-Number(currentSummary.values.energy)+Number(meal.snapshot.values.energy))])){
-        const desiredProtein=meal.target_protein+gap/Math.max(1,meals.length-1),key=template.id+'|repair|'+desiredEnergy+'|'+desiredProtein+(fitOpts.capProtein?'|cap':'')+(fitOpts.reduceCarbs?'|rc':'');
-        if(!fitted.has(key))fitted.set(key,fitMeal(template,desiredEnergy,desiredProtein,lib,fitOpts));
-        const snapshot=fitted.get(key),snapshots=meals.map(m=>m===meal?snapshot:m.snapshot);
-        try{assertDietDay(snapshots,p.diet,dayTargets,profile);}catch{continue;}
-        // Never trade an already valid day for a lower-scoring invalid one.
-        if(!nutritionQualityIssues(currentSummary,dayTargets).length&&nutritionQualityIssues(sumSnapshots(snapshots),dayTargets).length)continue;
-        const score=repairObjective(sumSnapshots(snapshots),dayTargets);
-        if(score<current){best={meal,snapshot};current=score;}
+      for(const meal of meals){
+        let baseE=0,baseP=0,baseC=0,baseCNull=false,baseCarbId=null,baseMultiCarb=false;
+        let baseSod=0,baseSodNull=false,baseSatKcal=0,baseTunaG=0;
+        for(const m of meals){
+          if(m===meal)continue;
+          const sv=m.snapshot.values;
+          baseE+=Number(sv.energy||0);
+          baseP+=Number(sv.protein||0);
+          if(sv.carbs==null)baseCNull=true; else baseC+=Number(sv.carbs);
+          for(const cid of m.snapshot.carb_ids||[]){
+            if(baseCarbId===null)baseCarbId=cid;
+            else if(cid!==baseCarbId)baseMultiCarb=true;
+          }
+          if(sv.sodium==null)baseSodNull=true; else baseSod+=Number(sv.sodium);
+          if(hasCholesterol)baseSatKcal+=snapSatKcal(m.snapshot);
+          if(isPregnant)baseTunaG+=(m.snapshot.ingredients||[]).filter(i=>i.key==='tuna').reduce((s,i)=>s+Number(i.grams||0),0);
+        }
+        const desiredEnergies=[...new Set([meal.target_energy,Math.max(1,dayTargets.energy-Number(currentSummary.values.energy)+Number(meal.snapshot.values.energy))])];
+        const desiredProtein=meal.target_protein+gap/Math.max(1,meals.length-1);
+        for(const template of pool){
+          if(!template.meal_slots.includes(meal.slot))continue;
+          if(isPregnant&&tunaMealsUsed>=CLINICAL_CONSTANTS.PREGNANCY_TUNA_MAX_WEEKLY_SERVINGS&&template.items.some(i=>i.key==='tuna'))continue;
+          for(const desiredEnergy of desiredEnergies){
+            const key=template.id+'|repair|'+desiredEnergy+'|'+desiredProtein+(fitOpts.capProtein?'|cap':'')+(fitOpts.reduceCarbs?'|rc':'');
+            const entry=getOrFitRepair(template,desiredEnergy,desiredProtein,key);
+            const fv=entry.evalFast.values;
+            if(sodiumLimitMg!=null&&(baseSodNull||fv.sodium==null||baseSod+fv.sodium>sodiumLimitMg+0.5))continue;
+            if(hasCholesterol&&baseSatKcal+snapSatKcal(entry.evalFast)>satLimitFor(baseE+(fv.energy||0))+1.0)continue;
+            if(isPregnant&&baseTunaG+entry.evalFast.tunaGrams>CLINICAL_CONSTANTS.PREGNANCY_TUNA_MAX_DAILY_G+0.1)continue;
+            const candMultiCarb=baseMultiCarb||entry.evalFast.carb_ids.length>1||(baseCarbId!=null&&entry.evalFast.carb_ids.length===1&&entry.evalFast.carb_ids[0]!==baseCarbId);
+            const candCarbs=(baseCNull||fv.carbs==null||candMultiCarb)?null:baseC+fv.carbs;
+            if((p.diet==='keto'||p.diet==='low_carb')&&(candCarbs==null||candCarbs>(p.diet==='keto'?50.5:130.5)))continue;
+            const candFastSummary={values:{energy:baseE+(fv.energy||0),protein:baseP+(fv.protein||0),carbs:candCarbs}};
+            if(!curHasIssues&&nutritionQualityIssues(candFastSummary,dayTargets).length)continue;
+            const fastScore=repairObjective(candFastSummary,dayTargets);
+            if(fastScore>=current+1e-4)continue;
+            const snapshot=entry.snapshot||(entry.snapshot=snapshotTemplate(template,entry.parts,lib));
+            const snapshots=meals.map(m=>m===meal?snapshot:m.snapshot);
+            try{assertDietDay(snapshots,p.diet,dayTargets,profile);}catch{continue;}
+            const candSummary=sumSnapshots(snapshots);
+            // Never trade an already valid day for a lower-scoring invalid one.
+            if(!curHasIssues&&nutritionQualityIssues(candSummary,dayTargets).length)continue;
+            const score=repairObjective(candSummary,dayTargets);
+            if(score<current){best={meal,snapshot};current=score;}
+          }
+        }
       }
       if(!best)break;best.meal.snapshot=copy(best.snapshot);
     }
@@ -1716,7 +1936,7 @@ export function assessDay(summary, targets) {
     out.push(`Estimated daily iron (${micros.iron_mg} mg) is modest for anemia support; pair meals with vitamin C and separate tea/coffee by 2 hours.`);
   return out;
 }
-export function alternatives(meal, prefs, lib, limit = 8, profile = null, accept = () => true) {
+export function alternatives(meal, prefs, lib, limit = 8, profile = null, accept = () => true, templateFilter = null) {
   if (!Number.isInteger(limit) || limit < 0 || limit > 100)
     throw apiError("INVALID_ALTERNATIVE_LIMIT", "Alternative limit must be an integer between 0 and 100.", { status: 400 });
   if (limit === 0) return [];
@@ -1734,32 +1954,46 @@ export function alternatives(meal, prefs, lib, limit = 8, profile = null, accept
     reduceCarbs: Boolean(hasGlycemic && !['keto', 'low_carb'].includes(p.diet))
   };
   const seen = new Set([ingredientIdentity(meal.snapshot)]);
+  const invE = 1 / Math.max(e, 1);
+  const invP = 1 / Math.max(protein, 10);
   const ranked = preparePool(lib, p, profile)
     .filter(
       (t) =>
-        t.meal_slots.includes(meal.slot) && t.id !== meal.snapshot.template_id,
+        t.meal_slots.includes(meal.slot) &&
+        t.id !== meal.snapshot.template_id &&
+        (!templateFilter || templateFilter(t)),
     )
     .map((t) => {
-      const snapshot = fitMeal(t, e, protein, lib, fitOpts);
+      const parts = fitMealParts(t, e, protein, lib, fitOpts);
+      let energy = 0, prot = 0;
+      for (let idx = 0; idx < parts.length; idx++) {
+        const g = Number(parts[idx].grams);
+        if (!Number.isFinite(g) || g <= 0) continue;
+        const vals = lib.ingredients[parts[idx].key].values;
+        energy += (Number(vals.energy) * g) / 100;
+        prot += (Number(vals.protein) * g) / 100;
+      }
+      const energy_delta = round(energy - e);
+      const protein_delta = round(prot - protein);
       return {
-        snapshot,
-        energy_delta: round(Number(snapshot.values.energy) - e),
-        protein_delta: round(Number(snapshot.values.protein) - protein),
+        t,
+        parts,
+        rankScore: Math.abs(energy_delta) * invE + Math.abs(protein_delta) * invP,
       };
     })
-    .sort(
-      (a, b) =>
-        Math.abs(a.energy_delta) / Math.max(e, 1) +
-        Math.abs(a.protein_delta) / Math.max(protein, 10) -
-        Math.abs(b.energy_delta) / Math.max(e, 1) -
-        Math.abs(b.protein_delta) / Math.max(protein, 10),
-    )
-    ;
+    .sort((a, b) => a.rankScore - b.rankScore);
   // Apply day-level rules before limiting results, stopping after enough valid choices.
   const result = [];
-  for (const alternative of ranked) {
-    const key = ingredientIdentity(alternative.snapshot);
-    if (seen.has(key) || !accept(alternative)) continue;
+  for (const candidate of ranked) {
+    const key = partsIngredientIdentity(candidate.parts, lib);
+    if (seen.has(key)) continue;
+    const snapshot = snapshotTemplate(candidate.t, candidate.parts, lib);
+    const alternative = {
+      snapshot,
+      energy_delta: round(Number(snapshot.values.energy) - e),
+      protein_delta: round(Number(snapshot.values.protein) - protein),
+    };
+    if (!accept(alternative)) continue;
     seen.add(key);
     result.push(alternative);
     if (result.length === limit) break;

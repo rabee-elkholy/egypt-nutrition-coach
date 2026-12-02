@@ -152,11 +152,26 @@ export const REGIONAL_RECIPES = Object.entries(rows).flatMap(([region, list]) =>
 })));
 REGIONAL_RECIPES.push(...REGIONAL_MEAL_COMBINATIONS);
 
+const _regionalTemplateCache = new WeakMap();
 export function regionalFoodTemplates(lib, region) {
- return REGIONAL_RECIPES.filter(r=>region==='any'||r.regions.includes(region)).map(r=>{
-  for(const p of r.items) if(!lib.ingredients[p.key]) throw Error(`Missing regional ingredient ${p.key}`);
-  const tier={low:1,medium:2,high:3};
-  const budget=r.items.map(p=>lib.ingredients[p.key].budget_tier).sort((a,b)=>tier[b]-tier[a])[0];
+ let byRegion = _regionalTemplateCache.get(lib);
+ if (!byRegion) {
+  byRegion = new Map();
+  _regionalTemplateCache.set(lib, byRegion);
+ }
+ const cached = byRegion.get(region);
+ if (cached) return cached;
+ const tier={low:1,medium:2,high:3};
+ const built = REGIONAL_RECIPES.filter(r=>region==='any'||r.regions.includes(region)).map(r=>{
+  let maxTierRank = 0, budget = 'low';
+  for(const p of r.items){
+   const ing = lib.ingredients[p.key];
+   if(!ing) throw Error(`Missing regional ingredient ${p.key}`);
+   const rk = tier[ing.budget_tier] || 0;
+   if(rk > maxTierRank){ maxTierRank = rk; budget = ing.budget_tier; }
+  }
   return {...r,dish_family:r.selection_family || r.id,budget_tier:budget,healthy_priority:true,component_definitions:[{id:'regional-dish',name:r.name,role:'main'}],items:r.items.map(p=>({...p,component_id:'regional-dish'}))};
  });
+ byRegion.set(region, built);
+ return built;
 }

@@ -58,7 +58,7 @@ export function enrichDiaryEntryForRead(entry){
    resolvedNameEn=fromParts;
   }else if(enrichedIngredients.length===1){
    const first=enrichedIngredients[0];
-   const catItem=first?.food_id?getFoodCatalogItem(first.food_id):null;
+   const catItem=first?.food_id?getFoodCatalogItem(first.food_id,{includePortions:false}):null;
    resolvedNameEn=catItem?.name_en||first?.name_en||null;
   }
  }
@@ -335,11 +335,11 @@ export function foodCommand(s,action,p){
  }else throw apiError('INVALID_FOOD_ACTION','Unknown food command action.',{status:400});
  return s;
 }
-export function mealAlternatives(s,mealId,limit=6){
+export function mealAlternatives(s,mealId,limit=6,templateFilter=null){
  const {plan,day,meal}=plannedMeal(s,mealId);
  const raw=alternatives(meal,s.preferences,library,limit,s.profile,a=>{
   try{const snapshots=day.meals.map(m=>m.id===mealId?a.snapshot:m.snapshot);assertDietDay(snapshots,s.preferences.diet,day.targets||plan.targets,s.profile);return !nutritionQualityIssues(sumSnapshots(snapshots),day.targets||plan.targets).length;}catch{return false;}
- });
+ },templateFilter);
  return raw.map(a=>{
   if(!a?.snapshot)return a;
   const enrichedIngs=enrichMealIngredientsForRead(a.snapshot.ingredients,library);
@@ -364,8 +364,8 @@ export function replaceMeal(s,p){
  if(day.date<localDate(clockNow(),tz))throw apiError('PAST_DAY_PLAN_IMMUTABLE','Past plan days cannot be modified.',{status:400});
  if((s.foodEntries||[]).some(e=>e.mealId===meal.id))throw apiError('MEAL_ALREADY_CONSUMED','Cannot replace a meal that has already been logged as consumed.',{status:400});
  const targetTemplate=p.templateId||p.alternativeId;
- // Validate against the full eligible alternative pool (up to 100) so Pantry alternatives are accepted cleanly.
- const alternative=mealAlternatives(s,p.mealId,100).find(a=>a.snapshot.template_id===targetTemplate);if(!alternative)throw apiError('MEAL_ALTERNATIVE_UNAVAILABLE','Selected meal alternative is no longer valid under your current constraints.',{status:400});
+ // Validate the target template directly against the full eligible alternative pool without fitting unrelated templates.
+ const alternative=targetTemplate?mealAlternatives(s,p.mealId,1,t=>t.id===targetTemplate)[0]:null;if(!alternative)throw apiError('MEAL_ALTERNATIVE_UNAVAILABLE','Selected meal alternative is no longer valid under your current constraints.',{status:400});
  const next=structuredClone(plan);next.id='plan-'+crypto.randomUUID();next.parent_id=plan.id;next.created_at=isoNow();next.changeReason='Meal replaced by user selection';
  const updated=next.days.find(d=>d.date===day.date);const updatedMeal=updated.meals.find(m=>m.id===meal.id);updatedMeal.snapshot=alternative.snapshot;if(p.fromPantry===true)updatedMeal.fromPantry=true;
  updated.summary=sumSnapshots(updated.meals.map(m=>m.snapshot));next.warnings=next.days.flatMap(d=>{const messages=assessDay(d.summary,d.targets||next.targets);return messages.length?[{date:d.date,messages}]:[];});

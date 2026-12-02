@@ -6,6 +6,17 @@
   "compatibility_date": "2025-10-11",
   "compatibility_flags": ["nodejs_als"],
   "workers_dev": true,
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.1
+    }
+  },
   "triggers": {
     "crons": ["0 * * * *"]
   },
@@ -42,6 +53,17 @@
     "dev": {
       "name": "curafit-api-dev",
       "workers_dev": true,
+      "observability": {
+        "enabled": true,
+        "logs": {
+          "enabled": true,
+          "head_sampling_rate": 1
+        },
+        "traces": {
+          "enabled": true,
+          "head_sampling_rate": 0.1
+        }
+      },
       "triggers": {
         "crons": ["0 * * * *"]
       },

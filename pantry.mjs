@@ -71,8 +71,9 @@ export function pantryAlternatives(meal,prefs,lib,selected,index=null,limit=12,p
  const keys=pantryKeys(selected,lib);if(!keys.size)return [];
  const safeLimit=Math.max(1,Math.min(100,Number(limit)||12));
  const predicate=a=>a.snapshot.ingredients.every(i=>keys.has(i.key))&&(!accept||accept(a));
+ const templateFilter=t=>t.items.every(i=>keys.has(i.key));
  const rows=index==null
-  ?alternatives(meal,prefs,lib,100,profile,predicate)
+  ?alternatives(meal,prefs,lib,safeLimit,profile,predicate,templateFilter)
   :componentAlternatives(meal.snapshot,index,prefs,lib,meal.slot).filter(predicate);
  return rows.slice(0,safeLimit);
 }

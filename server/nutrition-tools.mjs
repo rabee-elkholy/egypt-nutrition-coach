@@ -165,7 +165,7 @@ export function getPlanGroceryList(s, plan, daysScope = 'all', todayDate = null,
       ? Boolean(canonicalCheck?.checked)
       : aliasKeys.some(k => Boolean(checks[`${plan.id}:${k}`]?.checked));
 
-    const catItem = getFoodCatalogItem(item.food_id || item.ingredientKey);
+    const catItem = ing ? null : getFoodCatalogItem(item.food_id || item.ingredientKey, { includePortions: false });
     const { nameAr, nameEn } = resolveShoppingDisplayNames(
       item.ingredientKey,
       catItem?.name_ar || ing?.label || item.name,

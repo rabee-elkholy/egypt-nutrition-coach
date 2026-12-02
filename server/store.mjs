@@ -23,34 +23,54 @@ export async function canonicalCommandDigest(rawOrObj){
  return await sha256Hex(canonicalJson(obj));
 }
 
-async function hasNormalizedTables(db){
+const SCHEMA_TABLE_NAMES=[
+ 'coaching_sync_outbox',
+ 'coaching_cases','coaching_feedback',
+ 'coaching_users','coaching_refresh_tokens',
+ 'coaching_activity_logs','coaching_body_measurements','coaching_food_favorites','coaching_grocery_checks','coaching_usage_quotas','coaching_streak_freezes',
+ 'coaching_custom_recipes','coaching_cardio_logs','coaching_cycle_logs',
+ 'coaching_food_days','coaching_flex_events','coaching_open_workout_sessions'
+];
+const SCHEMA_FLAGS_SQL=`SELECT GROUP_CONCAT(name, ',') AS names FROM sqlite_master WHERE type='table' AND name IN (${SCHEMA_TABLE_NAMES.map(n=>`'${n}'`).join(',')})`;
+const _schemaFlagsCache=new WeakMap();
+
+export async function getSchemaFlags(db){
+ if(db&&typeof db==='object'){
+  const cached=_schemaFlagsCache.get(db);
+  if(cached)return cached;
+ }
+ let row;
  try{
-  const row=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='coaching_sync_outbox'").first();
-  return !!row?.name;
- }catch(error){throw apiError('DATABASE_ERROR','Unable to verify storage schema.',{status:503,retryable:true,cause:error});}
-}
-
-async function hasCoachingTables(db){
- const result=await db.prepare("SELECT COUNT(*) AS total FROM sqlite_master WHERE type='table' AND name IN ('coaching_cases','coaching_feedback')").first();
- return result?.total===2;
-}
-
-async function hasNativeAuthTables(db){
- const result=await db.prepare("SELECT COUNT(*) AS total FROM sqlite_master WHERE type='table' AND name IN ('coaching_users','coaching_refresh_tokens')").first();
- return result?.total===2;
+  row=await db.prepare(SCHEMA_FLAGS_SQL).first();
+ }catch(error){
+  throw apiError('DATABASE_ERROR','Unable to verify storage schema.',{status:503,retryable:true,cause:error});
+ }
+ const rawNames=typeof row?.names==='string'?row.names:(typeof row?.name==='string'?row.name:'');
+ const present=new Set(rawNames?rawNames.split(','):[]);
+ const hasAll=list=>list.every(t=>present.has(t));
+ const flags={
+  normalizedReady:present.has('coaching_sync_outbox'),
+  coachingReady:hasAll(['coaching_cases','coaching_feedback']),
+  nativeAuthReady:hasAll(['coaching_users','coaching_refresh_tokens']),
+  extendedReady:hasAll(['coaching_activity_logs','coaching_body_measurements','coaching_food_favorites','coaching_grocery_checks','coaching_usage_quotas','coaching_streak_freezes']),
+  wellnessReady:hasAll(['coaching_custom_recipes','coaching_cardio_logs','coaching_cycle_logs']),
+  v2Ready:hasAll(['coaching_food_days','coaching_flex_events','coaching_open_workout_sessions'])
+ };
+ // Cache strictly once every schema table exists so unmigrated test DBs detect newly applied migrations immediately.
+ if(db&&typeof db==='object'&&flags.normalizedReady&&flags.coachingReady&&flags.nativeAuthReady&&flags.extendedReady&&flags.wellnessReady&&flags.v2Ready){
+  _schemaFlagsCache.set(db,flags);
+ }
+ return flags;
 }
 
 export async function loadAccount(db,user,{windowDays=null}={}){
- const coachingReady=await hasCoachingTables(db);
- const extendedReady=await hasExtendedTables(db);
- const wellnessReady=await hasWellnessTables(db);
- const v2Ready=await hasRelationalV2Tables(db);
+ const {normalizedReady,coachingReady,extendedReady,wellnessReady,v2Ready}=await getSchemaFlags(db);
  const row=await db.prepare('SELECT revision,body FROM coaching_accounts WHERE user_id=?').bind(user).first();
  let parsed=row?JSON.parse(row.body):empty();
  // The transactional revision column is authoritative for legacy/restored bodies.
  if(Number.isSafeInteger(row?.revision))parsed.revision=row.revision;
  // Hydrate normalized tables if present and if aggregate uses normalized storage
- if(row&&await hasNormalizedTables(db)){
+ if(row&&normalizedReady){
   try{
    if(parsed._normalizedStorage){
     const tz=parsed?.profile?.timezone||'Africa/Cairo';
@@ -289,21 +309,6 @@ export function deriveSyncDeltas(state,action,payload={},nowIso=isoNow(),previou
  return deltas;
 }
 
-async function hasExtendedTables(db){
- const result=await db.prepare("SELECT COUNT(*) AS total FROM sqlite_master WHERE type='table' AND name IN ('coaching_activity_logs','coaching_body_measurements','coaching_food_favorites','coaching_grocery_checks','coaching_usage_quotas','coaching_streak_freezes')").first();
- return result?.total===6;
-}
-
-async function hasWellnessTables(db){
- const result=await db.prepare("SELECT COUNT(*) AS total FROM sqlite_master WHERE type='table' AND name IN ('coaching_custom_recipes','coaching_cardio_logs','coaching_cycle_logs')").first();
- return result?.total===3;
-}
-
-async function hasRelationalV2Tables(db){
- const result=await db.prepare("SELECT COUNT(*) AS total FROM sqlite_master WHERE type='table' AND name IN ('coaching_food_days','coaching_flex_events','coaching_open_workout_sessions')").first();
- return result?.total===3;
-}
-
 export async function saveAccount(db,user,state,previousRevision,{key,digest,action,payload={},previousState=null,claimSource=null,responseOverride=null,batchEntries=null}){
  const refs=new Map((state.planRefs||[]).map(p=>[p.id,p]));
  for(const p of state.plans)refs.set(p.id,reference(p));
@@ -313,11 +318,12 @@ export async function saveAccount(db,user,state,previousRevision,{key,digest,act
  for(const p of workouts)workoutRefs.set(p.id,{id:p.id,version:p.version,split:p.split,parent_id:p.parent_id});
  state.workoutPlanRefs=[...workoutRefs.values()];
 
- const normalizedReady=await hasNormalizedTables(db);
- const coachingReady=normalizedReady&&await hasCoachingTables(db);
- const extendedReady=normalizedReady&&await hasExtendedTables(db);
- const wellnessReady=normalizedReady&&await hasWellnessTables(db);
- const v2Ready=normalizedReady&&await hasRelationalV2Tables(db);
+ const schemaFlags=await getSchemaFlags(db);
+ const normalizedReady=schemaFlags.normalizedReady;
+ const coachingReady=normalizedReady&&schemaFlags.coachingReady;
+ const extendedReady=normalizedReady&&schemaFlags.extendedReady;
+ const wellnessReady=normalizedReady&&schemaFlags.wellnessReady;
+ const v2Ready=normalizedReady&&schemaFlags.v2Ready;
  const useSlimV2=normalizedReady&&extendedReady&&wellnessReady&&v2Ready;
  previousState ||= normalizedReady?await loadAccount(db,user):empty();
  const nowIso=isoNow();
@@ -544,7 +550,8 @@ export async function saveAccount(db,user,state,previousRevision,{key,digest,act
 
 export async function backfillAccountToNormalizedTables(db,user){
  const s=await loadAccount(db,user);
- if(!(await hasNormalizedTables(db)))return {migrated:false,reason:'normalized_tables_missing'};
+ const {normalizedReady,extendedReady}=await getSchemaFlags(db);
+ if(!normalizedReady)return {migrated:false,reason:'normalized_tables_missing'};
  const nowIso=isoNow();
  const stmts=[];
  for(const e of s.foodEntries||[]){
@@ -565,7 +572,6 @@ export async function backfillAccountToNormalizedTables(db,user){
  for(const c of s.checkins||[]){
   stmts.push(db.prepare('INSERT OR REPLACE INTO coaching_checkins(user_id,date,at,body) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM coaching_accounts WHERE user_id=? AND revision=?)').bind(user,c.date,c.at||nowIso,JSON.stringify(c),user,s.revision));
  }
- const extendedReady=await hasExtendedTables(db);
  if(extendedReady){
   for(const v of Object.values(s.groceryChecks||{})){
    if(v&&typeof v.planId==='string'&&typeof v.ingredientKey==='string'){
@@ -685,13 +691,8 @@ export async function exportFullAccountData(db,user,extras={}){
 
 export async function deleteFullAccountData(db,user){
  const nowIso=isoNow();
- const normalized=await hasNormalizedTables(db);
+ const {normalizedReady:normalized,coachingReady,nativeAuthReady,extendedReady,wellnessReady,v2Ready}=await getSchemaFlags(db);
  if(!normalized)throw apiError('ACCOUNT_DELETION_MIGRATION_REQUIRED','Account deletion requires normalized session revocation tables to be migrated.',{status:503});
- const coachingReady=await hasCoachingTables(db);
- const nativeAuthReady=await hasNativeAuthTables(db);
- const extendedReady=await hasExtendedTables(db);
- const wellnessReady=await hasWellnessTables(db);
- const v2Ready=await hasRelationalV2Tables(db);
  const wave2Tables=await listExistingTables(db,[
   'user_badges','challenge_participations','friend_challenges','friend_challenge_members',
   'friend_challenge_cheers','friend_challenge_blocks','private_circles','private_circle_members',
