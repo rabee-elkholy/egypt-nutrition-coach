@@ -10,8 +10,8 @@ This document describes the production architecture for **CuraFit API v1** runni
    - Nutrition planning and metabolic calculators (`planner-core.mjs`, `diet-patterns.mjs`, `clinical-constants.mjs`, `calculator.mjs`) and training/recovery/coaching engines (`server/workouts.mjs`, `server/recovery.mjs`, `server/training-review.mjs`, `server/coaching.mjs`) operate as deterministic modules decoupled from Cloudflare HTTP transport and UI code.
    - Mobile clients (KMM) never duplicate nutrition formulas, clinical exclusions, or workout progression rules locally; the backend is the single source of truth with offline caching and delta outbox synchronization.
 2. **Canonical Cloudflare Environments & Branches ([`AGENTS.md`](../AGENTS.md)):**
-   - **Cloud Dev (`dev` branch):** Worker `curafit-api-dev` (`https://curafit-api-dev.egypt-nutrition-coach.workers.dev`) bound to D1 `curafit-db-dev` (`0a6b8bf6-8491-4ca1-95fd-e1c00430e3d0`, full clone of Production D1).
-   - **Production (`main` branch):** Worker `curafit-api` (`https://curafit-api.egypt-nutrition-coach.workers.dev`) bound to D1 `egypt-nutrition-coaching` (`90fa62f1-7866-4156-ac29-f0aec4814bab`).
+   - **Cloud Dev (`dev` branch):** Worker `curafit-api-dev` (`https://curafit-api-dev.bright-ideas.workers.dev`) bound to D1 `curafit-db-dev` (`db5e6b09-33eb-45b5-8d65-fb06ec157d94`) + Private R2 `curafit-media-dev` + Public CDN R2 `curafit-catalog-public`.
+   - **Production (`main` branch):** Worker `curafit-api` (`https://curafit-api.bright-ideas.workers.dev`) bound to D1 `curafit-db-prod` (`f26f9086-7346-43e4-8da4-e6ad41f21774`) + Private R2 `curafit-media-prod` + Public CDN R2 `curafit-catalog-public`.
    - **Entrypoint:** `server/cloudflare-entry.mjs` bundled into `dist/server/cloudflare.js`.
    - **Promotion Policy:** All changes ship to `dev` (Cloud Dev) first, verify via `npm run check` and live API tests, and fast-forward merge `dev` -> `main` for Production.
 

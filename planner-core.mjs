@@ -141,6 +141,28 @@ export function estimateNeeds(input) {
 
   let ree =
     10 * weight + 6.25 * height - 5 * age + (input.sex === "male" ? 5 : -161);
+  let bmrFormula = "mifflin_st_jeor";
+  let leanBodyMassKg = null;
+  if (input.bodyFatPct != null && String(input.bodyFatPct).trim() !== "") {
+    const bf = finite(input.bodyFatPct, 5, 55, "bodyFatPct");
+    let bfFresh = true;
+    if (input.bodyFatPctRecordedAt && input.referenceDate) {
+      const recMs = Date.parse(String(input.bodyFatPctRecordedAt).slice(0, 10) + "T12:00:00Z");
+      const refMs = Date.parse(String(input.referenceDate).slice(0, 10) + "T12:00:00Z");
+      if (Number.isFinite(recMs) && Number.isFinite(refMs) && (refMs - recMs) > 60 * 86400000) {
+        bfFresh = false;
+      }
+    }
+    if (bfFresh) {
+      leanBodyMassKg = weight * (1 - bf / 100);
+      ree = 370 + 21.6 * leanBodyMassKg;
+      bmrFormula = "katch_mcardle";
+      addNote(
+        "PLAN_KATCH_MCARDLE_BMR",
+        `Applied Katch-McArdle lean-mass BMR (${round(leanBodyMassKg, 1)} kg LBM from ${round(bf, 1)}% body fat).`,
+      );
+    }
+  }
   if (diseases.has("hypothyroid")) {
     ree *= 0.95;
     addNote("PLAN_HYPOTHYROID_REE_CALIBRATION", "Applied conservative 5% REE calibration for hypothyroidism; monitor actual weight trend.");
@@ -256,8 +278,21 @@ export function estimateNeeds(input) {
   if (diseases.has("lactose_intolerance")) {
     addNote("PLAN_LACTOSE_EXCLUSION", "Dairy products are excluded for lactose intolerance comfort.");
   }
+  if (diseases.has("anemia")) {
+    addNote("PLAN_ANEMIA_IRON_BIOAVAILABILITY", "Anemia support active: prioritize iron-rich meals paired with vitamin C sources and separate black/mint tea or coffee by at least 2 hours from iron-rich meals.");
+  }
+  if (diseases.has("fatty_liver")) {
+    addNote("PLAN_FATTY_LIVER_SUPPORT", "Fatty liver (MASLD) support active: free sugars and high-fructose sweets are restricted, saturated fat is moderated (<= 10% energy), and gradual fat loss is prioritized.");
+  }
+  if (diseases.has("vitamin_d_deficiency")) {
+    addNote("PLAN_VITAMIN_D_SYNERGY", "Vitamin D support active: pair vitamin-D-rich foods (eggs, fatty fish when permitted, fortified dairy) with healthy fats alongside clinician-guided supplementation.");
+  }
 
-  let fatShare = diseases.has("cholesterol") ? CLINICAL_CONSTANTS.CHOLESTEROL_FAT_SHARE : CLINICAL_CONSTANTS.STANDARD_FAT_SHARE;
+  let fatShare = diseases.has("cholesterol")
+    ? CLINICAL_CONSTANTS.CHOLESTEROL_FAT_SHARE
+    : diseases.has("fatty_liver")
+      ? 0.28
+      : CLINICAL_CONSTANTS.STANDARD_FAT_SHARE;
   const maternalProteinAddon = maternalStatus === "pregnant_t2" || maternalStatus === "pregnant"
     ? CLINICAL_CONSTANTS.PREGNANCY_T2_EXTRA_PROTEIN_G
     : maternalStatus === "pregnant_t3"
@@ -377,6 +412,8 @@ export function estimateNeeds(input) {
       "Guideline macro distribution; reference food nutrients are summed directly from verified tables.",
     bmi: round(bmi),
     ree: round(ree),
+    bmrFormula,
+    ...(leanBodyMassKg != null ? { leanBodyMassKg: round(leanBodyMassKg, 1) } : {}),
     tdee: round(tdee),
     activity_factor: ACTIVITY[input.activity],
     energy_change: actualChange,
@@ -387,8 +424,9 @@ export function estimateNeeds(input) {
     ...(diseases.size ? { medical_conditions: [...diseases] } : {}),
     notes,
     noteCodes,
-    method:
-      "Mifflin-St Jeor 1990; activity multipliers and bounded goal offsets are deterministic product heuristics, not measured expenditure",
+    method: bmrFormula === "katch_mcardle"
+      ? "Katch-McArdle 1996 lean-mass REE; activity multipliers and bounded goal offsets are deterministic product heuristics, not measured expenditure"
+      : "Mifflin-St Jeor 1990; activity multipliers and bounded goal offsets are deterministic product heuristics, not measured expenditure",
     sources: [
       "https://pubmed.ncbi.nlm.nih.gov/2305711/",
       "https://pubmed.ncbi.nlm.nih.gov/28642676/",
@@ -832,9 +870,37 @@ function totalsForParts(parts, lib) {
     METRICS.map((k) => [k, estResult.nutrients[k].total]),
   );
   if (carbIds.length > 1) values.carbs = null;
+  const ANIMAL_GROUPS = new Set(["chicken", "fish", "meat", "eggs", "dairy"]);
+  let potMg = 0, phosMg = 0, bioPhosMg = 0, ironMg = 0;
+  let hasPot = false, hasPhos = false, hasIron = false;
+  for (const p of activeParts) {
+    const ing = lib.ingredients[p.key];
+    const g = Number(p.grams) || 0;
+    const ev = ing?.nutrient_evidence || {};
+    const kVal = ev["fdc:1092"]?.value != null ? Number(ev["fdc:1092"].value) : null;
+    const pVal = ev["fdc:1091"]?.value != null ? Number(ev["fdc:1091"].value) : null;
+    const feVal = ev["fdc:1089"]?.value != null ? Number(ev["fdc:1089"].value) : null;
+    if (kVal != null && Number.isFinite(kVal)) { hasPot = true; potMg += (kVal * g) / 100; }
+    if (pVal != null && Number.isFinite(pVal)) {
+      hasPhos = true;
+      const itemPhos = (pVal * g) / 100;
+      phosMg += itemPhos;
+      // KDIGO 2024 phosphorus bioavailability: animal ~65% vs plant ~40%
+      const absorb = ANIMAL_GROUPS.has(ing?.protein_group) ? 0.65 : 0.40;
+      bioPhosMg += itemPhos * absorb;
+    }
+    if (feVal != null && Number.isFinite(feVal)) { hasIron = true; ironMg += (feVal * g) / 100; }
+  }
+  const clinical_micros = {
+    potassium_mg: hasPot ? Math.round(potMg) : null,
+    phosphorus_mg: hasPhos ? Math.round(phosMg) : null,
+    bioavailable_phosphorus_mg: hasPhos ? Math.round(bioPhosMg) : null,
+    iron_mg: hasIron ? round(ironMg, 1) : null,
+  };
   return {
     values,
     estimated_values,
+    clinical_micros,
     carb_ids: carbIds,
     fruit_veg_g: activeParts
       .filter((p) => ["veg", "fruit"].includes(lib.ingredients[p.key].role))
@@ -873,6 +939,7 @@ export function snapshotTemplate(template, parts, lib) {
     carb_ids: totals.carb_ids,
     values: template.nutrition_confidence ? {...totals.values,sodium:null} : totals.values,
     estimated_values: totals.estimated_values,
+    clinical_micros: totals.clinical_micros,
     fruit_veg_g: totals.fruit_veg_g,
     ingredients: mergedParts.map((p) => {
       const i = lib.ingredients[p.key];
@@ -1061,8 +1128,20 @@ export function sumSnapshots(meals) {
     metricDefinitions[k] = definitions.length === 1 ? definitions[0] : null;
     if (definitions.length > 1) values[k] = null;
   }
+  const hasMicro = (k) => snaps.some((m) => m.clinical_micros?.[k] != null);
+  const sumMicro = (k, digits = 0) => {
+    if (!hasMicro(k)) return null;
+    const tot = snaps.reduce((s, m) => s + Number(m.clinical_micros?.[k] || 0), 0);
+    return digits > 0 ? round(tot, digits) : Math.round(tot);
+  };
   return {
     values,
+    clinical_micros: {
+      potassium_mg: sumMicro("potassium_mg"),
+      phosphorus_mg: sumMicro("phosphorus_mg"),
+      bioavailable_phosphorus_mg: sumMicro("bioavailable_phosphorus_mg"),
+      iron_mg: sumMicro("iron_mg", 1),
+    },
     carb_ids: carbIds,
     metric_definitions: metricDefinitions,
     fruit_veg_g: round(
@@ -1226,6 +1305,7 @@ function buildWeek(profile, prefs, lib, startDate, seed, acceptedEnergy, include
   const hasKidney = Boolean(profile?.diseases?.includes('kidney'));
   const hasHypertension = Boolean(profile?.diseases?.includes('hypertension'));
   const hasCholesterol = Boolean(profile?.diseases?.includes('cholesterol'));
+  const hasFattyLiver = Boolean(profile?.diseases?.includes('fatty_liver'));
   const isPregnant = isPregnantStatus(profile?.maternalStatus);
   const sodiumLimitMg = hasKidney ? CLINICAL_CONSTANTS.CKD_SODIUM_LIMIT_MG : (p.diet === 'dash' || hasHypertension) ? CLINICAL_CONSTANTS.DASH_SODIUM_LIMIT_MG : null;
   const satLimitFor = (energy) => energy * CLINICAL_CONSTANTS.CHOLESTEROL_MAX_SAT_FAT_SHARE;
@@ -1345,15 +1425,25 @@ function buildWeek(profile, prefs, lib, startDate, seed, acceptedEnergy, include
           const renalPenalty = fitOpts.capProtein && v.protein != null
             ? Math.max(0, Number(v.protein) - protein * 1.12) / Math.max(10, protein) * 2.5
             : 0;
+          const usedPotSoFar = hasKidney ? meals.reduce((s, m) => s + Number(m.snapshot.clinical_micros?.potassium_mg || 0), 0) : 0;
+          const usedPhosSoFar = hasKidney ? meals.reduce((s, m) => s + Number(m.snapshot.clinical_micros?.bioavailable_phosphorus_mg || 0), 0) : 0;
+          const ckdMicroPenalty = hasKidney
+            ? (Math.max(0, usedPotSoFar + Number(snapshot.clinical_micros?.potassium_mg || 0) - CLINICAL_CONSTANTS.CKD_POTASSIUM_LIMIT_MG) / 300) * 3.0 +
+              (Math.max(0, usedPhosSoFar + Number(snapshot.clinical_micros?.bioavailable_phosphorus_mg || 0) - CLINICAL_CONSTANTS.CKD_PHOSPHORUS_LIMIT_MG * 0.65) / 150) * 3.0
+            : 0;
           const satPenalty = hasCholesterol
             ? Math.max(0, snapSatKcal(snapshot) - satLimitFor(desired)) / Math.max(10, satLimitFor(desired)) * 3.0
-            : 0;
+            : hasFattyLiver
+              ? Math.max(0, snapSatKcal(snapshot) - desired * 0.10) / Math.max(10, desired * 0.10) * 2.0 +
+                Math.max(0, Number(v.sugars || 0) - 10) * 0.15
+              : 0;
           const score =
             (Math.abs(Number(v.energy) - desired) / desired) * 5 +
             (Math.abs(protein - Number(v.protein)) / Math.max(1, protein)) *
               1.5 +
             glycemicPenalty +
             renalPenalty +
+            ckdMicroPenalty +
             satPenalty +
             (counts.get(egyptianMealFamily(t, lib, p.region)) || 0) * 0.35 +
             (chosen.has(t.id) ? 2 : 0) +
@@ -1561,6 +1651,8 @@ export function nutritionQualityIssues(summary,targets){
 export function assessDayCodes(summary, targets) {
   const codes = [];
   const v = summary?.values || {};
+  const micros = summary?.clinical_micros || {};
+  const conds = Array.isArray(targets?.medical_conditions) ? targets.medical_conditions : [];
   if (v.energy == null) codes.push("MISSING_ENERGY");
   else if (targets?.energy && Math.abs(Number(v.energy) - targets.energy) > targets.energy * 0.08)
     codes.push("CALORIE_DRIFT_OVER_8PCT");
@@ -1580,34 +1672,48 @@ export function assessDayCodes(summary, targets) {
     codes.push("HIGH_SATURATED_FAT");
   if (v.carbs == null)
     codes.push("MIXED_CARB_DEFINITIONS");
+  if (conds.includes("kidney") && micros.potassium_mg != null && micros.potassium_mg > CLINICAL_CONSTANTS.CKD_POTASSIUM_LIMIT_MG)
+    codes.push("CKD_POTASSIUM_ELEVATED");
+  if (conds.includes("kidney") && micros.phosphorus_mg != null && micros.phosphorus_mg > CLINICAL_CONSTANTS.CKD_PHOSPHORUS_LIMIT_MG)
+    codes.push("CKD_PHOSPHORUS_ELEVATED");
+  if (conds.includes("anemia") && micros.iron_mg != null && micros.iron_mg < 10)
+    codes.push("LOW_IRON_FOR_ANEMIA");
   return codes;
 }
 export function assessDay(summary, targets) {
   const out = [],
-    v = summary.values;
-  if (v.energy == null) out.push("بعض السعرات غير متوفرة.");
+    v = summary.values,
+    micros = summary?.clinical_micros || {},
+    conds = Array.isArray(targets?.medical_conditions) ? targets.medical_conditions : [];
+  if (v.energy == null) out.push("Some planned energy values are unavailable.");
   else if (Math.abs(Number(v.energy) - targets.energy) > targets.energy * 0.08)
     out.push(
-      `السعرات المخططة تختلف عن الهدف بأكثر من 8% (${Math.round(Number(v.energy) - targets.energy)} kcal).`,
+      `Planned calories differ from the daily target by more than 8% (${Math.round(Number(v.energy) - targets.energy)} kcal).`,
     );
   if (v.protein == null || Number(v.protein) < targets.protein * 0.9)
-    out.push("البروتين أقل من الهدف؛ جرّب مصدرًا إضافيًا أو بدّل وجبة.");
+    out.push("Planned protein is below 90% of target; consider adding a protein source or swapping a meal.");
   if (summary.fruit_veg_g < 400)
-    out.push("الخضار والفاكهة المخططة أقل من 400 جرام.");
+    out.push("Planned fruits and vegetables are below 400 g.");
   if (v.fiber != null && Number(v.fiber) < 25)
-    out.push("الألياف أقل من 25 جرامًا؛ جرّب بقولًا أو حبوبًا كاملة.");
+    out.push("Planned dietary fiber is below 25 g; consider adding legumes or whole grains.");
   if (v.sodium != null && Number(v.sodium) > 2000)
-    out.push("الصوديوم المرجعي أعلى من 2000 mg قبل أي ملح تضيفه.");
+    out.push("Reference sodium exceeds 2000 mg before added table salt.");
   if (
     v.saturated != null &&
     v.energy != null &&
     Number(v.saturated) * 9 > Number(v.energy) * 0.1
   )
-    out.push("نسبة الدهون المشبعة مرتفعة مقارنة بالهدف الاسترشادي.");
+    out.push("Saturated fat exceeds 10% of planned daily calories.");
   if (v.carbs == null)
     out.push(
-      "تعريفات الكربوهيدرات مختلفة أو غير متوفرة؛ لم نجمعها كأنها متكافئة.",
+      "Carbohydrate definitions differ across sources and were not summed directly.",
     );
+  if (conds.includes("kidney") && micros.potassium_mg != null && micros.potassium_mg > CLINICAL_CONSTANTS.CKD_POTASSIUM_LIMIT_MG)
+    out.push(`Estimated daily potassium (${micros.potassium_mg} mg) exceeds the ${CLINICAL_CONSTANTS.CKD_POTASSIUM_LIMIT_MG} mg renal reference guideline.`);
+  if (conds.includes("kidney") && micros.phosphorus_mg != null && micros.phosphorus_mg > CLINICAL_CONSTANTS.CKD_PHOSPHORUS_LIMIT_MG)
+    out.push(`Estimated daily phosphorus (${micros.phosphorus_mg} mg) exceeds the ${CLINICAL_CONSTANTS.CKD_PHOSPHORUS_LIMIT_MG} mg renal reference guideline.`);
+  if (conds.includes("anemia") && micros.iron_mg != null && micros.iron_mg < 10)
+    out.push(`Estimated daily iron (${micros.iron_mg} mg) is modest for anemia support; pair meals with vitamin C and separate tea/coffee by 2 hours.`);
   return out;
 }
 export function alternatives(meal, prefs, lib, limit = 8, profile = null, accept = () => true) {
@@ -1622,6 +1728,11 @@ export function alternatives(meal, prefs, lib, limit = 8, profile = null, accept
   const p = validatePreferences(prefs, lib),
     e = Number(meal.snapshot.values.energy),
     protein = Number(meal.snapshot.values.protein);
+  const hasGlycemic = Array.isArray(profile?.diseases) && profile.diseases.some(d => ['diabetes', 'diabetes_t1', 'diabetes_t2', 'insulin_resistance', 'pcos'].includes(d));
+  const fitOpts = {
+    capProtein: Boolean(profile?.diseases?.includes('kidney') || profile?.diseases?.includes('gout')),
+    reduceCarbs: Boolean(hasGlycemic && !['keto', 'low_carb'].includes(p.diet))
+  };
   const seen = new Set([ingredientIdentity(meal.snapshot)]);
   const ranked = preparePool(lib, p, profile)
     .filter(
@@ -1629,7 +1740,7 @@ export function alternatives(meal, prefs, lib, limit = 8, profile = null, accept
         t.meal_slots.includes(meal.slot) && t.id !== meal.snapshot.template_id,
     )
     .map((t) => {
-      const snapshot = fitMeal(t, e, protein, lib);
+      const snapshot = fitMeal(t, e, protein, lib, fitOpts);
       return {
         snapshot,
         energy_delta: round(Number(snapshot.values.energy) - e),

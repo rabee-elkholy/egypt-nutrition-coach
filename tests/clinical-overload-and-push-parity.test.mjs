@@ -373,11 +373,14 @@ test('KAN-116 P2 & P3: locale normalization (en-* -> en, ar-* -> ar), bilingual 
 });
 
 test('KAN-116 P4 & Bootstrap Addendum: Sustainable Freemium v2 limits and additive bootstrap DTO fields', () => {
-  assert.ok(!FREE_FEATURES.includes('standard_plan_renewals'));
+  assert.ok(FREE_FEATURES.includes('weekly_plan_renewals'));
+  assert.ok(FREE_FEATURES.includes('weekly_plan_renewals'));
+  assert.ok(FREE_FEATURES.includes('custom_meal_single_routine'));
   assert.ok(FREE_FEATURES.includes('anatomy_2d_explorer'));
   assert.equal(FREE_LIMITS.weeklyBarcodeScansLimit, 3);
   assert.equal(FREE_LIMITS.mealCaptureLifetimeLimit, 3);
-  assert.equal(FREE_LIMITS.specialistConsultationLifetimeLimit, 3);
+  assert.equal(FREE_LIMITS.specialistConsultationLifetimeLimit, 5);
+  assert.equal(FREE_LIMITS.customRoutineMealsLimit, 1);
   assert.equal(FREE_LIMITS.photoDiffStarterLimit, 0);
 
   const s = generate(empty(), { ...BASE_USER, batchPrepMode: true }, 'p4-boot');

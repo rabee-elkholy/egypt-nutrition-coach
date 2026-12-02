@@ -167,14 +167,22 @@ test('Sustainable Freemium v2 (KAN-105), 2D Custom Workout Builder (KAN-126), My
       assert.equal(entFree.tier, 'free');
       assert.equal(entFree.fairUseTier, 'free');
       assert.equal(Object.hasOwn(entFree, '_trialWindowKey'), false);
+      assert.equal(entFree.quotas.dailyMealSwapsLimit, 2);
       assert.equal(entFree.quotas.weeklyMealSwapsLimit, 2);
       assert.equal(entFree.quotas.weeklyExerciseSwapsLimit, 1);
       assert.equal(entFree.quotas.weeklyBarcodeScansLimit, 3);
       assert.equal(entFree.quotas.weeklyPantryQueriesLimit, 2);
       assert.equal(entFree.quotas.customRecipesLimit, 3);
+      assert.equal(entFree.quotas.customRoutineMealsLimit, 1);
       assert.equal(entFree.quotas.mealCaptureLifetime.limit, 3);
-      assert.equal(entFree.quotas.specialistConsultationLifetime.limit, 3);
+      assert.equal(entFree.quotas.specialistConsultationLifetime.limit, 5);
       assert.equal(entFree.quotas.photoDiffStarterLimit, 0);
+      // Production mode (ALLOW_DEV_ENTITLEMENT_SANDBOX unset) blocks /v1/subscriptions/dev-sandbox with 404
+      await errJson(await call('/v1/subscriptions/dev-sandbox', {
+        method: 'POST',
+        headers: { ...u.hdr, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tier: 'pro' }),
+      }), 404, 'ROUTE_NOT_FOUND');
 
       // Week-2+ plan renewal & seasonal_flex & cycle_gentle_session gated on Pro for Free users
       await errJson(await postCmd(u.token, rev, 'renew_plan', { earlyRenew: true }), 402, 'PRO_ENTITLEMENT_REQUIRED');
@@ -231,16 +239,16 @@ test('Sustainable Freemium v2 (KAN-105), 2D Custom Workout Builder (KAN-126), My
         body: JSON.stringify({ message: 'I have severe chest pain and shortness of breath right now' }),
       }));
       assert.equal(urgent.safetyNoticeTriggered, true);
-      assert.equal(urgent.quota.remainingFree, 3, 'Urgent medical intercept must never burn Free starter credits');
+      assert.equal(urgent.quota.remainingFree, 5, 'Urgent medical intercept must never burn Free starter credits');
 
-      // Normal Care Room consultations: 3 lifetime Free, 4th returns 402
-      for (let i = 0; i < 3; i++) {
+      // Normal Care Room consultations: 5 lifetime Free, 6th returns 402
+      for (let i = 0; i < 5; i++) {
         const res = await okJson(await call('/v1/coaching/consultation', {
           method: 'POST',
           headers: { ...u.hdr, 'Content-Type': 'application/json' },
           body: JSON.stringify({ message: `How much protein should I eat after my workout ${i}?` }),
         }));
-        assert.equal(res.quota.remainingFree, 2 - i);
+        assert.equal(res.quota.remainingFree, 4 - i);
       }
       await errJson(await call('/v1/coaching/consultation', {
         method: 'POST',
@@ -464,7 +472,30 @@ test('Sustainable Freemium v2 (KAN-105), 2D Custom Workout Builder (KAN-126), My
         },
       };
 
-      // Free user gets 1-day solved preview, commit returns 402
+      // Free user CAN save 1 single routine meal (e.g., fixed daily breakfast), while 2+ routine combos return 402!
+      const singleBreakfastPayload = {
+        autoFillGaps: true,
+        slots: {
+          breakfast: [
+            {
+              title: 'Fixed Daily Eggs & Baladi Bread',
+              items: [{ ingredientKey: 'egg' }, { ingredientKey: 'bread' }],
+            },
+          ],
+        },
+      };
+      const singleFreePrev = await okJson(await call('/v1/plans/custom-builder/preview', {
+        method: 'POST',
+        headers: { ...u.hdr, 'Content-Type': 'application/json' },
+        body: JSON.stringify(singleBreakfastPayload),
+      }));
+      assert.equal(singleFreePrev.previewOnly, false);
+      assert.equal(singleFreePrev.days.length, 7);
+      const singleFreeCommit = await okJson(await postCmd(u.token, rev, 'commit_custom_meal_plan', singleBreakfastPayload));
+      rev = singleFreeCommit.revision;
+      assert.equal(singleFreeCommit.plans.find(p => p.id === singleFreeCommit.active_plan_id)?.source, 'user_hybrid_builder');
+
+      // 2+ routine meal combos: Free user gets 1-day solved preview, commit returns 402
       const freePrev = await okJson(await call('/v1/plans/custom-builder/preview', {
         method: 'POST',
         headers: { ...u.hdr, 'Content-Type': 'application/json' },

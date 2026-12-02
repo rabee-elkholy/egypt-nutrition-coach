@@ -117,7 +117,7 @@ export const presentBootstrap=(s,extras={})=>{
  const resolvedRegion=s.preferences?.region||liveProfile?.region||liveProfile?.region_id||'egypt';
  const hydratedProfile=liveProfile?{...liveProfile,serviceTrack:s.onboarding?.serviceTrack||null,unitSystem:resolvedUnitSystem,unit_system:resolvedUnitSystem,region:resolvedRegion,region_id:resolvedRegion,...(extras.signedAvatarUrl!==undefined?{avatarUrl:extras.signedAvatarUrl}:{})}:null;
  const fastingState=getFastingState(s,clockNow());
- const {ramadanMode:fastingRamadanMode,seasonalContext:fastingSeasonalContext,...compactFastingState}=fastingState;
+ const {ramadanMode:fastingRamadanMode,ramadanConfig:_compactRamadanConfig,seasonalContext:fastingSeasonalContext,...compactFastingState}=fastingState;
  const cycleState=bootstrapCycleSummary(s,clockNow());
  const dashboardDensity=s.preferences?.dashboardDensity||s.profile?.dashboardDensity||'simple';
  const effectiveTargetKcal=fastingState.seasonalContext?.maintenanceTargetKcal??todayDiary.planEnergy;

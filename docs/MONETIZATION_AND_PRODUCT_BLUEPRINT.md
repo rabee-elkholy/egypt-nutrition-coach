@@ -33,26 +33,26 @@ This document records the founder-reviewed product, monetization, unit-economics
 
 | Feature | Current Free Code | Target Free Limit | Target `Pro` |
 | :--- | :--- | :--- | :--- |
-| Weekly plan renewals (`standard_plan_renewals` + `earlyRenew`) | Weekly free forever | Week 1 only (manual tracking continues forever) | Unlimited weekly + early renewals |
-| Meal swaps (`replace_meal`) | `2/day` (`60/mo`) | `2/week` | Unlimited |
-| Barcode scanner (`300+` MENA + OpenFoodFacts) | `3/day` (`90/mo`) | `3/week` | Unlimited |
-| Optional exercise swaps (`replace_exercise`, non-injury) | `2/week` | `1/week` (injury swaps always unlimited) | Unlimited |
-| Custom recipes (`custom_recipes`) | Unlimited | Up to `3` saved recipes | Unlimited |
-| Pantry finder (`pantry_finder`) | Unlimited | `2/week` | Unlimited |
+| Weekly plan renewals (`weekly_plan_renewals` vs `earlyRenew`) | Standard 7d free forever | Standard 7-day renewals **Free forever** (`earlyRenew` Pro-only) | Unlimited early renewals + 14d adaptive calibration |
+| Meal swaps (`replace_meal` + `replace_meal_component`) | `2/day` whole + unlimited modular | `2/day` whole-meal swaps + **unlimited** 1-tap modular component swaps | Unlimited whole-meal & modular swaps |
+| Barcode scanner (`300+` MENA + OpenFoodFacts) | `3/week` | `3/week` | Unlimited |
+| Optional exercise swaps (`replace_exercise`, non-injury) | `1/week` | `1/week` (injury swaps always unlimited) | Unlimited |
+| Custom recipes (`custom_recipes`) | Up to `3` | Up to `3` saved recipes | Unlimited |
+| Pantry finder (`pantry_finder`) | `2/week` | `2/week` | Unlimited |
 | Smart grocery list (`grocery_list`) + `batch_prep_mode` | `2`-item preview | `2`-item preview | Full list + batch prep |
-| Dining-out concierge & `gentle_spread` / `rebalanceRestOfDay` | `Pro` | Manual logging only | Full concierge + rebalancing |
-| My Routine Hybrid Meal Plan Builder (New) | Not built | `1`-day preview + live medical/allergy warnings | Full 7-day builder + `autoFillGaps` + editing/swaps |
-| Custom Weekly Workout Plan Builder (New) | Not built | `1` custom day template + injury warnings | Full 7-day split + `MEV/MAV` audit + `Progressive Overload` |
+| Dining-out concierge & `gentle_spread` / `rebalanceRestOfDay` | `1`-item preview | `1`-item preview + manual logging + `zero_guilt_reset` | Full concierge + `gentle_spread` rebalancing |
+| My Routine Hybrid Meal Plan Builder (`KAN-128`) | `1` saved routine | **`1` saved custom routine meal Free** (`2+` combos return 1-day preview) | Unlimited multi-slot 7-day routine plans |
+| Custom Weekly Workout Plan Builder (`KAN-126`) | `1` custom day | `1` custom day template + injury warnings | Full 7-day split + `MEV/MAV` audit + `Progressive Overload` |
 | Live 2D Muscle Recovery Heatmap (`muscle_heatmap`) | `Pro` | Locked overlay preview on 2D anatomy map | Live `fresh/recovering/fatigued` + `MEV/MAV` |
-| Adaptive calorie/volume progression (`adaptive_calorie_volume`), `split-review`, `travel_session_override`, auto cycle/Eid plan adaptation | Mixed | Preview / notice only | Full adaptive engine |
-| `90d/all` analytics, `clinical_summary_pdf`, `pro_impact_ledger`, weekly streak freeze, `pause_14d` | Mixed | `1` streak freeze/month | Full retention & value suite |
+| Adaptive calorie/volume progression (`adaptive_calorie_volume`), `split-review`, `travel_session_override`, auto cycle/Eid plan adaptation | Preview / notice | Preview / notice only | Full adaptive engine (`Katch-McArdle` + `EWMA`) |
+| `90d/all` analytics, `clinical_summary_pdf`, `pro_impact_ledger`, weekly streak freeze, `pause_14d` | `1` freeze/month | `1` streak freeze/month | Full retention & value suite |
 
 ### C. AI (`gemini-2.5-flash`) & R2 Cloud Media Cost-Protection Tiers
 
 | Feature | Current Free | Target Free (Zero Bleed) | Target `Trial` (7 Days) | Target Paid `Pro` Fair-Use |
 | :--- | :--- | :--- | :--- | :--- |
-| Meal Capture (`meal_capture`) | `3/month` | `3` lifetime starter credits | `15` total during trial | `8/day`, `150/month` |
-| 3-Specialist Care Room (`specialist_consultation`) | `5/month` | `3` lifetime starter credits | `20` total during trial | `20/day`, `250/month` |
+| Meal Capture (`meal_capture`) | `3` lifetime | `3` lifetime starter credits | `15` total during trial | `8/day`, `150/month` |
+| 3-Specialist Care Room (`specialist_consultation`) | `5` lifetime | `5` lifetime starter credits | `20` total during trial | `20/day`, `250/month` |
 | Visual Photo Diff (`photo_diff_analysis`) | `1` lifetime | `0` (unlocks in Trial/Pro) | `1` during trial | `4/month` |
 | Cloud Progress Photos (`progress_photos_cloud` on R2) | `Pro` | Locked (downgrade-safe retention) | Enabled | Unlimited (size-capped) |
 

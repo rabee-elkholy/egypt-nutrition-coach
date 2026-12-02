@@ -16,6 +16,16 @@ import { aggregate } from '../calculator.mjs';
 import { volumeGrams } from '../portions.mjs';
 import { apiError } from '../coaching-error.mjs';
 import { sanitizeFoodDisplayName } from '../egyptian-component-swaps.mjs';
+import {
+  buildCuratedPortions,
+  buildArchetypePortions,
+  resolveCuratedClinicalValues,
+  resolveYieldMetadata,
+  resolveStructuredAllergens,
+  classifyFoodArchetype,
+  normalizeRegionId,
+  getCuratedMenaDishes
+} from '../nutrition-portion-archetypes.mjs';
 
 // Extended Egyptian Arabic / Gulf / Transliteration synonym & colloquial dictionary
 export const EGYPTIAN_SYNONYMS = {
@@ -155,7 +165,8 @@ function ensureCatalogIndex() {
     ...(egyptianCurated.buildingBlocks || []),
     ...(egyptianCurated.iconicDishes || [])
   ].map(entry => {
-    const searchNames = [...new Set([entry.name_ar, entry.name_en, ...(entry.aliases || [])].filter(Boolean))];
+    const slugWords = entry.slug ? String(entry.slug).replace(/_/g, ' ') : null;
+    const searchNames = [...new Set([entry.name_ar, entry.name_en, slugWords, ...(entry.aliases || [])].filter(Boolean))];
     const cats = new Set([entry.category].filter(Boolean));
     if (entry.beverage) cats.add('beverages');
     if ((entry.meal_slots || []).includes('breakfast') && !entry.beverage) cats.add('breakfast');
@@ -163,20 +174,16 @@ function ensureCatalogIndex() {
     if (entry.role === 'carb') cats.add('carbs');
     if (entry.role === 'veg_side') cats.add('vegetables');
     if (entry.role === 'one_pot_dish') cats.add(entry.category === 'desserts' ? 'desserts' : 'dishes');
-    const portions = (entry.portions || []).map((p, idx) => {
-      const uKey = resolveCuratedUnitKey(p, entry.beverage);
-      return {
-        id: `${entry.id}_p${idx}`,
-        label: uKey,
-        unitKey: uKey,
-        grams: Number(p.grams),
-        unit: p.unit || (entry.beverage ? 'ml' : 'g')
-      };
-    });
-    const v = entry.values || {};
+    const portions = buildCuratedPortions(entry, 'egypt');
+    const defaultPortion = portions.find(p => p.isDefault) || portions[0] || null;
+    const values = resolveCuratedClinicalValues(entry);
+    const yieldMeta = resolveYieldMetadata(entry);
+    const allergens = resolveStructuredAllergens(entry);
+    const archetype = classifyFoodArchetype({ ...entry, categories: [...cats] });
     return {
       id: entry.id,
       key: entry.id,
+      slug: entry.slug || null,
       planningKey: null,
       name: entry.name_ar,
       name_ar: entry.name_ar,
@@ -190,6 +197,9 @@ function ensureCatalogIndex() {
       kind: entry.beverage ? 'beverage' : (entry.role === 'one_pot_dish' ? 'recipe' : 'food'),
       beverage: Boolean(entry.beverage),
       state: entry.state || 'ready_to_eat',
+      archetype,
+      yieldMeta,
+      allergens,
       categories: [...cats],
       region: 'EG',
       source: 'curafit-egypt-v2',
@@ -203,20 +213,13 @@ function ensureCatalogIndex() {
       basis_label: entry.basis || (entry.beverage ? '100ml' : '100g'),
       quantity_basis: { amount: 100, unit: entry.beverage ? 'ml' : 'g', grams_available: true },
       volume_evidence: null,
-      portion_units: portions.map(p => p.unitKey),
+      portion_units: [...new Set(portions.map(p => p.unitKey))],
       portions,
-      servingGrams: Number(entry.default_portion?.grams || 100),
-      servingUnitKey: resolveCuratedUnitKey(entry.default_portion, entry.beverage),
-      values: {
-        energy: v.energy != null ? String(v.energy) : '0',
-        protein: v.protein != null ? String(v.protein) : '0',
-        fat: v.fat != null ? String(v.fat) : '0',
-        carbs: v.carbs != null ? String(v.carbs) : '0',
-        fiber: v.fiber != null ? String(v.fiber) : null,
-        saturated: null,
-        sodium: null,
-        sugars: null
-      },
+      defaultPortionId: defaultPortion?.id || null,
+      servingGrams: Number(defaultPortion?.grams || entry.default_portion?.grams || 100),
+      servingUnitKey: defaultPortion?.unitKey || resolveCuratedUnitKey(entry.default_portion, entry.beverage),
+      values,
+      _curatedEntry: entry,
       _curated: true,
       _noisyUsda: false,
       _searchPairs: buildSearchPairs(searchNames)
@@ -255,6 +258,23 @@ function ensureCatalogIndex() {
     const displayName = sanitizeFoodDisplayName(rawDisplayName, planIng?.key || null);
     const isNoisyUsda = !planIng && !egEntry && Boolean(item.is_noisy_usda);
 
+    const resolvedCategories = resolveLegacyConsumerCategories(item, planIng);
+    const archetypeMetaSeed = {
+      id: item.id,
+      key: planIng?.key || item.id,
+      planningKey: planIng?.key || null,
+      name_en: item.english || egEntry?.name_en || item.name_presentation?.source_title || null,
+      categories: resolvedCategories,
+      beverage: Boolean(item.beverage),
+      kind: item.kind,
+      state: item.state
+    };
+    const humanPortions = buildArchetypePortions(archetypeMetaSeed, 'egypt');
+    const defaultPortion = humanPortions.find(p => p.isDefault) || humanPortions[0] || null;
+    const yieldMeta = resolveYieldMetadata(archetypeMetaSeed);
+    const allergens = resolveStructuredAllergens(archetypeMetaSeed);
+    const archetype = classifyFoodArchetype(archetypeMetaSeed);
+
     return {
       id: item.id,
       key: planIng?.key || item.id,
@@ -271,7 +291,10 @@ function ensureCatalogIndex() {
       kind: item.kind,
       beverage: Boolean(item.beverage),
       state: item.state,
-      categories: resolveLegacyConsumerCategories(item, planIng),
+      archetype,
+      yieldMeta,
+      allergens,
+      categories: resolvedCategories,
       region: egEntry ? 'EG' : (meta.sources?.[item.source]?.region || 'US'),
       source: item.source,
       sourceMeta: meta.sources?.[item.source] ? {
@@ -284,16 +307,100 @@ function ensureCatalogIndex() {
       basis_label: item.basis_label,
       quantity_basis: item.quantity_basis,
       volume_evidence: item.volume_evidence || null,
-      portion_units: item.portion_units || [],
-      portions: planIng?.portions || [],
+      portion_units: [...new Set([...(item.portion_units || []), ...humanPortions.map(p => p.unitKey)])],
+      portions: humanPortions,
+      sourcePortions: planIng?.portions || [],
+      defaultPortionId: defaultPortion?.id || null,
+      servingGrams: Number(defaultPortion?.grams || 100),
+      servingUnitKey: defaultPortion?.unitKey || (item.beverage ? 'cup' : 'serving'),
       values,
+      _archetypeSeed: archetypeMetaSeed,
       _curated: false,
       _noisyUsda: isNoisyUsda,
       _searchPairs: buildSearchPairs(searchNames)
     };
   });
 
-  const items = [...curatedItems, ...legacyItems];
+  const curatedMenaItems = getCuratedMenaDishes().map(entry => {
+    const slugWords = entry.slug ? String(entry.slug).replace(/_/g, ' ') : null;
+    const searchNames = [...new Set([entry.name_ar, entry.name_en, slugWords, ...(entry.aliases || [])].filter(Boolean))];
+    const cats = new Set([entry.category].filter(Boolean));
+    if (entry.role === 'protein') cats.add('protein');
+    if (entry.role === 'carb') cats.add('carbs');
+    if (entry.role === 'veg_side') cats.add('vegetables');
+    if (entry.role === 'one_pot_dish') cats.add('dishes');
+    const portions = buildCuratedPortions(entry, entry.regions?.[0] || 'gulf');
+    const defaultPortion = portions.find(p => p.isDefault) || portions[0] || null;
+    const yieldMeta = resolveYieldMetadata(entry);
+    const allergens = Array.isArray(entry.allergens) ? entry.allergens : resolveStructuredAllergens(entry);
+    const archetype = classifyFoodArchetype({ ...entry, categories: [...cats] });
+    // Null-honesty: preserve exact T1/T2 null minerals in `values`, while keeping anchor estimates separately for clinical guardrails.
+    const estimatedFallback = resolveCuratedClinicalValues(entry);
+    const rawVals = entry.values || {};
+    const values = {
+      energy: rawVals.energy ?? null,
+      protein: rawVals.protein ?? null,
+      fat: rawVals.fat ?? null,
+      carbs: rawVals.carbs ?? null,
+      fiber: rawVals.fiber ?? null,
+      saturated: rawVals.saturated ?? null,
+      sodium: rawVals.sodium ?? null,
+      sugars: rawVals.sugars ?? null,
+      potassium: rawVals.potassium ?? null,
+      phosphorus: rawVals.phosphorus ?? null,
+      iron: rawVals.iron ?? null
+    };
+    return {
+      id: entry.id,
+      key: entry.id,
+      slug: entry.slug || null,
+      planningKey: null,
+      name: entry.name_ar,
+      name_ar: entry.name_ar,
+      name_en: entry.name_en || null,
+      aliases: searchNames,
+      status: 'approved',
+      reviewStatus: 'Approved',
+      qualityTier: `CuraFit MENA Clinical Reference (${entry.dataTier || 'T1'})`,
+      dataTier: entry.dataTier || 'T1',
+      approvedForPlanning: false,
+      isApproximate: entry.dataTier === 'T3',
+      kind: entry.role === 'one_pot_dish' ? 'recipe' : 'food',
+      beverage: false,
+      state: entry.state || 'cooked',
+      archetype,
+      yieldMeta,
+      allergens,
+      clinicalFlags: entry.clinicalFlags || null,
+      categories: [...cats],
+      region: entry.region || 'MENA',
+      regions: entry.regions || ['gulf', 'levant'],
+      source: 'curafit-mena-v4',
+      sourceMeta: {
+        id: 'curafit-mena-v4',
+        title: entry.sourceTitle || 'CuraFit MENA Clinical Food Reference (NNI / LU / Bahrain / Saudi / USDA)',
+        region: entry.region || 'MENA',
+        license: 'CuraFit Reference'
+      },
+      basis: '100g',
+      basis_label: '100g',
+      quantity_basis: { amount: 100, unit: 'g', grams_available: true },
+      volume_evidence: null,
+      portion_units: [...new Set(portions.map(p => p.unitKey))],
+      portions,
+      defaultPortionId: defaultPortion?.id || null,
+      servingGrams: Number(defaultPortion?.grams || entry.default_portion?.grams || 100),
+      servingUnitKey: defaultPortion?.unitKey || 'serving',
+      values,
+      clinicalEstimatedValues: estimatedFallback,
+      _curatedEntry: entry,
+      _curated: true,
+      _noisyUsda: false,
+      _searchPairs: buildSearchPairs(searchNames)
+    };
+  });
+
+  const items = [...curatedItems, ...curatedMenaItems, ...legacyItems];
 
   // Regional entries share the planner's component calculations and stable IDs.
   for (const recipe of REGIONAL_RECIPES) {
@@ -301,13 +408,31 @@ function ensureCatalogIndex() {
     const grams = recipe.items.reduce((sum, p) => sum + Number(p.grams), 0);
     const values = Object.fromEntries(Object.entries(snapshot.values).map(([key,value]) => [key,value == null ? null : String(Number(value) * 100 / grams)]));
     const names = [recipe.name, recipe.id.split('-').slice(2).join(' ')];
+    const regSeed = {
+      id: recipe.id,
+      key: recipe.id,
+      name_en: recipe.id.split('-').slice(2).join(' '),
+      kind: 'recipe',
+      beverage: false,
+      state: 'ready_to_eat',
+      categories: ['regional_recipe', 'dishes'],
+      source: 'regional-serving-models-v1',
+      servingGrams: grams
+    };
+    const regPortions = buildArchetypePortions(regSeed, recipe.regions?.[0] || 'egypt');
+    const regDefault = regPortions.find(p => p.isDefault) || regPortions[0] || null;
     items.push({id:recipe.id,key:recipe.id,planningKey:null,name:recipe.name,name_ar:recipe.name,name_en:null,
       aliases:names,status:'estimated',reviewStatus:'Pending Review',qualityTier:'Editorial Regional Serving Estimate',modelKind:recipe.model_kind,
-      approvedForPlanning:false,isApproximate:true,kind:'recipe',beverage:false,state:'ready_to_eat',categories:['regional_recipe','dishes'],
+      approvedForPlanning:false,isApproximate:true,kind:'recipe',beverage:false,state:'ready_to_eat',
+      archetype:classifyFoodArchetype(regSeed),yieldMeta:resolveYieldMetadata(regSeed),allergens:resolveStructuredAllergens(regSeed),
+      categories:['regional_recipe','dishes'],
       region:recipe.country || 'MENA',regions:recipe.regions,source:'regional-serving-models-v1',
       sourceMeta:{title:recipe.source_scope,url:recipe.source_url},
       basis:'100g',basis_label:'100g',quantity_basis:{amount:100,unit:'g',grams_available:true},
-      portion_units:[],portions:[],values,ingredients:snapshot.ingredients,notes:recipe.notes,servingGrams:grams,
+      portion_units:regPortions.map(p=>p.unitKey),portions:regPortions,defaultPortionId:regDefault?.id||null,
+      servingGrams:grams,servingUnitKey:regDefault?.unitKey||'medium_plate',
+      values,ingredients:snapshot.ingredients,notes:recipe.notes,
+      _archetypeSeed:regSeed,
       _curated:false,_noisyUsda:false,
       _searchPairs:names.map(raw=>{const norm=normalizeAr(raw),baseWords=norm.split(' ');return {raw,norm,baseWords,words:new Set(baseWords)};})});
   }
@@ -416,12 +541,21 @@ function strictItemMatchScore(item, rawQuery, expandedTokenized) {
   return best;
 }
 
+function resolveRegionAdaptedPortions(item, region) {
+  const normReg = normalizeRegionId(region || 'egypt');
+  if (normReg === 'egypt') return item.portions;
+  if (item._curated && item._curatedEntry) return buildCuratedPortions(item._curatedEntry, normReg);
+  if (item._archetypeSeed) return buildArchetypePortions(item._archetypeSeed, normReg);
+  return item.portions;
+}
+
 export function searchFoodCatalog(options = {}) {
   const q = String(options.q || '').trim().slice(0, 100);
   const scope = options.scope || 'all'; // 'planning' | 'approved' | 'all' | 'beverages'
   const includeEstimated = options.includeEstimated === true || options.status === 'published' || options.status === 'all';
   const kindFilter = options.kind || null;
   const categoryFilter = options.category || null;
+  const regionFilter = options.region || 'egypt';
   const offset = Math.max(0, Number(options.offset) || 0);
   const limit = Math.min(100, Math.max(1, Number(options.limit) || 40));
 
@@ -475,34 +609,41 @@ export function searchFoodCatalog(options = {}) {
   }
 
   const total = combined.length;
-  const slice = combined.slice(offset, offset + limit).map(([item]) => ({
-    id: item.id,
-    key: item.key,
-    planningKey: item.planningKey,
-    name: item.name,
-    name_ar: item.name_ar,
-    name_en: item.name_en,
-    state: item.state,
-    kind: item.kind,
-    beverage: item.beverage,
-    status: item.status,
-    reviewStatus: item.reviewStatus,
-    qualityTier: item.qualityTier,
-    approvedForPlanning: item.approvedForPlanning,
-    isApproximate: item.isApproximate,
-    region: item.region,
-    ...(item.modelKind ? {modelKind:item.modelKind,regions:item.regions} : {}),
-    basis: item.basis,
-    basis_label: item.basis_label,
-    portion_units: item.portion_units,
-    ...(item.portions?.length ? { portions: item.portions } : {}),
-    ...(item.servingGrams != null ? { servingGrams: item.servingGrams } : {}),
-    ...(item.servingUnitKey ? { servingUnitKey: item.servingUnitKey } : {}),
-    ...(item.categories?.length ? { categories: item.categories } : {}),
-    values: item.values,
-    source: item.source,
-    sourceMeta: item.sourceMeta
-  }));
+  const slice = combined.slice(offset, offset + limit).map(([item]) => {
+    const adaptedPortions = resolveRegionAdaptedPortions(item, regionFilter);
+    const defP = adaptedPortions?.find(p => p.isDefault) || adaptedPortions?.[0] || null;
+    return {
+      id: item.id,
+      key: item.key,
+      planningKey: item.planningKey,
+      name: item.name,
+      name_ar: item.name_ar,
+      name_en: item.name_en,
+      state: item.state,
+      kind: item.kind,
+      beverage: item.beverage,
+      archetype: item.archetype,
+      yieldMeta: item.yieldMeta,
+      allergens: item.allergens,
+      status: item.status,
+      reviewStatus: item.reviewStatus,
+      qualityTier: item.qualityTier,
+      approvedForPlanning: item.approvedForPlanning,
+      isApproximate: item.isApproximate,
+      region: item.region,
+      ...(item.modelKind ? {modelKind:item.modelKind,regions:item.regions} : {}),
+      basis: item.basis,
+      basis_label: item.basis_label,
+      portion_units: item.portion_units,
+      ...(adaptedPortions?.length ? { portions: adaptedPortions, defaultPortionId: defP?.id || null } : {}),
+      ...(defP?.grams != null ? { servingGrams: defP.grams } : (item.servingGrams != null ? { servingGrams: item.servingGrams } : {})),
+      ...(defP?.unitKey ? { servingUnitKey: defP.unitKey } : (item.servingUnitKey ? { servingUnitKey: item.servingUnitKey } : {})),
+      ...(item.categories?.length ? { categories: item.categories } : {}),
+      values: item.values,
+      source: item.source,
+      sourceMeta: item.sourceMeta
+    };
+  });
 
   const hasApprovedInSlice = slice.some(x => x.status === 'approved');
   const hasEstimatedInSlice = slice.some(x => x.status === 'estimated');
@@ -523,15 +664,23 @@ export function searchFoodCatalog(options = {}) {
   };
 }
 
-export function getFoodCatalogItem(idOrKey) {
+export function getFoodCatalogItem(idOrKey, options = {}) {
   const { byId, estimateById, egyptByFoodId } = ensureCatalogIndex();
   const item = byId.get(idOrKey);
   if (!item) return null;
   const estModel = estimateById.get(item.id);
   const egEntry = egyptByFoodId.get(item.id);
+  const adaptedPortions = resolveRegionAdaptedPortions(item, options?.region || 'egypt');
+  const defP = adaptedPortions?.find(p => p.isDefault) || adaptedPortions?.[0] || null;
   return {
     ...item,
+    portions: adaptedPortions,
+    defaultPortionId: defP?.id || item.defaultPortionId || null,
+    servingGrams: defP?.grams ?? item.servingGrams,
+    servingUnitKey: defP?.unitKey ?? item.servingUnitKey,
     _searchPairs: undefined,
+    _curatedEntry: undefined,
+    _archetypeSeed: undefined,
     egyptCatalogMetadata: egEntry || null,
     recipeEstimateModel: estModel ? {
       id: estModel.id,

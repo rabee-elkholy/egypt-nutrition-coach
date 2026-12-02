@@ -1,0 +1,444 @@
+{
+  "version": "2026.1",
+  "sourceDocumentUrl": "https://docs.google.com/document/d/1jnieqKWR3grbpJYBEDw7ZG77RzPdTmhQCr1I3Q2ht88/edit",
+  "sources": [
+    "NNI Egypt Food Composition Tables (2nd Ed., 2006) & Ministerial Directive 5/2026",
+    "Lebanese University & WHO EMRO Traditional Dishes & Sweets (Hoteit et al., 2020-2024) & AUB Exchange Lists",
+    "Bahrain Food Composition Tables (2011 & 2025) & MOH Portal, Saudi Traditional Dishes (PMC12641437, 2025), Qatar Exchange List (Nutrients, Dec 2025), Kuwait KISR (Sawaya/Dashti)",
+    "USDA FoodData Central (SR Legacy & FNDDS), Ismail et al. (2021) Egyptian Trans/Saturated Fat Study, Kaneko Purines, Monash FODMAP, KDIGO 2024"
+  ],
+  "regionalDialectDefaults": {
+    "egypt": {
+      "flatbread": { "unitKey": "baladi_loaf", "labelAr": "عيش بلدي مدعم رسمي (90 جم)", "labelEn": "Subsidized Egyptian Baladi Loaf (90g)", "grams": 90, "tier": "T1_REGULATORY_2026" },
+      "flatbread_variants": [
+        { "unitKey": "baladi_loaf", "labelAr": "رغيف بلدي مدعم (90 جم)", "labelEn": "Subsidized Baladi Loaf (90g)", "grams": 90, "isDefault": true },
+        { "unitKey": "baladi_tourist_lg", "labelAr": "رغيف بلدي سياحي كبير (80 جم)", "labelEn": "Large Tourist Baladi Loaf (80g)", "grams": 80 },
+        { "unitKey": "baladi_tourist_md", "labelAr": "رغيف بلدي سياحي وسط (60 جم)", "labelEn": "Medium Tourist Baladi Loaf (60g)", "grams": 60 },
+        { "unitKey": "baladi_tourist_sm", "labelAr": "رغيف بلدي سياحي صغير (40 جم)", "labelEn": "Small Tourist Baladi Loaf (40g)", "grams": 40 },
+        { "unitKey": "half_loaf", "labelAr": "نصف رغيف بلدي (45 جم)", "labelEn": "Half Baladi Loaf (45g)", "grams": 45 }
+      ],
+      "fino_variants": [
+        { "unitKey": "fino_roll", "labelAr": "رغيف فينو كبير (50 جم)", "labelEn": "Large Fino Roll (50g)", "grams": 50, "isDefault": true },
+        { "unitKey": "fino_roll_md", "labelAr": "رغيف فينو وسط (40 جم)", "labelEn": "Medium Fino Roll (40g)", "grams": 40 },
+        { "unitKey": "fino_roll_sm", "labelAr": "رغيف فينو صغير (30 جم)", "labelEn": "Small Fino Roll (30g)", "grams": 30 }
+      ],
+      "yogurt": { "unitKey": "yogurt_tub", "labelAr": "علبة زبادي قياسية صغيرة (105 جم)", "labelEn": "Standard Yogurt Cup (105g)", "grams": 105, "tier": "T1_COMMERCIAL_LABEL" },
+      "falafel": { "unitKey": "taameya_patty", "labelAr": "قرص طعمية مصري وسط (35 جم)", "labelEn": "Medium Egyptian Taameya Patty (35g)", "grams": 35, "tier": "T3_SECONDARY" }
+    },
+    "gulf": {
+      "flatbread": { "unitKey": "arabic_loaf", "labelAr": "نصف رغيف خبز عربي كبير (55 جم)", "labelEn": "Half Large Arabic Pita (55g)", "grams": 55, "tier": "T2_BAHRAIN_MOH" },
+      "flatbread_variants": [
+        { "unitKey": "arabic_loaf", "labelAr": "نصف رغيف عربي كبير (55 جم)", "labelEn": "Half Large Arabic Loaf (55g)", "grams": 55, "isDefault": true },
+        { "unitKey": "arabic_loaf_whole", "labelAr": "رغيف خبز عربي كامل (105 جم)", "labelEn": "Whole Large Arabic Loaf (105g)", "grams": 105 },
+        { "unitKey": "arabic_loaf_mini", "labelAr": "رغيف عربي ميني للساندوتش (28 جم)", "labelEn": "Mini Sandwich Arabic Bread (28g)", "grams": 28 },
+        { "unitKey": "samoli_roll", "labelAr": "رغيف صامولي قياسي (63 جم)", "labelEn": "Standard Samoli Roll (63g)", "grams": 63 }
+      ],
+      "yogurt": { "unitKey": "yogurt_tub", "labelAr": "علبة زبادي/روب قياسية (170 جم)", "labelEn": "Standard Yogurt Tub (170g)", "grams": 170, "tier": "T1_COMMERCIAL_LABEL" },
+      "falafel": { "unitKey": "falafel_piece", "labelAr": "حبة فلافل وسط (20 جم)", "labelEn": "Medium Falafel Piece (20g)", "grams": 20, "tier": "T1_LU_2021" }
+    },
+    "levant": {
+      "flatbread": { "unitKey": "pita_loaf", "labelAr": "عيش شامي/عربي متوسط (57 جم)", "labelEn": "Medium Levantine Pita (57g)", "grams": 57, "tier": "T2_COMMERCIAL" },
+      "flatbread_variants": [
+        { "unitKey": "pita_loaf", "labelAr": "رغيف شامي متوسط (57 جم)", "labelEn": "Medium Shami Pita (57g)", "grams": 57, "isDefault": true },
+        { "unitKey": "pita_loaf_lg", "labelAr": "رغيف لبناني كبير كامل (105 جم)", "labelEn": "Large Lebanese Loaf (105g)", "grams": 105 },
+        { "unitKey": "pita_loaf_mini", "labelAr": "رغيف شامي ميني (28 جم)", "labelEn": "Mini Pita Loaf (28g)", "grams": 28 },
+        { "unitKey": "taboon_piece", "labelAr": "رغيف طابون صغير (40 جم)", "labelEn": "Small Taboon Flatbread (40g)", "grams": 40 }
+      ],
+      "yogurt": { "unitKey": "yogurt_tub", "labelAr": "كوب لبن رائب/زبادي (170 جم)", "labelEn": "Yogurt Cup (170g)", "grams": 170, "tier": "T1_COMMERCIAL_LABEL" },
+      "falafel": { "unitKey": "falafel_piece", "labelAr": "قرص فلافل شامي (20 جم)", "labelEn": "Levantine Falafel Piece (20g)", "grams": 20, "tier": "T1_LU_2021" }
+    },
+    "maghreb": {
+      "flatbread": { "unitKey": "khobz_piece", "labelAr": "ربع خبزة دار متوسطة (70 جم)", "labelEn": "Quarter Traditional Khobz (70g)", "grams": 70 },
+      "yogurt": { "unitKey": "yogurt_tub", "labelAr": "علبة ياغورت طبيعي (110 جم)", "labelEn": "Plain Yogurt Cup (110g)", "grams": 110 },
+      "falafel": { "unitKey": "falafel_piece", "labelAr": "حبة فلافل (20 جم)", "labelEn": "Falafel Piece (20g)", "grams": 20 }
+    },
+    "global": {
+      "flatbread": { "unitKey": "pita_loaf", "labelAr": "رغيف بيتا متوسط (60 جم)", "labelEn": "Medium Pita Flatbread (60g)", "grams": 60 },
+      "yogurt": { "unitKey": "yogurt_tub", "labelAr": "علبة زبادي قياسية (150 جم)", "labelEn": "Standard Yogurt Cup (150g)", "grams": 150 },
+      "falafel": { "unitKey": "falafel_piece", "labelAr": "قرص فلافل (20 جم)", "labelEn": "Falafel Patty (20g)", "grams": 20 }
+    }
+  },
+  "drainedCannedPortions": {
+    "tuna": [
+      { "unitKey": "tuna_can", "labelAr": "علبة 185 جم مصفاة (130 جم صافي)", "labelEn": "Drained 185g Can (130g Edible)", "grams": 130, "netWeightGrams": 185, "ediblePct": 70.3, "isDefault": true },
+      { "unitKey": "tuna_can_160_brine", "labelAr": "علبة 160 جم بالماء مصفاة (112 جم صافي)", "labelEn": "Drained 160g Brine Can (112g Edible)", "grams": 112, "netWeightGrams": 160, "ediblePct": 70.0 },
+      { "unitKey": "tuna_can_160_oil", "labelAr": "علبة 160 جم بزيت الزيتون مصفاة (104 جم صافي)", "labelEn": "Drained 160g Olive-Oil Can (104g Edible)", "grams": 104, "netWeightGrams": 160, "ediblePct": 65.0 },
+      { "unitKey": "tuna_can_140", "labelAr": "علبة 140 جم مصفاة (98 جم صافي)", "labelEn": "Drained 140g Can (98g Edible)", "grams": 98, "netWeightGrams": 140, "ediblePct": 70.0 },
+      { "unitKey": "tuna_can_80", "labelAr": "علبة ريو ماري صغيرة 80 جم مصفاة (52 جم صافي)", "labelEn": "Drained 80g Mini Can (52g Edible)", "grams": 52, "netWeightGrams": 80, "ediblePct": 65.0 }
+    ]
+  },
+  "yieldFactors": {
+    "rice_boiled": 3.0,
+    "pasta_boiled": 2.4,
+    "oats_cooked": 3.0,
+    "fava_boiled": 3.0,
+    "dry_beans_boiled": 2.4,
+    "chickpeas_boiled": 2.3,
+    "lentils_boiled": 2.6,
+    "meat_poultry_lean_cooked": 0.75,
+    "beef_stewed": 0.58,
+    "fish_dry_heat": 0.77,
+    "egg_omelette": 0.96,
+    "mixed_veg_braised": 0.74,
+    "potato_deep_fried": 0.52
+  },
+  "bySlug": {
+    "bread_baladi": { "dataTier": "T1", "sodium": 338, "potassium": 236, "phosphorus": 134, "iron": 2.89, "sugars": 0, "pSource": "organic_plant", "ironType": "non_heme", "purineGroup": 1, "allergens": ["gluten"] },
+    "baladi_bread": { "dataTier": "T1", "sodium": 338, "potassium": 236, "phosphorus": 134, "iron": 2.89, "sugars": 0, "pSource": "organic_plant", "ironType": "non_heme", "purineGroup": 1, "allergens": ["gluten"] },
+    "senn_bread": { "dataTier": "T3", "sodium": 395, "sugars": 0, "pSource": "organic_plant", "ironType": "non_heme", "allergens": ["gluten"] },
+    "foul_medames_plain": { "dataTier": "T1", "sodium": 241, "potassium": 268, "phosphorus": 125, "saturated": 0.06, "sugars": 0, "iron": 1.5, "cookedYieldRatio": 3.0, "pSource": "organic_plant", "ironType": "non_heme", "purineGroup": 2, "allergens": ["fava", "legumes"] },
+    "taameya_fried": { "dataTier": "T1", "saturated": 8.0, "sugars": 0, "pSource": "organic_plant", "ironType": "non_heme", "purineGroup": 2, "allergens": ["fava", "legumes", "sesame"] },
+    "lentils_brown_boiled": { "dataTier": "T1", "sodium": 2, "potassium": 369, "phosphorus": 180, "saturated": 0.05, "sugars": 0, "iron": 3.33, "cookedYieldRatio": 2.6, "pSource": "organic_plant", "ironType": "non_heme", "allergens": ["legumes"] },
+    "chickpeas_boiled": { "dataTier": "T1", "sodium": 7, "potassium": 291, "phosphorus": 168, "saturated": 0.27, "sugars": 0, "iron": 2.89, "cookedYieldRatio": 2.3, "pSource": "organic_plant", "ironType": "non_heme", "allergens": ["legumes"] },
+    "hummus_tahini": { "dataTier": "T1", "sodium": 379, "potassium": 228, "phosphorus": 176, "saturated": 1.44, "sugars": 0, "iron": 2.44, "pSource": "organic_plant", "ironType": "non_heme", "gi": 15, "allergens": ["legumes", "sesame"] },
+    "tahini_raw": { "dataTier": "T1", "sodium": 115, "potassium": 414, "phosphorus": 732, "saturated": 7.33, "sugars": 0, "iron": 8.67, "pSource": "organic_plant", "ironType": "non_heme", "allergens": ["sesame"] },
+    "beef_liver_grilled": { "dataTier": "T1", "sodium": 77, "potassium": 352, "phosphorus": 485, "saturated": 1.76, "sugars": 0, "iron": 6.54, "pSource": "organic_animal", "ironType": "heme", "purineGroup": 4, "allergens": [] },
+    "areesh_cheese": { "dataTier": "T1", "phosphorus": 431, "sugars": 0, "pSource": "organic_animal", "allergens": ["dairy"] },
+    "kareesh_cheese": { "dataTier": "T1", "phosphorus": 431, "sugars": 0, "pSource": "organic_animal", "allergens": ["dairy"] },
+    "feta_cheese": { "dataTier": "T1", "saturated": 10.6, "sugars": 0, "pSource": "organic_animal", "allergens": ["dairy"] },
+    "roumi_cheese": { "dataTier": "T1", "saturated": 19.2, "sugars": 0, "pSource": "organic_animal", "allergens": ["dairy"] },
+    "smoked_herring_renga": { "dataTier": "T3", "sodium": 748, "sugars": 0, "pSource": "organic_animal", "purineGroup": 4, "allergens": ["fish"] },
+    "koshary": { "dataTier": "T2", "sodium": 293, "potassium": 153, "phosphorus": 54, "saturated": 0.36, "sugars": 0.27, "iron": 1.09, "pSource": "organic_plant", "ironType": "non_heme", "gi": 72.8, "allergens": ["gluten", "legumes"] },
+    "feteer_meshaltet": { "dataTier": "T3", "sodium": 235, "potassium": 54, "saturated": 9.7, "sugars": 0.4, "iron": 2.34, "allergens": ["gluten", "dairy"] },
+    "basbousa": { "dataTier": "T3", "saturated": 2.57, "sugars": 25.3, "allergens": ["gluten", "dairy"] }
+  },
+  "byId": {},
+  "curatedMenaDishes": [
+    {
+      "id": "mena_lev_hummus_tahini",
+      "slug": "lev_hummus_tahini",
+      "name_ar": "حمص بالطحينة شامي",
+      "name_en": "Levantine Hummus with Tahini",
+      "region": "LB",
+      "regions": ["levant", "gulf", "egypt"],
+      "category": "breakfast",
+      "role": "protein",
+      "state": "ready_to_eat",
+      "dataTier": "T1",
+      "sourceTitle": "Hoteit/LU 2020-2024 & USDA FDC",
+      "values": { "energy": "146", "protein": "7.5", "carbs": "17.2", "fiber": "5.7", "fat": "5.8", "saturated": "2.8", "sugars": "3.0", "sodium": "393", "potassium": "228", "phosphorus": "176", "iron": "1.00" },
+      "portions": [
+        { "unit_key": "tbsp", "label_ar": "ملعقتان كبيرتان (30 جم)", "grams": 30 },
+        { "unit_key": "small_plate", "label_ar": "صحن مقبلات صغير (100 جم)", "grams": 100 }
+      ],
+      "default_portion": { "unit_key": "small_plate", "label_ar": "صحن مقبلات صغير (100 جم)", "grams": 100 },
+      "allergens": ["legumes", "sesame"],
+      "clinicalFlags": { "pSource": "organic_plant", "ironType": "non_heme", "gi": 15, "purineGroup": 1, "fodmap": "red_high_default" }
+    },
+    {
+      "id": "mena_lev_falafel_chickpea",
+      "slug": "lev_falafel_chickpea",
+      "name_ar": "فلافل شامية بالحمص",
+      "name_en": "Levantine Chickpea Falafel",
+      "region": "LB",
+      "regions": ["levant", "gulf"],
+      "category": "breakfast",
+      "role": "protein",
+      "state": "ready_to_eat",
+      "dataTier": "T1",
+      "sourceTitle": "Hoteit/LU 2020-2021",
+      "values": { "energy": "339", "protein": "13.3", "carbs": "36.5", "fiber": "8.7", "fat": "15.6", "saturated": "4.4", "sugars": "0.0", "sodium": "620", "potassium": null, "phosphorus": null, "iron": "2.06" },
+      "portions": [
+        { "unit_key": "falafel_piece", "label_ar": "قرص فلافل شامي (20 جم)", "grams": 20 },
+        { "unit_key": "serving", "label_ar": "حصة 3 أقراص (60 جم)", "grams": 60 }
+      ],
+      "default_portion": { "unit_key": "falafel_piece", "label_ar": "قرص فلافل شامي (20 جم)", "grams": 20 },
+      "allergens": ["legumes", "sesame"],
+      "clinicalFlags": { "pSource": "organic_plant", "ironType": "non_heme", "gi": 40, "purineGroup": 2, "fodmap": "red_high_gos_fructans" }
+    },
+    {
+      "id": "mena_lev_tabbouleh",
+      "slug": "lev_tabbouleh",
+      "name_ar": "تبولة لبنانية طازجة",
+      "name_en": "Fresh Lebanese Tabbouleh Salad",
+      "region": "LB",
+      "regions": ["levant", "gulf", "egypt"],
+      "category": "vegetables",
+      "role": "veg_side",
+      "state": "ready_to_eat",
+      "dataTier": "T1",
+      "sourceTitle": "Hoteit/LU 2020",
+      "values": { "energy": "53", "protein": "1.9", "carbs": "6.1", "fiber": "3.2", "fat": "3.2", "saturated": "1.7", "sugars": null, "sodium": null, "potassium": null, "phosphorus": null, "iron": null },
+      "portions": [
+        { "unit_key": "cup", "label_ar": "كوب تبولة (140 جم)", "grams": 140 },
+        { "unit_key": "small_plate", "label_ar": "صحن سلطة متوسط (200 جم)", "grams": 200 }
+      ],
+      "default_portion": { "unit_key": "cup", "label_ar": "كوب تبولة (140 جم)", "grams": 140 },
+      "allergens": ["gluten"],
+      "clinicalFlags": { "vitaminCRich": true, "pSource": "organic_plant", "ironType": "non_heme" }
+    },
+    {
+      "id": "mena_lev_spinach_fatayer",
+      "slug": "lev_spinach_fatayer",
+      "name_ar": "فطائر سبانخ شامية",
+      "name_en": "Levantine Spinach Fatayer Pastry",
+      "region": "LB",
+      "regions": ["levant", "gulf"],
+      "category": "breakfast",
+      "role": "carb",
+      "state": "ready_to_eat",
+      "dataTier": "T1",
+      "sourceTitle": "Hoteit/LU 2020",
+      "values": { "energy": "311", "protein": "5.3", "carbs": "27.2", "fiber": "2.1", "fat": "15.6", "saturated": "2.5", "sugars": "2.0", "sodium": "710", "potassium": null, "phosphorus": null, "iron": "4.82" },
+      "portions": [
+        { "unit_key": "medium_item", "label_ar": "فطيرة سبانخ متوسطة (55 جم)", "grams": 55 }
+      ],
+      "default_portion": { "unit_key": "medium_item", "label_ar": "فطيرة سبانخ متوسطة (55 جم)", "grams": 55 },
+      "allergens": ["gluten"],
+      "clinicalFlags": { "pSource": "organic_plant", "ironType": "non_heme" }
+    },
+    {
+      "id": "mena_lev_mujaddara",
+      "slug": "lev_mujaddara",
+      "name_ar": "مجدرة عدس وأرز شامية",
+      "name_en": "Levantine Mujaddara (Lentils & Rice)",
+      "region": "LB",
+      "regions": ["levant", "egypt"],
+      "category": "dishes",
+      "role": "one_pot_dish",
+      "state": "cooked",
+      "dataTier": "T1",
+      "sourceTitle": "Hoteit/LU 2020",
+      "values": { "energy": "113", "protein": "5.4", "carbs": "21.8", "fiber": "5.4", "fat": "3.2", "saturated": "1.4", "sugars": null, "sodium": null, "potassium": null, "phosphorus": null, "iron": null },
+      "portions": [
+        { "unit_key": "cup", "label_ar": "كوب مطبوخ (180 جم)", "grams": 180 },
+        { "unit_key": "medium_plate", "label_ar": "طبق غرف متوسط (260 جم)", "grams": 260 }
+      ],
+      "default_portion": { "unit_key": "medium_plate", "label_ar": "طبق غرف متوسط (260 جم)", "grams": 260 },
+      "allergens": ["legumes"],
+      "clinicalFlags": { "pSource": "organic_plant", "ironType": "non_heme" }
+    },
+    {
+      "id": "mena_lev_mansaf",
+      "slug": "lev_mansaf",
+      "name_ar": "منسف أردني باللحم والجميد",
+      "name_en": "Jordanian Lamb Mansaf with Jameed",
+      "region": "JO",
+      "regions": ["levant", "gulf"],
+      "category": "dishes",
+      "role": "one_pot_dish",
+      "state": "cooked",
+      "dataTier": "T2",
+      "sourceTitle": "ESHA 2025 Regional Analysis",
+      "values": { "energy": "240", "protein": "12.3", "carbs": "16.3", "fiber": "0.6", "fat": "13.3", "saturated": "5.25", "sugars": "0.04", "sodium": "136", "potassium": null, "phosphorus": null, "iron": null },
+      "portions": [
+        { "unit_key": "medium_plate", "label_ar": "طبق فردي معتدل (250 جم)", "grams": 250 }
+      ],
+      "default_portion": { "unit_key": "medium_plate", "label_ar": "طبق فردي معتدل (250 جم)", "grams": 250 },
+      "allergens": ["dairy", "gluten"],
+      "clinicalFlags": { "pSource": "organic_animal", "ironType": "heme", "purineGroup": 3 }
+    },
+    {
+      "id": "mena_lev_halloumi",
+      "slug": "lev_halloumi_cheese",
+      "name_ar": "جبن حلوم شامي/خليجي",
+      "name_en": "Halloumi Cheese",
+      "region": "LB",
+      "regions": ["levant", "gulf", "egypt"],
+      "category": "breakfast",
+      "role": "protein",
+      "state": "ready_to_eat",
+      "dataTier": "T1",
+      "sourceTitle": "Bahrain FCT 2025 / Kuwait",
+      "values": { "energy": "321", "protein": "17.6", "carbs": "6.6", "fiber": "0.0", "fat": "24.9", "saturated": "17.55", "sugars": "0.0", "sodium": null, "potassium": null, "phosphorus": null, "iron": null },
+      "portions": [
+        { "unit_key": "cheese_slice", "label_ar": "شريحة واحدة (25 جم)", "grams": 25 },
+        { "unit_key": "cheese_piece", "label_ar": "شريحتان قياسيتان (50 جم)", "grams": 50 }
+      ],
+      "default_portion": { "unit_key": "cheese_piece", "label_ar": "شريحتان قياسيتان (50 جم)", "grams": 50 },
+      "allergens": ["dairy"],
+      "clinicalFlags": { "pSource": "organic_animal" }
+    },
+    {
+      "id": "mena_gcc_kabsa_lamb",
+      "slug": "gcc_kabsa_lamb",
+      "name_ar": "كبسة لحم سعودية",
+      "name_en": "Saudi Lamb Kabsa",
+      "region": "SA",
+      "regions": ["gulf", "egypt", "levant"],
+      "category": "dishes",
+      "role": "one_pot_dish",
+      "state": "cooked",
+      "dataTier": "T2",
+      "sourceTitle": "Saudi Traditional Dishes PMC12641437 (2025)",
+      "values": { "energy": "137", "protein": "7.3", "carbs": "15.6", "fiber": "0.7", "fat": "5.0", "saturated": null, "sugars": "0.0", "sodium": null, "potassium": null, "phosphorus": null, "iron": null },
+      "portions": [
+        { "unit_key": "cup", "label_ar": "كوب غرف معتدل (180 جم)", "grams": 180 },
+        { "unit_key": "medium_plate", "label_ar": "طبق كبسة فردي متوازن (300 جم)", "grams": 300 }
+      ],
+      "default_portion": { "unit_key": "medium_plate", "label_ar": "طبق كبسة فردي متوازن (300 جم)", "grams": 300 },
+      "allergens": [],
+      "clinicalFlags": { "pSource": "organic_animal", "ironType": "heme", "purineGroup": 3 }
+    },
+    {
+      "id": "mena_gcc_mandi_chicken",
+      "slug": "gcc_mandi_chicken",
+      "name_ar": "مندي دجاج خليجي",
+      "name_en": "Gulf Chicken Mandi",
+      "region": "SA",
+      "regions": ["gulf", "egypt", "levant"],
+      "category": "dishes",
+      "role": "one_pot_dish",
+      "state": "cooked",
+      "dataTier": "T2",
+      "sourceTitle": "Bahrain MOH Food Guide",
+      "values": { "energy": "155", "protein": "14.6", "carbs": "17.9", "fiber": null, "fat": "2.3", "saturated": null, "sugars": "0.0", "sodium": null, "potassium": null, "phosphorus": null, "iron": null },
+      "portions": [
+        { "unit_key": "medium_plate", "label_ar": "طبق مندي دجاج متوازن (300 جم)", "grams": 300 },
+        { "unit_key": "small_plate", "label_ar": "حصة صغيرة (200 جم)", "grams": 200 }
+      ],
+      "default_portion": { "unit_key": "medium_plate", "label_ar": "طبق مندي دجاج متوازن (300 جم)", "grams": 300 },
+      "allergens": [],
+      "clinicalFlags": { "pSource": "organic_animal", "ironType": "heme" }
+    },
+    {
+      "id": "mena_gcc_machboos_chicken",
+      "slug": "gcc_machboos_chicken",
+      "name_ar": "مجبوس دجاج خليجي",
+      "name_en": "Gulf Chicken Machboos",
+      "region": "BH",
+      "regions": ["gulf"],
+      "category": "dishes",
+      "role": "one_pot_dish",
+      "state": "cooked",
+      "dataTier": "T2",
+      "sourceTitle": "Bahrain FCT & MOH",
+      "values": { "energy": "166", "protein": "11.0", "carbs": "21.2", "fiber": "0.3", "fat": "4.2", "saturated": null, "sugars": "0.0", "sodium": null, "potassium": null, "phosphorus": null, "iron": null },
+      "portions": [
+        { "unit_key": "medium_plate", "label_ar": "طبق مجبوس معتدل (280 جم)", "grams": 280 }
+      ],
+      "default_portion": { "unit_key": "medium_plate", "label_ar": "طبق مجبوس معتدل (280 جم)", "grams": 280 },
+      "allergens": [],
+      "clinicalFlags": { "pSource": "organic_animal", "ironType": "heme" }
+    },
+    {
+      "id": "mena_gcc_harees_meat",
+      "slug": "gcc_harees_meat",
+      "name_ar": "هريس لحم خليجي",
+      "name_en": "Gulf Meat Harees (Cracked Wheat & Meat)",
+      "region": "AE",
+      "regions": ["gulf"],
+      "category": "dishes",
+      "role": "one_pot_dish",
+      "state": "cooked",
+      "dataTier": "T2",
+      "sourceTitle": "Bahrain MOH (Low GI 42)",
+      "values": { "energy": "76", "protein": "9.0", "carbs": "8.3", "fiber": null, "fat": "0.7", "saturated": null, "sugars": "0.0", "sodium": null, "potassium": null, "phosphorus": null, "iron": null },
+      "portions": [
+        { "unit_key": "ladle", "label_ar": "مغرفة هريس (150 جم)", "grams": 150 },
+        { "unit_key": "small_plate", "label_ar": "بولة هريس متوسطة (250 جم)", "grams": 250 }
+      ],
+      "default_portion": { "unit_key": "small_plate", "label_ar": "بولة هريس متوسطة (250 جم)", "grams": 250 },
+      "allergens": ["gluten"],
+      "clinicalFlags": { "gi": 42, "pSource": "organic_plant", "ironType": "heme" }
+    },
+    {
+      "id": "mena_gcc_chicken_tikka_grilled",
+      "slug": "gcc_chicken_tikka",
+      "name_ar": "تكة دجاج مشوية خليجية",
+      "name_en": "Gulf Charcoal-Grilled Chicken Tikka",
+      "region": "BH",
+      "regions": ["gulf", "levant", "egypt"],
+      "category": "protein",
+      "role": "protein",
+      "state": "cooked",
+      "dataTier": "T1",
+      "sourceTitle": "Bahrain FCT 2011",
+      "values": { "energy": "182", "protein": "30.4", "carbs": "1.5", "fiber": "0.7", "fat": "6.0", "saturated": null, "sugars": "0.0", "sodium": "414", "potassium": "343", "phosphorus": "260", "iron": "1.20" },
+      "portions": [
+        { "unit_key": "kofta_finger", "label_ar": "سيخ تكة متوسط (85 جم)", "grams": 85 },
+        { "unit_key": "chicken_piece", "label_ar": "سيخان مشويان (170 جم)", "grams": 170 }
+      ],
+      "default_portion": { "unit_key": "chicken_piece", "label_ar": "سيخان مشويان (170 جم)", "grams": 170 },
+      "allergens": [],
+      "clinicalFlags": { "pSource": "organic_animal", "ironType": "heme", "gi": 0 }
+    },
+    {
+      "id": "mena_gcc_meat_kebab_grilled",
+      "slug": "gcc_meat_kebab",
+      "name_ar": "كباب لحم مشوي خليجي",
+      "name_en": "Gulf Grilled Meat Kebab",
+      "region": "BH",
+      "regions": ["gulf", "levant"],
+      "category": "protein",
+      "role": "protein",
+      "state": "cooked",
+      "dataTier": "T1",
+      "sourceTitle": "Bahrain FCT 2011",
+      "values": { "energy": "242", "protein": "26.7", "carbs": "1.5", "fiber": "1.2", "fat": "14.3", "saturated": null, "sugars": "0.0", "sodium": "486", "potassium": "360", "phosphorus": "206", "iron": "4.40" },
+      "portions": [
+        { "unit_key": "kofta_finger", "label_ar": "سيخ كباب (83 جم)", "grams": 83 },
+        { "unit_key": "meat_piece", "label_ar": "حصة مشويات بحجم الكف (120 جم)", "grams": 120 }
+      ],
+      "default_portion": { "unit_key": "kofta_finger", "label_ar": "سيخ كباب (83 جم)", "grams": 83 },
+      "allergens": [],
+      "clinicalFlags": { "pSource": "organic_animal", "ironType": "heme", "gi": 0, "purineGroup": 3 }
+    },
+    {
+      "id": "mena_gcc_areekah",
+      "slug": "gcc_areekah",
+      "name_ar": "عريكة جنوبية بالتمر والبر",
+      "name_en": "Saudi Whole-Wheat Date Areekah",
+      "region": "SA",
+      "regions": ["gulf"],
+      "category": "breakfast",
+      "role": "carb",
+      "state": "ready_to_eat",
+      "dataTier": "T2",
+      "sourceTitle": "Saudi Traditional Dishes PMC12641437 (2025)",
+      "values": { "energy": "307", "protein": "5.6", "carbs": "50.2", "fiber": "5.7", "fat": "10.3", "saturated": "5.82", "sugars": "3.24", "sodium": "106", "potassium": null, "phosphorus": null, "iron": null },
+      "portions": [
+        { "unit_key": "small_plate", "label_ar": "حصة صغيرة معتدلة (120 جم)", "grams": 120 }
+      ],
+      "default_portion": { "unit_key": "small_plate", "label_ar": "حصة صغيرة معتدلة (120 جم)", "grams": 120 },
+      "allergens": ["gluten", "dairy"],
+      "clinicalFlags": { "gi": 60, "pSource": "organic_plant", "fodmap": "red_fructans_sorbitol" }
+    },
+    {
+      "id": "mena_gcc_masoub",
+      "slug": "gcc_masoub",
+      "name_ar": "معصوب حجازي بالموز والعسل",
+      "name_en": "Hijazi Banana & Whole-Wheat Masoub",
+      "region": "SA",
+      "regions": ["gulf"],
+      "category": "breakfast",
+      "role": "carb",
+      "state": "ready_to_eat",
+      "dataTier": "T2",
+      "sourceTitle": "Saudi Traditional Dishes PMC12641437 (2025)",
+      "values": { "energy": "180", "protein": "3.8", "carbs": "35.2", "fiber": "4.7", "fat": "4.1", "saturated": "2.13", "sugars": "3.39", "sodium": "80", "potassium": null, "phosphorus": null, "iron": null },
+      "portions": [
+        { "unit_key": "small_plate", "label_ar": "بولة معصوب صغيرة (150 جم)", "grams": 150 }
+      ],
+      "default_portion": { "unit_key": "small_plate", "label_ar": "بولة معصوب صغيرة (150 جم)", "grams": 150 },
+      "allergens": ["gluten", "dairy"],
+      "clinicalFlags": { "pSource": "organic_plant" }
+    },
+    {
+      "id": "mena_gcc_sayadeya_fish",
+      "slug": "gcc_sayadeya_fish",
+      "name_ar": "صيادية سمك سعودية بالأرز",
+      "name_en": "Saudi Spiced Fish & Rice Sayadeya",
+      "region": "SA",
+      "regions": ["gulf", "egypt", "levant"],
+      "category": "dishes",
+      "role": "one_pot_dish",
+      "state": "cooked",
+      "dataTier": "T2",
+      "sourceTitle": "Saudi Traditional Dishes PMC12641437 (2025)",
+      "values": { "energy": "173", "protein": "9.4", "carbs": "26.6", "fiber": "1.3", "fat": "2.8", "saturated": "0.44", "sugars": "0.0", "sodium": "219", "potassium": null, "phosphorus": null, "iron": null },
+      "portions": [
+        { "unit_key": "medium_plate", "label_ar": "طبق صيادية متوازن (280 جم)", "grams": 280 }
+      ],
+      "default_portion": { "unit_key": "medium_plate", "label_ar": "طبق صيادية متوازن (280 جم)", "grams": 280 },
+      "allergens": ["fish"],
+      "clinicalFlags": { "pSource": "organic_animal", "ironType": "heme" }
+    }
+  ],
+  "clinicalDecisionRules": [
+    { "dishId": "gcc_jareesh", "gi": 89, "giClass": "high", "purineGroup": 2, "fodmap": "red_high", "swapCode": "SWAP_JAREESH_TO_HAREES_LOW_GI" },
+    { "dishId": "gcc_dates", "gi": 55, "giClass": "low_border", "purineGroup": 1, "fodmap": "green_low_upto_30g", "swapCode": "PAIR_DATES_WITH_YOGURT_GI29" },
+    { "dishId": "eg_molokhia_chicken_stock", "gi": 20, "giClass": "low", "purineGroup": 5, "fodmap": "red_high_taqlia_garlic", "swapCode": "MOLOKHIA_VEG_BROTH_FOR_GOUT_GARLIC_OIL_FOR_IBS" },
+    { "dishId": "lev_hummus_tahini", "gi": 15, "giClass": "low", "purineGroup": 1, "fodmap": "red_high_default", "swapCode": "HUMMUS_42G_RINSED_FOR_IBS" }
+  ]
+}

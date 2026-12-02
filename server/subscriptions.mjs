@@ -25,6 +25,8 @@ export const FREE_FEATURES = [
   'anatomy_2d_explorer',
   'custom_workout_single_day',
   'custom_meal_builder_preview',
+  'custom_meal_single_routine',
+  'weekly_plan_renewals',
   'public_challenges',
   'friend_challenges_join',
   'badges_vault_24',
@@ -33,7 +35,6 @@ export const FREE_FEATURES = [
 
 export const PRO_FEATURES = [
   ...FREE_FEATURES,
-  'weekly_plan_renewals',
   'unlimited_meal_swaps',
   'unlimited_exercise_swaps',
   'unlimited_plan_renewals',
@@ -75,16 +76,17 @@ export const FREE_LIMITS = {
   customRecipesLimit: 3,
   monthlyStreakFreezesLimit: 1,
   customWorkoutDaysLimit: 1,
+  customRoutineMealsLimit: 1,
   mealCaptureLifetimeLimit: 3,
   mealCaptureMonthlyLimit: 3,
   mealCaptureStarterLimit: 3,
-  specialistConsultationLifetimeLimit: 3,
-  specialistConsultationMonthlyLimit: 3,
+  specialistConsultationLifetimeLimit: 5,
+  specialistConsultationMonthlyLimit: 5,
   photoDiffStarterLimit: 0,
   activeHostedFriendChallengesLimit: 1,
   // Backward-compatible keys
   aiParsesFreeTotal: 3,
-  aiCoachMessagesFreeTotal: 3
+  aiCoachMessagesFreeTotal: 5
 };
 
 export const TRIAL_FAIR_USE_LIMITS = Object.freeze({
@@ -349,7 +351,7 @@ export async function resolveEntitlements(db, s, userId, todayDate = null, env =
     photoDiffTrialUsed,
     hostedFriendChallengesActive
   ] = await Promise.all([
-    getQuotaUsage(db, userId, 'meal_swap', weekKey),
+    getQuotaUsage(db, userId, 'meal_swap', today),
     getQuotaUsage(db, userId, 'exercise_swap', weekKey),
     getQuotaUsage(db, userId, 'barcode_scan', weekKey),
     getQuotaUsage(db, userId, 'pantry_query', weekKey),
@@ -425,6 +427,8 @@ export async function resolveEntitlements(db, s, userId, todayDate = null, env =
     quotas: {
       weeklyBarcodeScansLimit: isPro ? null : FREE_LIMITS.weeklyBarcodeScansLimit,
       weeklyBarcodeScansRemaining: barcodeScansRemaining,
+      dailyMealSwapsLimit: isPro ? null : FREE_LIMITS.dailyMealSwapsLimit,
+      dailyMealSwapsRemaining: mealSwapsRemaining,
       weeklyMealSwapsLimit: isPro ? null : FREE_LIMITS.weeklyMealSwapsLimit,
       weeklyMealSwapsRemaining: mealSwapsRemaining,
       weeklyPantryQueriesLimit: isPro ? null : FREE_LIMITS.weeklyPantryQueriesLimit,
@@ -435,6 +439,7 @@ export async function resolveEntitlements(db, s, userId, todayDate = null, env =
       monthlyStreakFreezesLimit: isPro ? null : FREE_LIMITS.monthlyStreakFreezesLimit,
       monthlyStreakFreezesRemaining,
       customWorkoutDaysLimit: isPro ? null : FREE_LIMITS.customWorkoutDaysLimit,
+      customRoutineMealsLimit: isPro ? null : FREE_LIMITS.customRoutineMealsLimit,
       dailyBarcodeScansLimit: isPro ? null : FREE_LIMITS.weeklyBarcodeScansLimit,
       dailyBarcodeScansRemaining: barcodeScansRemaining,
       barcodeScansDailyLimit: isPro ? null : FREE_LIMITS.weeklyBarcodeScansLimit,
@@ -500,9 +505,7 @@ export async function resolveEntitlements(db, s, userId, todayDate = null, env =
       // Backward-compatible quota aliases
       aiParsesRemainingFree: mealCaptureRemaining,
       aiCoachMessagesRemainingFree: specialistConsultRemaining,
-      freePlanRenewalsRemaining: isPro ? null : 0,
-      dailyMealSwapsLimit: isPro ? null : FREE_LIMITS.weeklyMealSwapsLimit,
-      dailyMealSwapsRemaining: mealSwapsRemaining,
+      freePlanRenewalsRemaining: null,
       weeklyExerciseSwapsLimit: isPro ? null : FREE_LIMITS.weeklyExerciseSwapsLimit,
       weeklyExerciseSwapsRemaining: exerciseSwapsRemaining
     },
@@ -962,4 +965,49 @@ export async function handleStoreWebhook(db, env, provider, request) {
 
 export function isoWeekKeyForDate(dateStr) {
   return isoWeekKey(dateStr);
+}
+
+export async function applyDevSandboxEntitlement(db, env, s, userId, body = {}, currDateOverride = null) {
+  if (env?.ALLOW_DEV_ENTITLEMENT_SANDBOX !== 'true') {
+    throw createApiError('API endpoint not found.', 404, { code: 'ROUTE_NOT_FOUND' });
+  }
+  const tier = String(body?.tier || '').trim().toLowerCase();
+  if (!['free', 'trial', 'pro'].includes(tier)) {
+    throw createApiError('Sandbox tier must be one of free, trial, or pro.', 400, {
+      code: 'VALIDATION_ERROR',
+      params: { field: 'tier' }
+    });
+  }
+  const now = isoNow();
+  const tz = s?.profile?.timezone || 'Africa/Cairo';
+  const today = currDateOverride || localDate(clockNow(), tz);
+  const stmts = [];
+  if (body?.resetQuotas === true) {
+    stmts.push(db.prepare('DELETE FROM coaching_usage_quotas WHERE user_id=?').bind(userId));
+    stmts.push(db.prepare('DELETE FROM coaching_trial_tombstones WHERE user_id=?').bind(userId));
+  }
+  if (tier === 'free') {
+    stmts.push(
+      db.prepare("UPDATE coaching_subscriptions SET status='expired', auto_renew_enabled=0, expires_at=?, updated_at=? WHERE user_id=?")
+        .bind(now, now, userId)
+    );
+    if (s?.entitlements) s.entitlements.tier = 'free';
+  } else {
+    const isTrial = tier === 'trial';
+    const expiresAt = new Date(clockNow() + (isTrial ? 7 : 365) * 86400000).toISOString();
+    const txId = `dev-sandbox-${tier}-${userId}`;
+    stmts.push(
+      db.prepare("UPDATE coaching_subscriptions SET status='expired', auto_renew_enabled=0, expires_at=?, updated_at=? WHERE user_id=? AND external_tx_id!=?")
+        .bind(now, now, userId, txId),
+      db.prepare(`
+        INSERT OR REPLACE INTO coaching_subscriptions (
+          user_id, provider, external_tx_id, product_id, status, trial_used, auto_renew_enabled, expires_at, raw_state_json, updated_at
+        ) VALUES (?, 'google', ?, 'curafit_pro.annual', ?, ?, 1, ?, ?, ?)
+      `).bind(userId, txId, isTrial ? 'trialing' : 'active', isTrial ? 1 : 0, expiresAt, JSON.stringify({ sandbox: true, tier }), now)
+    );
+    if (s?.entitlements) s.entitlements.tier = 'pro';
+  }
+  await db.batch(stmts);
+  const entitlements = await resolveEntitlements(db, s, userId, today, env);
+  return { ...entitlements, sandboxApplied: true, requestedTier: tier, entitlements };
 }

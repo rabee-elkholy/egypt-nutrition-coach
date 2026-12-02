@@ -201,8 +201,8 @@ test('Backend Wave 2: End-to-End Verification (KAN-116, 119, 121, 123, 120, 124,
       assert.ok(Array.isArray(boot.newlyUnlockedBadges));
       assert.equal(boot.entitlements.quotas.weeklyBarcodeScansLimit, 3);
       assert.equal(boot.entitlements.quotas.mealCaptureStarterLimit, 3);
-      assert.equal(boot.entitlements.quotas.specialistConsultationLifetime.limit, 3);
-      assert.equal(boot.entitlements.quotas.specialistConsultationLifetime.remaining, 3);
+      assert.equal(boot.entitlements.quotas.specialistConsultationLifetime.limit, 5);
+      assert.equal(boot.entitlements.quotas.specialistConsultationLifetime.remaining, 5);
       assert.equal(boot.entitlements.quotas.photoDiffStarterLimit, 0);
       assert.equal(boot.entitlements.quotas.activeHostedFriendChallengesLimit, 1);
       assert.equal(boot.entitlements.quotas.fairUseCaps.mealCapture.dailyLimit, 8);
@@ -612,6 +612,16 @@ test('Backend Wave 2: End-to-End Verification (KAN-116, 119, 121, 123, 120, 124,
         method: 'POST',
         headers: u.headers,
         body: JSON.stringify({ message: 'What should I eat at a restaurant tonight?' }),
+      }, { ENFORCE_PRO_ENTITLEMENTS: 'true' }));
+      await okJson(await call('/v1/coaching/consultation', {
+        method: 'POST',
+        headers: u.headers,
+        body: JSON.stringify({ message: 'How can I hit my protein target on a tight budget?' }),
+      }, { ENFORCE_PRO_ENTITLEMENTS: 'true' }));
+      await okJson(await call('/v1/coaching/consultation', {
+        method: 'POST',
+        headers: u.headers,
+        body: JSON.stringify({ message: 'Can I swap rice with potatoes at lunch?' }),
       }, { ENFORCE_PRO_ENTITLEMENTS: 'true' }));
       await errJson(await call('/v1/coaching/consultation', {
         method: 'POST',

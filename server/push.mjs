@@ -11,6 +11,7 @@ import { computeStreakAndEngagement } from './progress-analytics.mjs';
 import { getFastingState } from './nutrition-tools.mjs';
 import { computeWorkoutPrs } from './workouts-insights.mjs';
 import { evaluateProactiveSpecialistNote, localizedSwapNamesAr } from '../proactive-notes.mjs';
+import { loadAccount } from './store.mjs';
 
 const PUSH_FETCH_TIMEOUT_MS = 6000;
 
@@ -469,6 +470,16 @@ export async function runScheduledNotifications(env, nowMs = Date.now()) {
       const nowMins = hhmmToMinutes(hhmm);
       const triggers = [];
       const track = account?.onboarding?.serviceTrack || 'nutrition_and_workouts';
+      // Lazily hydrate bounded 30-day relational logs for slim v2 accounts only on log-dependent cron hours
+      const quietStartMinsPre = hhmmToMinutes(prefs.quietHoursStart || '22:00') ?? (22 * 60);
+      const defaultSaverMinsPre = 20 * 60 + 30;
+      const targetSaverMinsPre = quietStartMinsPre >= 18 * 60 ? Math.min(defaultSaverMinsPre, quietStartMinsPre - 60) : defaultSaverMinsPre;
+      const saverHourPre = Math.floor(targetSaverMinsPre / 60);
+      if (account && account._normalizedStorageVersion >= 2 && (hour === 10 || hour === 14 || hour === saverHourPre)) {
+        try {
+          account = await loadAccount(env.DB, row.user_id, { windowDays: 30 });
+        } catch {}
+      }
       const ramadanActive = Boolean(
         account?.ramadanMode?.enabled &&
         !(account.ramadanMode.endDate && today > account.ramadanMode.endDate)

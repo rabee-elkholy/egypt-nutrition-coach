@@ -27,7 +27,7 @@ import {
 } from './workouts.mjs';
 import { enrichExercise } from './workouts-insights.mjs';
 import { forkWorkout } from './training-state.mjs';
-import { activePlan } from './food.mjs';
+import { activePlan, migratePlanGroceryChecks } from './food.mjs';
 
 const EXERCISE_BY_ID = new Map(catalog.exercises.map(e => [e.id, e]));
 const VALID_LOCATIONS = new Set(['gym', 'home']);
@@ -359,6 +359,7 @@ export function applySaveCustomWorkoutPlan(s, p = {}, now = clockNow()) {
       }
     }
     s.plans ||= [];
+    migratePlanGroceryChecks(s, currentNutrition.id, updatedNutrition.id, updatedNutrition.created_at);
     s.plans.push(updatedNutrition);
     s.active_plan_id = updatedNutrition.id;
   }

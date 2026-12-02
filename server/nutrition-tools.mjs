@@ -1,7 +1,7 @@
 // Nutrition services: Pantry Finder, Smart Grocery List, MENA Barcode Lookup/Submission, and Fasting/Ramadan state
 import { pantryCatalog, pantryAlternatives } from '../pantry.mjs';
 import { groceryList, nutritionQualityIssues, sumSnapshots } from '../planner-core.mjs';
-import { preferredPortion } from '../planner-household.mjs';
+import { formatPracticalServingSummary } from '../planner-household.mjs';
 import {
   canonicalGroceryKey,
   estimateRawPurchaseGrams,
@@ -147,15 +147,16 @@ export function getPlanGroceryList(s, plan, daysScope = 'all', todayDate = null,
     const ing = library.ingredients[item.ingredientKey];
     const purchaseState = resolveShoppingPurchaseState(item.ingredientKey, item.state);
     const estimatedRawGrams = estimateRawPurchaseGrams(item.ingredientKey, totalGrams, purchaseState);
-    let practicalQuantityLabel = totalGrams != null
-      ? `${totalGrams} g`
+    const household = totalGrams != null
+      ? resolveShoppingHouseholdMeasure(item.ingredientKey, totalGrams, estimatedRawGrams)
+      : null;
+    const displayBasisGrams = estimatedRawGrams ?? totalGrams;
+    const practicalQuantityLabel = displayBasisGrams != null
+      ? formatPracticalServingSummary(item.ingredientKey, displayBasisGrams, {
+          region: s?.preferences?.region || 'egypt',
+          householdOverride: household
+        })
       : `${item.quantity} ${item.serving_label || item.unit}`;
-    if (totalGrams != null && ing) {
-      try {
-        const portion = preferredPortion(ing, totalGrams);
-        if (portion?.label) practicalQuantityLabel = `${totalGrams} g (~${portion.label})`;
-      } catch {}
-    }
 
     // Honor canonical check state first; fall back to any legacy variant alias check for seamless upgrade.
     const aliasKeys = [...new Set([...groceryAliasKeysFor(item.ingredientKey), ...(item.sourceKeys || [])])];
@@ -170,9 +171,6 @@ export function getPlanGroceryList(s, plan, daysScope = 'all', todayDate = null,
       catItem?.name_ar || ing?.label || item.name,
       catItem?.name_en || ing?.source_name || item.name
     );
-    const household = totalGrams != null
-      ? resolveShoppingHouseholdMeasure(item.ingredientKey, totalGrams, estimatedRawGrams)
-      : null;
 
     buckets.get(aisleKey).items.push({
       ingredientKey: item.ingredientKey,
@@ -407,8 +405,14 @@ export function getFastingState(s, now = clockNow()) {
   const fs = s.fastingState || { mode: 'off', phase: 'eating', windowStart: '12:00', windowEnd: '20:00', startedAt: null, targetEndAt: null, streakDays: 0 };
   const activeIfMode = (fs.mode && fs.mode.startsWith('if_')) ? fs.mode : (s.preferences?.diet === 'intermittent_fasting' ? 'if_16_8' : 'off');
   const mode = ramadan.enabled ? 'ramadan' : activeIfMode;
+  const windowHours = fs.windowHours || (mode === 'if_12_12' ? 12 : mode === 'if_14_10' ? 10 : mode === 'if_18_6' ? 6 : mode === 'if_16_8' ? 8 : null);
   const windowStart = ramadan.enabled ? ramadan.iftarTime : (fs.windowStart || s.preferences?.eatingStart || '12:00');
-  const windowEnd = ramadan.enabled ? ramadan.suhoorCutoffTime : (fs.windowEnd || '20:00');
+  const computedEnd = (() => {
+    const [hh, mm] = String(windowStart).split(':').map(Number);
+    if (!Number.isFinite(hh) || !Number.isFinite(mm)) return '20:00';
+    return `${String((hh + (windowHours || 8)) % 24).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+  })();
+  const windowEnd = ramadan.enabled ? ramadan.suhoorCutoffTime : (fs.windowEnd || computedEnd);
   let phase = fs.phase || 'eating';
   if (mode !== 'off' && !fs.startedAt) {
     const parts = localTimeParts(now, tz);

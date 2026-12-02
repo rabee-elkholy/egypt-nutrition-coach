@@ -51,7 +51,7 @@ export function estimateTotals(model,count='1',weights={}){
  if(keys.size!==model.ingredients.length||Object.keys(weights).some(k=>!keys.has(k)))throw Error('Unknown or duplicate ingredient');
  const quantities=model.ingredients.map(i=>{const w=dec(weights[i.key]??i.grams);if(w[0]>100000n*w[1])throw Error('Ingredient grams exceed limit');return w});
  const nutrients={};
- for(const nid of ['fdc:1008','fdc:1003','fdc:1004','fdc:1005','fdc:1079','fdc:2000','fdc:1258','fdc:1253']){
+ for(const nid of ['fdc:1008','fdc:1003','fdc:1004','fdc:1005','fdc:1079','fdc:2000','fdc:1258','fdc:1253','fdc:1093']){
   let total=[0n,1n],missing=false;
   model.ingredients.forEach((item,k)=>{if(quantities[k][0]===0n)return;const v=item.values_per_100g[nid];if(v===null||v===undefined){missing=true;return}total=add(total,mul(dec(v),div(quantities[k],[100n,1n])))});
   nutrients[nid]=missing?null:fmt(div(mul(total,scale),servings),8);

@@ -92,7 +92,7 @@ export function medicalContraindicatedKeys(profile={}){
   if(diseases.has('cholesterol')){
     for(const k of ['lamb','liver','wholemilk','shawarma_beef','mozzarella','feta'])out.add(k);
   }
-  if(diseases.has('diabetes')||diseases.has('diabetes_t1')||diseases.has('diabetes_t2')||diseases.has('insulin_resistance')||diseases.has('pcos')){
+  if(diseases.has('diabetes')||diseases.has('diabetes_t1')||diseases.has('diabetes_t2')||diseases.has('insulin_resistance')||diseases.has('pcos')||diseases.has('fatty_liver')){
     for(const k of ['honey','dates'])out.add(k);
   }
   if(diseases.has('celiac')){
@@ -132,9 +132,15 @@ export function dietTemplates(base,lib,diet='balanced',region='egypt',profile=nu
     const useBulgur=!avoidBulgur&&Boolean(lib.ingredients.bulgur&&regionAllowsKey(lib.ingredients.bulgur,region));
     const grainKey=useBulgur?'bulgur':'brownrice';
     const grainLabel=useBulgur?'بالبرغل':'بالأرز البني';
+    const grainWithAnd=useBulgur?'وبرغل':'وأرز بني';
+    const grainBare=useBulgur?'برغل':'أرز بني';
     return base.map(t=>{
       const replace=k=>({bread:'wholebread',rice:grainKey}[k]||k);
-      const name=s=>s.replace(/عيش بلدي/g,'عيش قمح كامل').replace(/رز أبيض|بالرز|ورز|رز/g,grainLabel);
+      const name=s=>s
+        .replace(/عيش بلدي/g,'عيش قمح كامل')
+        .replace(/بالأرز الأبيض|بالرز الأبيض|بالأرز|بالرز/g,grainLabel)
+        .replace(/وأرز أبيض|ورز أبيض|وأرز|ورز/g,grainWithAnd)
+        .replace(/(^|[\s،-])(?:أرز أبيض|رز أبيض|أرز|رز)(?=$|[\s،-])/g,`$1${grainBare}`);
       const items=t.items.map(p=>({...p,key:replace(p.key)}));
       return {...t,id:'med-'+t.id,name:name(t.name),dish_family:t.dish_family,items,component_definitions:t.component_definitions?.map(c=>({...c,name:name(c.name)}))};
     }).filter(t=>t.items.every(p=>dietIngredientAllowed(lib.ingredients[p.key],diet)));
@@ -312,11 +318,11 @@ export function normalizeFastingPreset(raw,fallback='16_8'){
 export function fastingTimes(prefs,count){
   const rawMode=prefs.diet==='intermittent_fasting'?(prefs.fasting&&prefs.fasting!=='none'?prefs.fasting:'16'):(prefs.fasting??'none');
   const mapped=rawMode==='none'?'none':(normalizeFastingPreset(rawMode,null)?.fasting??rawMode);
-  if(!Object.hasOwn(FASTING,mapped))throw apiError('FASTING_WINDOW_INVALID','Invalid fasting mode or eating window start time (eating window must fit within the same day).',{status:400});
+  if(!Object.hasOwn(FASTING,mapped))throw apiError('FASTING_WINDOW_INVALID','Invalid fasting mode or eating window start time.',{status:400});
   if(mapped==='none')return [];
   const startStr=prefs.eatingStart||(prefs.diet==='intermittent_fasting'?'12:00':'');
-  if(!/^\d{2}:\d{2}$/.test(startStr))throw apiError('FASTING_WINDOW_INVALID','Invalid fasting mode or eating window start time (eating window must fit within the same day).',{status:400});
+  if(!/^\d{2}:\d{2}$/.test(startStr))throw apiError('FASTING_WINDOW_INVALID','Invalid fasting mode or eating window start time.',{status:400});
   const [h,m]=startStr.split(':').map(Number),start=h*60+m,window=(24-Number(mapped))*60;
-  if(h>23||m>59||start+window>1440)throw apiError('FASTING_WINDOW_INVALID','Invalid fasting mode or eating window start time (eating window must fit within the same day).',{status:400});
-  return Array.from({length:count},(_,i)=>{const t=Math.round(start+i*(window-30)/Math.max(1,count-1));return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')});
+  if(h>23||m>59)throw apiError('FASTING_WINDOW_INVALID','Invalid fasting mode or eating window start time.',{status:400});
+  return Array.from({length:count},(_,i)=>{const t=Math.round(start+i*(window-30)/Math.max(1,count-1))%1440;return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0')});
 }

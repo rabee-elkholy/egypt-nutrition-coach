@@ -105,7 +105,14 @@ export function isFriendlyForInjuries(e,injuries=[],profile={}){
 }
 export function workoutSafetyIssues(s){
  const injuries=s.onboarding?.workoutPrefs?.injuries||[];
- return (s.workoutPlan?.days||[]).flatMap(d=>d.exercises.filter(e=>!isFriendlyForInjuries(e,injuries,s.profile)).map(e=>({dayIndex:d.dayIndex,exerciseId:e.id,name:e.name})));
+ const acknowledged=new Set(Array.isArray(s.workoutPlan?.acknowledgedConflictExerciseIds)?s.workoutPlan.acknowledgedConflictExerciseIds:[]);
+ return (s.workoutPlan?.days||[]).flatMap(d=>d.exercises.filter(e=>{
+  const detail=exerciseSafetyConflictDetails(e,injuries,s.profile);
+  if(detail.safe)return false;
+  // User-acknowledged non-blocking injury overrides in custom workout builder must not trigger hard safety holds or strip suggestedKg.
+  if(!detail.blocked&&acknowledged.has(e.id))return false;
+  return true;
+ }).map(e=>({dayIndex:d.dayIndex,exerciseId:e.id,name:e.name})));
 }
 export function equipmentAllowed(exercise,prefs,location){
  if(!exercise.equipment.length||exercise.equipment.some(e=>e.equipment_id==='other'))return false;

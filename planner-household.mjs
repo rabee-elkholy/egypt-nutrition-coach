@@ -162,9 +162,28 @@ export function roundedHouseholdGrams(i){
  const unit=preferredPortion(i),step=unit?Number(unit.grams)*unit.step:(grams<10?1:10);
  return String(Number((Math.max(1,Math.round(grams/step))*step).toFixed(6)));
 }
+const EGYPTIAN_PRACTICAL_STEP_G=Object.freeze({
+ bread:22.5,
+ wholebread:22.5,
+ toast:15,
+ egg:50,
+ friedegg:50,
+ falafel:25,
+ yogurt:52.5
+});
 export function practicalParts(parts,lib){
  return parts.map(p=>{
-  const i=lib.ingredients[p.key],unit=preferredPortion(i);if(!unit){const g=Number(roundedHouseholdGrams({...i,grams:p.grams}));return {...p,grams:String(Math.max(Math.max(i.min_g,p.min_g||0),Math.min(p.max_g??i.max_g,g)))};}
+  const i=lib.ingredients[p.key];
+  const egyptStep=EGYPTIAN_PRACTICAL_STEP_G[p.key];
+  if(egyptStep){
+   const lo=Math.max(i.min_g,p.min_g||0),hi=p.max_g??i.max_g;
+   const min=Math.max(1,Math.ceil(lo/egyptStep)),max=Math.floor(hi/egyptStep);
+   if(min<=max){
+    const count=Math.max(min,Math.min(max,Math.round(Number(p.grams)/egyptStep)));
+    return {...p,grams:String(Number((count*egyptStep).toFixed(6)))};
+   }
+  }
+  const unit=preferredPortion(i);if(!unit){const g=Number(roundedHouseholdGrams({...i,grams:p.grams}));return {...p,grams:String(Math.max(Math.max(i.min_g,p.min_g||0),Math.min(p.max_g??i.max_g,g)))};}
   const step=Number(unit.grams)*unit.step,lo=Math.max(i.min_g,p.min_g||0),hi=p.max_g??i.max_g;
   const min=Math.max(1,Math.ceil(lo/step)),max=Math.floor(hi/step);if(min>max)return p;
   const count=Math.max(min,Math.min(max,Math.round(Number(p.grams)/step)));
@@ -288,13 +307,74 @@ const EGYPTIAN_HOUSEHOLD_BY_KEY=Object.freeze({
 const QUARTER_LOAF_KEYS = new Set(['bread', 'wholebread']);
 const CUP_PROMOTED_GRAIN_KEYS = new Set(['rice', 'basmati', 'brownrice', 'pasta', 'bulgur', 'couscous', 'quinoa']);
 
+const REGIONAL_HOUSEHOLD_OVERRIDES = Object.freeze({
+ gulf: {
+  bread: { unitKey: 'arabic_loaf', unitGrams: 65, step: 0.5 },
+  wholebread: { unitKey: 'arabic_loaf', unitGrams: 65, step: 0.5 },
+  falafel: { unitKey: 'falafel_piece', unitGrams: 20, step: 1 },
+  yogurt: { unitKey: 'yogurt_tub', unitGrams: 170, step: 0.5 }
+ },
+ levant: {
+  bread: { unitKey: 'pita_loaf', unitGrams: 65, step: 0.5 },
+  wholebread: { unitKey: 'pita_loaf', unitGrams: 65, step: 0.5 },
+  falafel: { unitKey: 'falafel_piece', unitGrams: 22, step: 1 },
+  yogurt: { unitKey: 'yogurt_tub', unitGrams: 170, step: 0.5 }
+ },
+ maghreb: {
+  bread: { unitKey: 'khobz_piece', unitGrams: 70, step: 0.5 },
+  wholebread: { unitKey: 'khobz_piece', unitGrams: 70, step: 0.5 },
+  falafel: { unitKey: 'falafel_piece', unitGrams: 22, step: 1 },
+  yogurt: { unitKey: 'yogurt_tub', unitGrams: 110, step: 1 }
+ },
+ global: {
+  bread: { unitKey: 'pita_loaf', unitGrams: 65, step: 0.5 },
+  wholebread: { unitKey: 'pita_loaf', unitGrams: 65, step: 0.5 },
+  falafel: { unitKey: 'falafel_piece', unitGrams: 22, step: 1 },
+  yogurt: { unitKey: 'yogurt_tub', unitGrams: 150, step: 0.5 }
+ }
+});
+
+const ENGLISH_UNIT_SINGULAR_PLURAL = Object.freeze({
+ baladi_loaf: ['Baladi loaf', 'Baladi loaves'],
+ arabic_loaf: ['Arabic loaf', 'Arabic loaves'],
+ pita_loaf: ['pita loaf', 'pita loaves'],
+ khobz_piece: ['bread piece', 'bread pieces'],
+ toast_slice: ['toast slice', 'toast slices'],
+ tbsp: ['tbsp', 'tbsp'],
+ tsp: ['tsp', 'tsp'],
+ cup: ['cup', 'cups'],
+ egg: ['large egg', 'large eggs'],
+ egg_white: ['egg white', 'egg whites'],
+ taameya_patty: ['taameya patty', 'taameya patties'],
+ falafel_piece: ['falafel piece', 'falafel pieces'],
+ tuna_can: ['drained can', 'drained cans'],
+ yogurt_tub: ['yogurt cup', 'yogurt cups'],
+ greek_yogurt_tub: ['Greek yogurt tub', 'Greek yogurt tubs'],
+ cheese_piece: ['cheese piece', 'cheese pieces'],
+ cheese_slice: ['cheese slice', 'cheese slices'],
+ chicken_piece: ['palm-sized piece', 'palm-sized pieces'],
+ chicken_thigh: ['thigh piece', 'thigh pieces'],
+ meat_piece: ['palm-sized piece', 'palm-sized pieces'],
+ fish_fillet: ['fillet', 'fillets'],
+ shrimp_portion: ['shrimp portion', 'shrimp portions'],
+ ladle: ['ladle', 'ladles'],
+ medium_item: ['medium piece', 'medium pieces'],
+ date_piece: ['date', 'dates'],
+ handful: ['handful', 'handfuls'],
+ clove: ['clove', 'cloves'],
+ bottle: ['bottle', 'bottles'],
+ jar: ['jar', 'jars']
+});
+
 /**
- * Resolves a structured, English-keyed Egyptian household measure for a planning ingredient key and gram weight.
+ * Resolves a structured, English-keyed regional household measure for a planning ingredient key and gram weight.
  */
-export function resolveEgyptianHouseholdMeasure(key,grams){
+export function resolveRegionalHouseholdMeasure(key, grams, region = 'egypt') {
  const numericGrams=Number(grams);
  if(!key||!Number.isFinite(numericGrams)||numericGrams<=0)return null;
- let spec=EGYPTIAN_HOUSEHOLD_BY_KEY[key]||null;
+ const normReg=String(region||'egypt').trim().toLowerCase();
+ const regMap=REGIONAL_HOUSEHOLD_OVERRIDES[normReg]||null;
+ let spec=(regMap&&regMap[key])||EGYPTIAN_HOUSEHOLD_BY_KEY[key]||null;
  if(key==='olive'){
   spec=numericGrams>=12?{unitKey:'tbsp',unitGrams:14,step:.5}:{unitKey:'tsp',unitGrams:5,step:.5};
  }else if(CUP_PROMOTED_GRAIN_KEYS.has(key)&&numericGrams>=160){
@@ -309,4 +389,26 @@ export function resolveEgyptianHouseholdMeasure(key,grams){
  const snapped=Math.max(effectiveStep,Math.round(rawCount/effectiveStep)*effectiveStep);
  const unitCount=Math.round(snapped*2)/2;
  return {unitKey:spec.unitKey,unitCount,unitGrams:spec.unitGrams,step:effectiveStep};
+}
+
+/**
+ * Resolves a structured, English-keyed Egyptian household measure for a planning ingredient key and gram weight.
+ */
+export function resolveEgyptianHouseholdMeasure(key,grams,region='egypt'){
+ return resolveRegionalHouseholdMeasure(key,grams,region);
+}
+
+/**
+ * Formats a pure-English practical mass & household count string (e.g. "1.4 kg (~9 cups)", "350 g (~7 large eggs)").
+ */
+export function formatPracticalServingSummary(keyOrIng,grams,{region='egypt',householdOverride=null}={}){
+ const g=Math.round(Number(grams));
+ if(!Number.isFinite(g)||g<=0)return '';
+ const massStr=g>=1000?`${Math.round((g/1000)*100)/100} kg`:`${g} g`;
+ const key=typeof keyOrIng==='string'?keyOrIng:keyOrIng?.key;
+ const hh=householdOverride||(key?resolveRegionalHouseholdMeasure(key,g,region):null);
+ if(!hh||!hh.unitKey||!(hh.unitCount>0))return massStr;
+ const names=ENGLISH_UNIT_SINGULAR_PLURAL[hh.unitKey]||[hh.unitKey.replace(/_/g,' '),`${hh.unitKey.replace(/_/g,' ')}s`];
+ const unitWord=hh.unitCount===1?names[0]:names[1];
+ return `${massStr} (~${hh.unitCount} ${unitWord})`;
 }

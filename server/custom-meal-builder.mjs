@@ -23,8 +23,10 @@ import {
   daySlots,
   addDays
 } from '../planner-core.mjs';
-import { preferredPortion } from '../planner-household.mjs';
-import { library, activePlan } from './food.mjs';
+import { formatPracticalServingSummary } from '../planner-household.mjs';
+import { resolveStructuredAllergens } from '../nutrition-portion-archetypes.mjs';
+import { resolveComponentRole } from '../egyptian-component-swaps.mjs';
+import { library, activePlan, migratePlanGroceryChecks } from './food.mjs';
 import { getFoodCatalogItem } from './food-catalog.mjs';
 
 const STANDARD_SLOT_SHARES = Object.freeze({
@@ -61,15 +63,33 @@ function r1(v) {
   return v == null || !Number.isFinite(Number(v)) ? null : Math.round(Number(v) * 10) / 10;
 }
 
-function round5(g) {
-  return Math.max(10, Math.round(Number(g) / 5) * 5);
+function roundPortionGrams(g, minBound = 10) {
+  const n = Number(g);
+  if (minBound < 10 || n <= 15) return Math.max(Math.min(5, minBound), Math.round(n));
+  return Math.max(10, Math.round(n / 5) * 5);
+}
+
+function isCookingPrepItem(catItem, ing) {
+  if (ing) {
+    if (resolveComponentRole(ing) === 'cooking_prep') return true;
+    if (ing.role === 'fat' && Number(ing.max_g ?? ing.max_grams ?? 100) <= 35) return true;
+  }
+  const slug = String(catItem?.id || catItem?.key || catItem?.name_en || '').toLowerCase();
+  if (/\b(oil|ghee|butter|samna|tahini|vinegar|lemon_juice|garlic|spice|salt)\b/.test(slug)) return true;
+  return false;
 }
 
 function defaultGramsForCatalogItem(catItem, ing) {
   if (ing) {
-    const mid = Math.round(((Number(ing.min_grams || 80) + Number(ing.max_grams || 200)) / 2) / 5) * 5;
-    return Math.max(25, Math.min(300, mid));
+    const lo = Number(ing.min_g ?? ing.min_grams ?? 60);
+    const hi = Number(ing.max_g ?? ing.max_grams ?? 200);
+    if (isCookingPrepItem(catItem, ing)) {
+      return Math.max(5, Math.min(20, Math.round((lo + hi) / 2)));
+    }
+    const mid = Math.round(((lo + hi) / 2) / 5) * 5;
+    return Math.max(Math.max(15, lo), Math.min(300, mid));
   }
+  if (isCookingPrepItem(catItem, null)) return 10;
   const e = Number(catItem?.values?.energy || 150);
   if (e >= 450) return 45;
   if (e >= 250) return 120;
@@ -132,6 +152,9 @@ function resolveBuilderItem(rawItem, s) {
     }
     const baseGrams = preferredGrams || defaultGramsForCatalogItem(null, ing);
     const v = ing.values || {};
+    const prep = isCookingPrepItem(null, ing);
+    const ingMin = Number(ing.min_g ?? ing.min_grams ?? (prep ? 5 : Math.round(baseGrams * 0.5)));
+    const ingMax = Number(ing.max_g ?? ing.max_grams ?? (prep ? 20 : Math.round(baseGrams * 2.2)));
     return {
       sourceType: 'ingredient',
       id: ing.food_id || ing.key,
@@ -144,6 +167,7 @@ function resolveBuilderItem(rawItem, s) {
       state: ing.state || 'cooked',
       searchBlob: [ing.key, ing.label, ing.english, ...(ing.aliases || [])].filter(Boolean).join(' '),
       proteinGroup: ing.protein_group || null,
+      allergens: resolveStructuredAllergens({ id: ing.food_id || ing.key, slug: ing.key, planningKey: ing.key, name_en: ing.english || ing.source_name || ing.key }),
       values: {
         energy: r1(v.energy) ?? 0,
         protein: r1(v.protein) ?? 0,
@@ -155,8 +179,8 @@ function resolveBuilderItem(rawItem, s) {
         sugars: r1(v.sugars)
       },
       baseGrams,
-      minGrams: Math.max(15, Number(ing.min_grams || Math.round(baseGrams * 0.5))),
-      maxGrams: Math.min(600, Math.max(Number(ing.max_grams || Math.round(baseGrams * 2.2)), baseGrams)),
+      minGrams: prep ? Math.max(5, Math.min(15, ingMin)) : Math.max(15, ingMin),
+      maxGrams: prep ? Math.min(25, Math.max(ingMax, baseGrams)) : Math.min(600, Math.max(ingMax, baseGrams)),
       planningIng: ing
     };
   }
@@ -169,11 +193,18 @@ function resolveBuilderItem(rawItem, s) {
     }
     const planIng = cat.planningKey ? library.ingredients[cat.planningKey] : null;
     const v = planIng?.values || cat.values || {};
+    const est = cat.clinicalEstimatedValues || {};
+    const resolvedSodium = v.sodium ?? est.sodium ?? null;
+    const resolvedSat = v.saturated ?? est.saturated ?? null;
+    const resolvedSugars = v.sugars ?? est.sugars ?? null;
     const subKeys = [
       ...(cat.planningKey ? [cat.planningKey] : []),
       ...((cat.recipeEstimateModel?.ingredients || []).map(i => i.key).filter(Boolean))
     ];
+    const prep = isCookingPrepItem(cat, planIng);
     const baseGrams = preferredGrams || defaultGramsForCatalogItem(cat, planIng);
+    const ingMin = Number(planIng?.min_g ?? planIng?.min_grams ?? (prep ? 5 : Math.round(baseGrams * 0.5)));
+    const ingMax = Number(planIng?.max_g ?? planIng?.max_grams ?? (prep ? 20 : Math.round(baseGrams * 2.2)));
     const searchBlob = [
       cat.id,
       cat.key,
@@ -195,19 +226,20 @@ function resolveBuilderItem(rawItem, s) {
       state: cat.state || 'cooked',
       searchBlob,
       proteinGroup: planIng?.protein_group || null,
+      allergens: Array.isArray(cat.allergens) && cat.allergens.length ? cat.allergens : resolveStructuredAllergens(cat),
       values: {
         energy: r1(v.energy) ?? 0,
         protein: r1(v.protein) ?? 0,
         carbs: r1(v.carbs) ?? 0,
         fat: r1(v.fat) ?? 0,
         fiber: r1(v.fiber),
-        saturated: r1(v.saturated),
-        sodium: v.sodium == null ? null : Math.round(Number(v.sodium)),
-        sugars: r1(v.sugars)
+        saturated: r1(resolvedSat),
+        sodium: resolvedSodium == null ? null : Math.round(Number(resolvedSodium)),
+        sugars: r1(resolvedSugars)
       },
       baseGrams,
-      minGrams: Math.max(20, planIng?.min_grams || Math.round(baseGrams * 0.5)),
-      maxGrams: Math.min(600, Math.max(planIng?.max_grams || Math.round(baseGrams * 2.2), baseGrams)),
+      minGrams: prep ? Math.max(5, Math.min(15, ingMin)) : Math.max(20, ingMin),
+      maxGrams: prep ? Math.min(25, Math.max(ingMax, baseGrams)) : Math.min(600, Math.max(ingMax, baseGrams)),
       planningIng: planIng
     };
   }
@@ -258,15 +290,32 @@ function evaluateItemClinicalSafety(item, s) {
     });
   };
 
-  // 1. Hard medical & allergy blocks (cannot commit)
-  if ((diseases.has('favism') || excluded.has('fava')) && (keys.has('fava') || keys.has('falafel') || ALLERGEN_REGEX.fava.test(blob))) {
+  // 1. Hard medical & allergy blocks (structured allergen tags prevent false positives on peanuts, soy, almond milk, gluten-free, lactose-free)
+  const structuredTags = new Set([
+    ...(Array.isArray(item.allergens) ? item.allergens : resolveStructuredAllergens({ id: item.id, slug: item.key, planningKey: item.planningKey, name_en: item.nameEn })),
+    ...[...keys].flatMap(k => {
+      const sub = library.ingredients[k];
+      return sub ? resolveStructuredAllergens({ id: sub.food_id || k, slug: k, planningKey: k, name_en: sub.english || sub.source_name || k }) : [];
+    })
+  ]);
+  const isPlantMilkOrLactoseFree = /almond.?milk|oat.?milk|soy.?milk|coconut.?milk|lactose.?free|حليب\s*(?:لوز|شوفان|صويا|جوز)|خالي\s*من\s*اللاكتوز/i.test(blob);
+  const isGlutenFreeText = /gluten.?free|خالي\s*من\s*الجلوتين/i.test(blob);
+  const isPeanutOrSoyNotFava = /peanut|soy|سوداني|صويا/i.test(blob) && !/\b(fava|foul|taameya|falafel|broad\s*bean)\b/i.test(blob);
+
+  if ((diseases.has('favism') || excluded.has('fava')) && (keys.has('fava') || keys.has('falafel') || structuredTags.has('fava') || (!isPeanutOrSoyNotFava && ALLERGEN_REGEX.fava.test(blob)))) {
     add('CUSTOM_MEAL_FAVISM_BLOCKED', 'blocked', 'FAVISM_CONTRAINDICATED', `${item.nameEn} contains fava or broad beans and is strictly blocked for favism safety.`);
   }
-  if ((diseases.has('celiac') || excluded.has('gluten')) && ([...keys].some(k => ['bread', 'wholebread', 'toast', 'pasta', 'bulgur', 'couscous', 'oats', 'tabbouleh', 'fattoush'].includes(k)) || ALLERGEN_REGEX.gluten.test(blob))) {
+  if ((diseases.has('celiac') || excluded.has('gluten')) && !isGlutenFreeText && ([...keys].some(k => ['bread', 'wholebread', 'toast', 'pasta', 'bulgur', 'couscous', 'oats', 'tabbouleh', 'fattoush'].includes(k)) || structuredTags.has('gluten') || ALLERGEN_REGEX.gluten.test(blob))) {
     add('CUSTOM_MEAL_CELIAC_BLOCKED', 'blocked', 'CELIAC_GLUTEN_CONTRAINDICATED', `${item.nameEn} contains wheat, gluten, or unverified oats and is blocked for celiac safety.`);
   }
   for (const grp of ['dairy', 'eggs', 'fish', 'nuts', 'legumes', 'soy', 'meat', 'chicken']) {
-    if (excluded.has(grp) && (item.proteinGroup === grp || ALLERGEN_REGEX[grp].test(blob))) {
+    if (!excluded.has(grp)) continue;
+    if (grp === 'dairy' && isPlantMilkOrLactoseFree) continue;
+    const tagHit = structuredTags.has(grp) || (grp === 'fish' && structuredTags.has('shellfish')) || (grp === 'nuts' && (structuredTags.has('peanuts') || structuredTags.has('tree_nuts') || structuredTags.has('sesame')));
+    const regexHit = (grp === 'meat' || grp === 'chicken')
+      ? ALLERGEN_REGEX[grp].test(blob)
+      : (grp === 'dairy' ? (!isPlantMilkOrLactoseFree && ALLERGEN_REGEX.dairy.test(blob)) : (!structuredTags.size && ALLERGEN_REGEX[grp].test(blob)));
+    if (item.proteinGroup === grp || tagHit || regexHit) {
       add('CUSTOM_MEAL_ALLERGY_BLOCKED', 'blocked', `EXCLUDED_${grp.toUpperCase()}`, `${item.nameEn} conflicts with your declared ${grp} allergy or exclusion.`);
     }
   }
@@ -287,7 +336,7 @@ function evaluateItemClinicalSafety(item, s) {
   if (diseases.has('ibs') && ([...keys].some(k => contraindicated.has(k)) || IBS_FODMAP_RE.test(blob))) {
     add('CUSTOM_MEAL_IBS_WARNING', 'warning', 'IBS_HIGH_FODMAP', `${item.nameEn} may contain high-FODMAP ingredients that can trigger IBS symptoms.`);
   }
-  if (diseases.has('lactose_intolerance') && !excluded.has('dairy') && (item.proteinGroup === 'dairy' || ALLERGEN_REGEX.dairy.test(blob))) {
+  if (diseases.has('lactose_intolerance') && !excluded.has('dairy') && !isPlantMilkOrLactoseFree && (item.proteinGroup === 'dairy' || structuredTags.has('dairy') || ALLERGEN_REGEX.dairy.test(blob))) {
     add('CUSTOM_MEAL_LACTOSE_WARNING', 'warning', 'LACTOSE_DAIRY_ALERT', `${item.nameEn} contains dairy; use a lactose-free preparation or choose a non-dairy alternative.`);
   }
   if ((diseases.has('hypertension') || diseases.has('kidney')) && item.values.sodium != null && (item.values.sodium >= 500 || [...keys].some(k => contraindicated.has(k)))) {
@@ -301,7 +350,7 @@ function evaluateItemClinicalSafety(item, s) {
   return warnings;
 }
 
-function solveComboMeal(combo, slot, targetEnergy, targetProtein, mealId) {
+function solveComboMeal(combo, slot, targetEnergy, targetProtein, mealId, region = 'egypt') {
   const items = combo.resolvedItems;
   const grams = items.map(it => it.baseGrams);
 
@@ -365,17 +414,11 @@ function solveComboMeal(combo, slot, targetEnergy, targetProtein, mealId) {
     }
   }
 
-  const finalGrams = grams.map(round5);
+  const finalGrams = grams.map((val, idx) => roundPortionGrams(val, items[idx].minGrams));
   const totals = calcTotals(finalGrams);
   const ingredients = items.map((it, idx) => {
     const g = finalGrams[idx];
-    let servingLabel = `${g} g`;
-    if (it.planningIng) {
-      try {
-        const p = preferredPortion(it.planningIng, g);
-        if (p?.label) servingLabel = `${g} g (~${p.label})`;
-      } catch {}
-    }
+    const servingLabel = formatPracticalServingSummary(it.planningKey || it.key, g, { region }) || `${g} g`;
     return {
       key: it.planningKey || it.key,
       food_id: it.foodId,
@@ -460,15 +503,11 @@ function buildProteinComplementMeal(proteinGapG, maxKcalBudget, s, mealId) {
     const p100 = Number(ing.values?.protein || 0);
     const e100 = Number(ing.values?.energy || 0);
     if (p100 < 8 || e100 <= 0) continue;
-    let g = round5((proteinGapG / p100) * 100);
-    const maxByKcal = maxKcalBudget > 50 ? round5((maxKcalBudget / e100) * 100) : 200;
-    g = Math.max(Number(ing.min_grams || 60), Math.min(Number(ing.max_grams || 220), maxByKcal, g));
+    let g = roundPortionGrams((proteinGapG / p100) * 100, 30);
+    const maxByKcal = maxKcalBudget > 50 ? roundPortionGrams((maxKcalBudget / e100) * 100, 30) : 200;
+    g = Math.max(Number(ing.min_g ?? ing.min_grams ?? 60), Math.min(Number(ing.max_g ?? ing.max_grams ?? 220), maxByKcal, g));
     const f = g / 100;
-    let servingLabel = `${g} g`;
-    try {
-      const p = preferredPortion(ing, g);
-      if (p?.label) servingLabel = `${g} g (~${p.label})`;
-    } catch {}
+    const servingLabel = formatPracticalServingSummary(k, g, { region: prefs.region || 'egypt' }) || `${g} g`;
     return {
       id: mealId,
       slot: 'snack',
@@ -639,7 +678,7 @@ export function buildCustomHybridMealPlan(s, body = {}, { previewOnly = false, n
 
       if (choices && choices.length > 0) {
         const chosen = choices[(dIdx + repIdx) % choices.length];
-        meals.push(solveComboMeal(chosen, slot, slotKcal, slotProt, mealId));
+        meals.push(solveComboMeal(chosen, slot, slotKcal, slotProt, mealId, prefs.region || 'egypt'));
       } else if (autoFillGaps) {
         const autoMeal = buildAutoFillMealForSlot(slot, slotKcal, slotProt, prefs, s.profile, templates, dIdx + repIdx, mealId);
         if (autoMeal) {
@@ -827,6 +866,7 @@ export function applyCommitCustomMealPlan(s, p = {}, now = clockNow()) {
   };
 
   s.plans ||= [];
+  if (prev?.id) migratePlanGroceryChecks(s, prev.id, next.id, next.created_at);
   s.plans.push(next);
   s.active_plan_id = next.id;
   s.history ||= [];

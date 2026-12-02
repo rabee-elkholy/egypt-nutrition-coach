@@ -223,3 +223,10 @@ Generated automatically from [`contracts/coaching-codes.json`](../contracts/coac
 | `PROACTIVE_NOTE_SLEEP_LOW_3D` | `recovery` | `attention` | `avgSleepHours`, `nights` | Three consecutive nights below 6 hours of sleep were logged; prioritize recovery and submit today's Readiness Check-In. |
 | `PROACTIVE_NOTE_NEW_PR` | `training` | `normal` | `exerciseName`, `prType`, `value` | New Personal Record achieved on {exerciseName}. Consolidate clean technique before targeting your next progression step. |
 | `PROACTIVE_NOTE_PROTEIN_LOW_2D` | `nutrition` | `normal` | `avgProtein`, `targetProtein`, `swapNamesEn` | Two consecutive days landed below your protein target; consider regional budget-matched protein swaps matched to your profile. |
+| `PLAN_KATCH_MCARDLE_BMR` | `nutrition` | `normal` | `leanBodyMassKg`, `bodyFatPct` | Applied Katch-McArdle lean-mass BMR from your recent verified body-fat measurement. |
+| `PLAN_ANEMIA_IRON_BIOAVAILABILITY` | `clinical` | `normal` | — | Anemia support active: pair iron-rich meals with vitamin C sources and separate black/mint tea or coffee by at least 2 hours from iron-rich meals. |
+| `PLAN_FATTY_LIVER_SUPPORT` | `clinical` | `normal` | — | Fatty liver (MASLD) support active: free fructose sweets are restricted, saturated fat is moderated, and gradual sustainable fat loss is prioritized. |
+| `PLAN_VITAMIN_D_SYNERGY` | `nutrition` | `normal` | — | Vitamin D support active: pair vitamin-D-rich foods with healthy fats alongside clinician-guided supplementation. |
+| `CKD_POTASSIUM_ELEVATED` | `clinical` | `attention` | `potassiumMg`, `limitMg` | Estimated daily potassium exceeds the renal reference guideline; adjust high-potassium items per clinician guidance. |
+| `CKD_PHOSPHORUS_ELEVATED` | `clinical` | `attention` | `phosphorusMg`, `limitMg` | Estimated daily phosphorus exceeds the renal reference guideline; favor plant-based proteins and review with your clinician. |
+| `LOW_IRON_FOR_ANEMIA` | `clinical` | `attention` | `ironMg` | Estimated daily iron is modest for anemia support; pair iron-rich foods with vitamin C and separate tea/coffee by 2 hours. |

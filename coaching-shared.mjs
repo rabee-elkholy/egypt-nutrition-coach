@@ -128,6 +128,33 @@ export function dateOffset(date, offset) {
   d.setUTCDate(d.getUTCDate() + offset);
   return d.toISOString().slice(0, 10);
 }
+export function resolveLogicalEatingDate(s, now = Date.now(), timeZone = 'Africa/Cairo', { displaySlot = null, useLogicalWakeDay = false } = {}) {
+  const parts = localTimeParts(now, timeZone);
+  const today = parts.date;
+  const hhmm = parts.time.slice(0, 5);
+  if (hhmm > '03:30') return today;
+  if (useLogicalWakeDay === true) return dateOffset(today, -1);
+  const ramadanActive = Boolean(
+    s?.ramadanMode?.enabled &&
+    !(s.ramadanMode.endDate && today > s.ramadanMode.endDate)
+  );
+  if (ramadanActive) {
+    // Post-midnight snacks/late dinners before 02:00 belong to the active Ramadan evening; Suhoor belongs to the upcoming fasting day.
+    if (displaySlot !== 'suhoor' && hhmm <= '02:00') return dateOffset(today, -1);
+    return today;
+  }
+  const fs = s?.fastingState || {};
+  const isIf = s?.preferences?.diet === 'intermittent_fasting' || (typeof fs.mode === 'string' && fs.mode.startsWith('if_'));
+  if (isIf) {
+    const start = fs.windowStart || s?.preferences?.eatingStart || '12:00';
+    const end = fs.windowEnd || '20:00';
+    // Overnight IF eating window crossing midnight (e.g. 17:00 -> 01:00 or 18:00 -> 02:00)
+    if (start > end && hhmm <= end) {
+      return dateOffset(today, -1);
+    }
+  }
+  return today;
+}
 export function validDate(date) {
   return typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date + 'T12:00:00Z')) && new Date(date + 'T12:00:00Z').toISOString().slice(0, 10) === date;
 }
@@ -803,6 +830,36 @@ export function buildSpecialistHighlights({
       priority: 2,
       code: 'PLAN_FAVISM_EXCLUSION',
       message: 'G6PD (favism) protection active: fava beans and legume triggers are strictly excluded from all meals.'
+    });
+  }
+
+  if (hasNutrition && diseaseSet.has('anemia')) {
+    push({
+      id: 'anemia_iron_bioavailability',
+      domain: 'clinical',
+      priority: 2,
+      code: 'PLAN_ANEMIA_IRON_BIOAVAILABILITY',
+      message: 'Anemia support active: pair iron-rich meals with vitamin C sources and separate black/mint tea or coffee by at least 2 hours from iron-rich meals.'
+    });
+  }
+
+  if (hasNutrition && diseaseSet.has('fatty_liver')) {
+    push({
+      id: 'fatty_liver_masld',
+      domain: 'clinical',
+      priority: 2,
+      code: 'PLAN_FATTY_LIVER_SUPPORT',
+      message: 'Fatty liver (MASLD) support active: free fructose sweets are excluded, saturated fat is moderated, and gradual sustainable fat loss is prioritized.'
+    });
+  }
+
+  if (hasNutrition && diseaseSet.has('vitamin_d_deficiency')) {
+    push({
+      id: 'vitamin_d_synergy',
+      domain: 'nutrition',
+      priority: 3,
+      code: 'PLAN_VITAMIN_D_SYNERGY',
+      message: 'Vitamin D support active: pair vitamin-D-rich foods with healthy fats alongside clinician-guided supplementation.'
     });
   }
 

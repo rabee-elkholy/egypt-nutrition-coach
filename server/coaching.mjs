@@ -10,7 +10,7 @@ import {CLINICAL_CONSTANTS} from '../clinical-constants.mjs';
 import {EXCLUSIONS} from '../planner-exclusions.mjs';
 import {catalog,workoutPlan,workoutSafetyIssues,exerciseAlternatives,muscleRegions,weeklySetTotals,computeWeeklyVolumeBreakdown,compactWorkoutExercise,normalizeHomeEquipment,scheduledSessions,estimatedSessionMinutes,isFriendlyForInjuries} from './workouts.mjs';
 import {recovery,accountRecovery,calorieReview,progression,hasPerformanceDrop,workoutProgressionSummary} from './recovery.mjs';
-import {library,activePlan,foodCommand,replaceMeal,replaceMealComponent,removeMealComponent,plannedEnergyForDate,dayTotals} from './food.mjs';
+import {library,activePlan,foodCommand,replaceMeal,replaceMealComponent,removeMealComponent,plannedEnergyForDate,dayTotals,migratePlanGroceryChecks} from './food.mjs';
 import {ensureTrainingState,forkWorkout,expectedExercises,sessionCompletion,reconcileSessions} from './training-state.mjs';
 import {volumeReview} from './training-review.mjs';
 import {nutritionEvidenceKey,matchingNutritionDecline} from '../nutrition-decisions.mjs';
@@ -180,10 +180,24 @@ function defaultLocaleForRegion(region){
 }
 function resolveEatingStart(d){
  if(d.ifStartHour!=null){
-  const h=integer(d.ifStartHour,6,16,'ifStartHour');
+  const h=integer(d.ifStartHour,0,23,'ifStartHour');
   return `${String(h).padStart(2,'0')}:00`;
  }
  return d.eatingStart||'12:00';
+}
+function profileWithRecentBodyFat(s,baseProfile,referenceDate){
+ const measurements=Array.isArray(s?.bodyMeasurements)?s.bodyMeasurements:[];
+ const latestBf=[...measurements]
+  .filter(m=>m&&m.bodyFatPct!=null&&Number.isFinite(Number(m.bodyFatPct))&&m.date&&m.date<=referenceDate&&m.date>=dateOffset(referenceDate,-60))
+  .sort((a,b)=>String(a.date).localeCompare(String(b.date)))
+  .at(-1);
+ if(latestBf){
+  return {...baseProfile,bodyFatPct:Number(latestBf.bodyFatPct),bodyFatPctRecordedAt:latestBf.date,referenceDate};
+ }
+ if(baseProfile?.bodyFatPct!=null&&Number.isFinite(Number(baseProfile.bodyFatPct))){
+  return {...baseProfile,referenceDate};
+ }
+ return baseProfile;
 }
 function applyDietMacroPreview(targets,dietType,profileOrWeight){
  const prof=profileOrWeight&&typeof profileOrWeight==='object'?profileOrWeight:{weight:profileOrWeight};
@@ -552,6 +566,7 @@ export function generate(s,d,seed=crypto.randomUUID()){
   name:cleanName.slice(0,50),
   ...(birthDate?{birthDate}:{}),
   age,weight,height,sex:d.sex,goal:d.goal,
+  ...(d.bodyFatPct!=null&&String(d.bodyFatPct).trim()!==''?{bodyFatPct:number(d.bodyFatPct,5,55,'bodyFatPct'),bodyFatPctRecordedAt:localDate(clockNow(),timezone)}:{}) ,
   targetWeight:(d.goal==='maintain'||d.targetWeight==null||d.targetWeight==='')?null:number(d.targetWeight,35,250,'targetWeight'),
   bmiWarningOverride:d.bmiWarningOverride===true,
   goalPace:effectiveGoalPace,
@@ -585,7 +600,7 @@ export function generate(s,d,seed=crypto.randomUUID()){
  const startLocalDate=localDate(clockNow(),timezone);
  if(d.serviceTrack==='workouts_only'&&parqRedFlag!==false&&d.healthConfirmed!==true)throw apiError('HEALTH_CONFIRMATION_REQUIRED','Confirm health readiness clearance before creating or modifying a workout plan.',{status:400});
  if(profile.targetWeight&&(profile.goal==='gain'&&profile.targetWeight<=weight||profile.goal==='muscle_gain'&&profile.targetWeight<weight))throw apiError('INVALID_TARGET_WEIGHT','targetWeight for weight gain must be greater than current weight.',{status:400});
- const plan=d.serviceTrack==='workouts_only'?null:makeWeek(profile,prefs,library,startLocalDate,seed);
+ const plan=d.serviceTrack==='workouts_only'?null:makeWeek(profileWithRecentBodyFat(s,profile,startLocalDate),prefs,library,startLocalDate,seed);
  const journeyStartedOn=s.onboarding?.journeyStartedOn??(!s.profile?startLocalDate:null);
  const previousPlanEnergy=activePlan(s)?.targets?.energy??null;
  if(s.profile)s.history.push({at:isoNow(),kind:'profile',profile:s.profile,planId:s.active_plan_id,workoutPlanId:s.workoutPlan?.id});
@@ -880,6 +895,7 @@ function adjustCalories(s,a){
  });
  plan.calibrationMetadata=calMeta;
  s.lastCalibrationMetadata=calMeta;
+ migratePlanGroceryChecks(s,previous.id,plan.id,plan.created_at);
  s.plans.push(plan);s.active_plan_id=plan.id;s.lastCalorieChange=clockNow();s.nutritionAdjustment={energy,protein:plan.targets.protein,effectiveFrom:effective,reason:a.reason};
 }
 export function command(input,action,p){
@@ -900,7 +916,7 @@ export function command(input,action,p){
   next.days.sort((a,b)=>a.dayIndex-b.dayIndex);forkWorkout(s,next,{oldDayIndexByNew:reverse,carryCalendar:false});
   s.history.push({kind:'schedule_basis_confirmation',at:isoNow(),previousId:before.id,nextId:next.id,dayMap:structuredClone(map),previousOverrides:(s.scheduleOverrides||[]).filter(o=>o.planId===before.id)});
   s.onboarding||={serviceTrack:s.active_plan_id?'nutrition_and_workouts':'workouts_only',workoutPrefs:{}};s.onboarding.workoutPrefs||={};s.profile.weekdayConvention='js_sunday_0';s.profile.workoutDays=next.days.map(d=>d.dayIndex);s.onboarding.workoutPrefs.weekdayConvention='js_sunday_0';s.onboarding.workoutPrefs.selectedWorkoutDays=s.profile.workoutDays;s.onboarding.workoutPrefs.dayLocations=Object.fromEntries(next.days.map(d=>[d.dayIndex,d.location]));
-  const current=activePlan(s);if(current){const plan=structuredClone(current);plan.id='plan-'+crypto.randomUUID();plan.parent_id=current.id;plan.created_at=isoNow();plan.changeReason='Workout schedule weekdays confirmed';plan.profile=structuredClone(s.profile);for(const day of plan.days)if(day.date>=currDate)day.is_workout_day=s.profile.workoutDays.includes(new Date(day.date+'T12:00:00Z').getUTCDay());s.plans.push(plan);s.active_plan_id=plan.id;}
+  const current=activePlan(s);if(current){const plan=structuredClone(current);plan.id='plan-'+crypto.randomUUID();plan.parent_id=current.id;plan.created_at=isoNow();plan.changeReason='Workout schedule weekdays confirmed';plan.profile=structuredClone(s.profile);for(const day of plan.days)if(day.date>=currDate)day.is_workout_day=s.profile.workoutDays.includes(new Date(day.date+'T12:00:00Z').getUTCDay());migratePlanGroceryChecks(s,current.id,plan.id,plan.created_at);s.plans.push(plan);s.active_plan_id=plan.id;}
   discardPending(s);return s;
  }
  if(action==='confirm_health'){if(s.onboarding?.workoutPrefs?.parqRedFlag===true)throw apiError('PARQ_CLEARANCE_REQUIRED','An explicit PAR-Q red flag cannot be bypassed via confirm_health; obtain physician clearance or switch serviceTrack to nutrition_only.',{status:422});if(!needsHealthConfirmation(s))throw apiError('HEALTH_ALREADY_CONFIRMED','Health readiness has already been confirmed.',{status:400});if(p.healthy!==true||p.injuryFree!==true)throw apiError('HEALTH_CONFIRMATION_REQUIRED','Confirm health readiness clearance before creating or modifying a workout plan.',{status:400});s.onboarding.workoutPrefs.healthConfirmed=true;s.onboarding.workoutPrefs.healthConfirmedAt=isoNow();discardPending(s);return s;}
@@ -914,7 +930,7 @@ export function command(input,action,p){
   if(!earlyRenew&&current.days.at(-1).date>=currDate)throw apiError('PLAN_STILL_ACTIVE','Current weekly nutrition plan is still active; renewal is allowed after it ends or with earlyRenew: true.',{status:400});
   const start=currDate;
   if(s.profile?.birthDate)s.profile=effectiveProfileWithLiveAge(s.profile,currDate);
-  const next=makeWeek(s.profile,s.preferences,library,start,crypto.randomUUID(),s.nutritionAdjustment?.energy??null);
+  const next=makeWeek(profileWithRecentBodyFat(s,s.profile,start),s.preferences,library,start,crypto.randomUUID(),s.nutritionAdjustment?.energy??null);
   if(earlyRenew){
    const todayPlanDay=current.days.find(d=>d.date===currDate);
    if(todayPlanDay)next.days[0]=structuredClone(todayPlanDay);
@@ -1279,7 +1295,7 @@ export function command(input,action,p){
   if(p.op==='adjust_window'){
    if(isMaternal)throw apiError('MEDICAL_DIET_CONFLICT','Intermittent fasting windows are disabled during pregnancy or breastfeeding.',{status:400});
    if(highRisk&&p.medicalClearanceAcknowledged!==true)throw apiError('RAMADAN_MEDICAL_CLEARANCE_REQUIRED','Confirm medical clearance before adjusting fasting windows with declared diabetes or kidney sensitivity.',{status:400});
-   const h=integer(p.ifStartHour??12,6,16,'ifStartHour');
+   const h=integer(p.ifStartHour??12,0,23,'ifStartHour');
    const pr=effectivePreset==='ramadan'?'16_8':effectivePreset;
    const wh=windowHoursFor(pr);
    fs.preset=pr;fs.windowHours=wh;fs.mode=`if_${pr}`;

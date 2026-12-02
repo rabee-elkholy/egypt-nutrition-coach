@@ -1464,6 +1464,59 @@
         "swapNamesEn"
       ],
       "message": "Two consecutive days landed below your protein target; consider regional budget-matched protein swaps matched to your profile."
+    },
+    "PLAN_KATCH_MCARDLE_BMR": {
+      "domain": "nutrition",
+      "severity": "normal",
+      "params": [
+        "leanBodyMassKg",
+        "bodyFatPct"
+      ],
+      "message": "Applied Katch-McArdle lean-mass BMR from your recent verified body-fat measurement."
+    },
+    "PLAN_ANEMIA_IRON_BIOAVAILABILITY": {
+      "domain": "clinical",
+      "severity": "normal",
+      "params": [],
+      "message": "Anemia support active: pair iron-rich meals with vitamin C sources and separate black/mint tea or coffee by at least 2 hours from iron-rich meals."
+    },
+    "PLAN_FATTY_LIVER_SUPPORT": {
+      "domain": "clinical",
+      "severity": "normal",
+      "params": [],
+      "message": "Fatty liver (MASLD) support active: free fructose sweets are restricted, saturated fat is moderated, and gradual sustainable fat loss is prioritized."
+    },
+    "PLAN_VITAMIN_D_SYNERGY": {
+      "domain": "nutrition",
+      "severity": "normal",
+      "params": [],
+      "message": "Vitamin D support active: pair vitamin-D-rich foods with healthy fats alongside clinician-guided supplementation."
+    },
+    "CKD_POTASSIUM_ELEVATED": {
+      "domain": "clinical",
+      "severity": "attention",
+      "params": [
+        "potassiumMg",
+        "limitMg"
+      ],
+      "message": "Estimated daily potassium exceeds the renal reference guideline; adjust high-potassium items per clinician guidance."
+    },
+    "CKD_PHOSPHORUS_ELEVATED": {
+      "domain": "clinical",
+      "severity": "attention",
+      "params": [
+        "phosphorusMg",
+        "limitMg"
+      ],
+      "message": "Estimated daily phosphorus exceeds the renal reference guideline; favor plant-based proteins and review with your clinician."
+    },
+    "LOW_IRON_FOR_ANEMIA": {
+      "domain": "clinical",
+      "severity": "attention",
+      "params": [
+        "ironMg"
+      ],
+      "message": "Estimated daily iron is modest for anemia support; pair iron-rich foods with vitamin C and separate tea/coffee by 2 hours."
     }
   }
 }

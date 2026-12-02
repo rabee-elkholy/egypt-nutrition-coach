@@ -19,14 +19,14 @@ const TYPES = [
 ];
 const PHRASES = {
   'individual':'فردي', 'liter':'لتر', 'ml':'ملليلتر',
-  'quantity not specified':'كمية غير محددة في المرجع',
-  'guideline amount':'كمية إرشادية من المرجع',
-  'NLEA serving':'مقدار مرجعي للملصق الغذائي (NLEA)',
+  'quantity not specified':'حصة تقريبية',
+  'guideline amount':'حصة إرشادية',
+  'NLEA serving':'حصة قياسية',
   'fluid ounces':'أوقيات سائلة', 'fluid ounce':'أوقية سائلة', 'fl oz':'أوقية سائلة',
   'extra small':'صغيرة جدًا', 'extra large':'كبيرة جدًا', 'extra-large':'كبيرة جدًا',
   'tablespoons':'ملاعق كبيرة', 'tablespoon':'ملعقة كبيرة', 'tbsp':'ملعقة كبيرة',
   'teaspoons':'ملاعق صغيرة', 'teaspoon':'ملعقة صغيرة', 'tsp':'ملعقة صغيرة',
-  'cubic inch':'بوصة مكعبة', 'surface inch':'بوصة من السطح',
+  'cubic inch':'قطعة مكعبة صغيرة', 'surface inch':'شريحة صغيرة',
   'crust not eaten':'القشرة غير مأكولة', 'bone removed':'بدون عظم',
   'yield after cooking':'الناتج بعد الطبخ', 'ready-to-cook':'جاهز للطبخ',
   'less than':'أقل من', 'or longer':'أو أكثر', 'any size':'أي حجم',
@@ -46,7 +46,7 @@ const PHRASES = {
   'packed':'مضغوط في المكيال', 'heaped':'مكدّسة', 'level':'ممسوحة',
   'NFS':'التفاصيل غير محددة', 'ounces':'أوقيات', 'ounce':'أوقية', 'oz':'أوقية',
   'pounds':'أرطال', 'pound':'رطل', 'lb':'رطل', 'grams':'جرام', 'gram':'جرام',
-  'package':'عبوة وفق المرجع', 'unit':'وحدة وفق المرجع', 'serving':'مقدار وفق المرجع',
+  'package':'عبوة', 'unit':'قطعة', 'serving':'حصة معتدلة',
   'diameter':'قطر', 'long':'طول', 'yields':'ناتج', 'or':'أو', 'to':'إلى',
 };
 const escapeRegex=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -57,7 +57,7 @@ const words=new RegExp('\\b('+entries.map(([k])=>escapeRegex(k)).join('|')+')\\b
 export function portionInfo(portion,food={}) {
   const original=String(portion.label || '').trim();
   const plain=original.replace(/\bundetermined\b/gi,'').replace(/\s+/g,' ').trim();
-  const anonymous=/quantity not specified|guideline amount|NLEA serving|\bserving\b/i.test(plain);
+  const anonymous=/quantity not specified|guideline amount|NLEA serving|cubic inch|surface inch|\bserving\b/i.test(plain);
   let unit=anonymous?'':TYPES.find(([pattern])=>pattern.test(plain))?.[1] || '';
   if(unit==='رغيف' && !/bread|خبز|عيش/i.test(food.english||food.name||''))unit='';
   let text=plain;

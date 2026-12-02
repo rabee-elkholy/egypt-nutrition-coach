@@ -5,7 +5,7 @@
  * Packages CuraFit's complete bilingual food catalog (curated Egyptian + reference foods),
  * 100%-video-backed MoveKit exercise catalog (588 exercises), and 14-region
  * 2D anatomy metadata into a compact gzipped SQLite FTS5 database
- * (`catalog-v3.sqlite.gz`) for Cloudflare R2 public CDN distribution.
+ * (`catalog-v4.sqlite.gz`) for Cloudflare R2 public CDN distribution.
  *
  * Uses Node 24's built-in `node:sqlite` (`DatabaseSync`) with zero native dependencies.
  */
@@ -21,12 +21,21 @@ const DEFAULT_OUT_DIR = fs.existsSync('E:\\Workouts videos')
   ? 'E:\\Workouts videos\\r2-optimized-catalog\\bundles'
   : path.join(DIST_ROOT, 'build-artifacts', 'bundles');
 const OUTPUT_DIR = process.env.CATALOG_BUNDLE_OUT_DIR || DEFAULT_OUT_DIR;
-const BUNDLE_FILENAME = 'catalog-v3.sqlite.gz';
+const BUNDLE_FILENAME = 'catalog-v4.sqlite.gz';
 
 import { enrichExercise, enrichMuscleCatalog } from '../server/workouts-insights.mjs';
 import { catalog, primaryRegions, muscleRegions } from '../server/workouts.mjs';
 import { EGYPTIAN_SYNONYMS } from '../server/food-catalog.mjs';
 import { normalize as normalizeAr } from '../core.mjs';
+import {
+  buildCuratedPortions,
+  buildArchetypePortions,
+  resolveCuratedClinicalValues,
+  resolveYieldMetadata,
+  resolveStructuredAllergens,
+  classifyFoodArchetype,
+  getCuratedMenaDishes
+} from '../nutrition-portion-archetypes.mjs';
 
 function loadJson(relPath) {
   return JSON.parse(fs.readFileSync(path.join(DIST_ROOT, relPath), 'utf8'));
@@ -131,7 +140,7 @@ function resolveIndexCategoriesText(f, planIng) {
 
 function main() {
   fs.mkdirSync(OUTPUT_DIR, { recursive: true });
-  const rawDbPath = path.join(OUTPUT_DIR, 'catalog-v3.sqlite');
+  const rawDbPath = path.join(OUTPUT_DIR, 'catalog-v4.sqlite');
   const gzPath = path.join(OUTPUT_DIR, BUNDLE_FILENAME);
   if (fs.existsSync(rawDbPath)) fs.unlinkSync(rawDbPath);
 
@@ -235,6 +244,19 @@ function main() {
       carbs REAL NOT NULL,
       fat REAL NOT NULL,
       fiber REAL,
+      sodium_mg REAL,
+      potassium_mg REAL,
+      phosphorus_mg REAL,
+      saturated_g REAL,
+      sugars_g REAL,
+      iron_mg REAL,
+      state TEXT NOT NULL DEFAULT 'ready_to_eat',
+      archetype TEXT NOT NULL DEFAULT 'general_food',
+      cooked_yield_ratio REAL NOT NULL DEFAULT 1.0,
+      raw_to_cooked_available INTEGER NOT NULL DEFAULT 0,
+      default_portion_id TEXT,
+      portions_json TEXT NOT NULL DEFAULT '[]',
+      allergens_json TEXT NOT NULL DEFAULT '[]',
       is_recipe INTEGER NOT NULL,
       source TEXT NOT NULL
     );
@@ -273,8 +295,12 @@ function main() {
   const insertFood = db.prepare(`
     INSERT INTO foods (
       id, name_en, name_ar, aliases, category, categories_text, regions_json, serving_unit, serving_grams,
-      kcal, protein, carbs, fat, fiber, is_recipe, source
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      kcal, protein, carbs, fat, fiber,
+      sodium_mg, potassium_mg, phosphorus_mg, saturated_g, sugars_g, iron_mg,
+      state, archetype, cooked_yield_ratio, raw_to_cooked_available,
+      default_portion_id, portions_json, allergens_json,
+      is_recipe, source
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
   db.exec('BEGIN');
@@ -339,24 +365,31 @@ function main() {
   let insertedFoodCount = 0;
   let curatedFoodCount = 0;
 
-  // 1. Insert curated Egyptian building blocks & iconic dishes FIRST so rowid 1..267 lead browse & search.
+  // 1. Insert curated Egyptian building blocks & iconic dishes FIRST, followed by T1/T2 Levantine & Gulf clinical dishes.
   const curatedEntries = [
     ...(egyptianCurated.buildingBlocks || []),
-    ...(egyptianCurated.iconicDishes || [])
+    ...(egyptianCurated.iconicDishes || []),
+    ...getCuratedMenaDishes()
   ];
   for (const item of curatedEntries) {
     const foodId = String(item.id || '').trim();
     const displayAr = String(item.name_ar || foodId).trim();
     const displayEn = String(item.name_en || displayAr).trim();
     if (!foodId || !displayAr) continue;
-    const v = item.values || {};
-    const kcal = Number(v.energy ?? 0);
-    const protein = Number(v.protein ?? 0);
-    const carbs = Number(v.carbs ?? 0);
-    const fat = Number(v.fat ?? 0);
-    const fiber = v.fiber != null ? Number(v.fiber) : null;
-    const aliasesText = resolveFoodAliases(displayAr, displayEn, item.aliases, synonymLookup);
+    const isMenaDeep = Boolean(item.sourceTitle);
+    const cv = isMenaDeep ? (item.values || {}) : resolveCuratedClinicalValues(item);
+    const kcal = Number(cv.energy ?? 0);
+    const protein = Number(cv.protein ?? 0);
+    const carbs = Number(cv.carbs ?? 0);
+    const fat = Number(cv.fat ?? 0);
+    const fiber = cv.fiber != null ? Number(cv.fiber) : null;
+    const portions = buildCuratedPortions(item, isMenaDeep ? (item.regions?.[0] || 'gulf') : 'egypt');
+    const defP = portions.find(p => p.isDefault) || portions[0] || null;
+    const yieldMeta = resolveYieldMetadata(item);
+    const allergens = Array.isArray(item.allergens) ? item.allergens : resolveStructuredAllergens(item);
     const categoriesText = resolveCuratedCategoriesText(item);
+    const archetype = classifyFoodArchetype({ ...item, categories: categoriesText.split(' ') });
+    const aliasesText = resolveFoodAliases(displayAr, displayEn, item.aliases, synonymLookup);
     insertFood.run(
       foodId,
       displayEn,
@@ -364,16 +397,29 @@ function main() {
       aliasesText,
       String(item.category || 'general'),
       categoriesText,
-      JSON.stringify(['egypt']),
-      resolveServingUnitKey(item.default_portion, Boolean(item.beverage)),
-      Number(item.default_portion?.grams || 100),
+      JSON.stringify(Array.isArray(item.regions) && item.regions.length ? item.regions : ['egypt']),
+      defP?.unitKey || resolveServingUnitKey(item.default_portion, Boolean(item.beverage)),
+      Number(defP?.grams || item.default_portion?.grams || 100),
       Number.isFinite(kcal) ? kcal : 0,
       Number.isFinite(protein) ? protein : 0,
       Number.isFinite(carbs) ? carbs : 0,
       Number.isFinite(fat) ? fat : 0,
       fiber != null && Number.isFinite(fiber) ? fiber : null,
-      0,
-      'curafit-egypt-v2'
+      cv.sodium != null ? Number(cv.sodium) : null,
+      cv.potassium != null ? Number(cv.potassium) : null,
+      cv.phosphorus != null ? Number(cv.phosphorus) : null,
+      cv.saturated != null ? Number(cv.saturated) : null,
+      cv.sugars != null ? Number(cv.sugars) : null,
+      cv.iron != null ? Number(cv.iron) : null,
+      yieldMeta.state,
+      archetype,
+      yieldMeta.cookedYieldRatio,
+      yieldMeta.rawToCookedAvailable ? 1 : 0,
+      defP?.id || null,
+      JSON.stringify(portions),
+      JSON.stringify(allergens),
+      item.role === 'one_pot_dish' ? 1 : 0,
+      isMenaDeep ? 'curafit-mena-v4' : 'curafit-egypt-v2'
     );
     seenNormNames.add(normalizeAr(displayAr));
     insertedFoodCount++;
@@ -401,6 +447,31 @@ function main() {
     const planIng = planningByFoodId.get(foodId) || null;
     const aliasesText = resolveFoodAliases(displayAr, displayEn, f.aliases, synonymLookup);
     const categoriesText = resolveIndexCategoriesText(f, planIng);
+    const seed = {
+      id: foodId,
+      key: planIng?.key || foodId,
+      planningKey: planIng?.key || null,
+      name_en: displayEn,
+      categories: categoriesText.split(' '),
+      beverage: Boolean(f.beverage),
+      kind: f.kind,
+      state: f.state
+    };
+    const portions = buildArchetypePortions(seed, 'egypt');
+    const defP = portions.find(p => p.isDefault) || portions[0] || null;
+    const yieldMeta = resolveYieldMetadata(seed);
+    const allergens = resolveStructuredAllergens(seed);
+    const archetype = classifyFoodArchetype(seed);
+    const pValues = planIng?.values || {};
+    const pEv = planIng?.nutrient_evidence || {};
+    const fiberVal = pValues.fiber ?? nutrients.fiber ?? null;
+    const sodiumVal = pValues.sodium ?? nutrients.sodium ?? null;
+    const satVal = pValues.saturated ?? nutrients.saturated ?? null;
+    const sugarsVal = pValues.sugars ?? nutrients.sugars ?? null;
+    const potVal = pEv['fdc:1092']?.value ?? null;
+    const phosVal = pEv['fdc:1091']?.value ?? null;
+    const ironVal = pEv['fdc:1089']?.value ?? null;
+
     insertFood.run(
       foodId,
       displayEn,
@@ -409,13 +480,26 @@ function main() {
       resolvePrimaryLegacyCategory(f),
       categoriesText,
       JSON.stringify(Array.isArray(f.regions) ? f.regions : []),
-      f.beverage ? 'ml' : 'g',
-      100,
+      defP?.unitKey || (f.beverage ? 'cup' : 'serving'),
+      Number(defP?.grams || 100),
       Number.isFinite(kcal) ? kcal : 0,
       Number.isFinite(protein) ? protein : 0,
       Number.isFinite(carbs) ? carbs : 0,
       Number.isFinite(fat) ? fat : 0,
-      nutrients.fiber != null && Number.isFinite(Number(nutrients.fiber)) ? Number(nutrients.fiber) : null,
+      fiberVal != null && Number.isFinite(Number(fiberVal)) ? Number(fiberVal) : null,
+      sodiumVal != null && Number.isFinite(Number(sodiumVal)) ? Number(sodiumVal) : null,
+      potVal != null && Number.isFinite(Number(potVal)) ? Number(potVal) : null,
+      phosVal != null && Number.isFinite(Number(phosVal)) ? Number(phosVal) : null,
+      satVal != null && Number.isFinite(Number(satVal)) ? Number(satVal) : null,
+      sugarsVal != null && Number.isFinite(Number(sugarsVal)) ? Number(sugarsVal) : null,
+      ironVal != null && Number.isFinite(Number(ironVal)) ? Number(ironVal) : null,
+      yieldMeta.state,
+      archetype,
+      yieldMeta.cookedYieldRatio,
+      yieldMeta.rawToCookedAvailable ? 1 : 0,
+      defP?.id || null,
+      JSON.stringify(portions),
+      JSON.stringify(allergens),
       f.source === 'editorial-estimates' ? 1 : 0,
       String(f.source || 'reference')
     );
@@ -430,9 +514,9 @@ function main() {
   `);
 
   const metaEntries = {
-    schemaVersion: '2',
+    schemaVersion: '3',
     catalogVersion: catalog.manifest.version,
-    foodCatalogVersion: `${String(foodsMeta.version || '0.6.0-data.5')}+egypt-v3`,
+    foodCatalogVersion: `${String(foodsMeta.version || '0.6.0-data.5')}+mena-v4`,
     exerciseCount: String(catalog.exercises.length),
     foodCount: String(insertedFoodCount),
     curatedEgyptianFoodCount: String(curatedFoodCount),
@@ -486,7 +570,7 @@ function main() {
       topFiveFoods: topFive
     },
     catalogVersion: catalog.manifest.version,
-    foodCatalogVersion: `${String(foodsMeta.version || '0.6.0-data.5')}+egypt-v3`
+    foodCatalogVersion: `${String(foodsMeta.version || '0.6.0-data.5')}+mena-v4`
   };
   fs.writeFileSync(path.join(OUTPUT_DIR, 'catalog-bundle-manifest.json'), JSON.stringify(manifest, null, 2));
   console.log(JSON.stringify(manifest, null, 2));

@@ -14,10 +14,10 @@ info:
   contact:
     name: CuraFit Platform Engineering
 servers:
-  - url: https://curafit-api-dev.egypt-nutrition-coach.workers.dev
-    description: Cloudflare Cloud Dev Environment (dev branch, full production clone DB)
-  - url: https://curafit-api.egypt-nutrition-coach.workers.dev
-    description: Cloudflare Production Environment (main branch)
+  - url: https://curafit-api-dev.bright-ideas.workers.dev
+    description: Cloudflare Cloud Dev Environment (dev branch, curafit-db-dev)
+  - url: https://curafit-api.bright-ideas.workers.dev
+    description: Cloudflare Production Environment (main branch, curafit-db-prod)
   - url: http://127.0.0.1:8787
     description: Local Miniflare / Wrangler Development Server
 security:
@@ -1920,6 +1920,29 @@ paths:
                 $ref: "#/components/schemas/SuccessEnvelope"
         "409":
           $ref: "#/components/responses/ConflictError"
+  /v1/subscriptions/dev-sandbox:
+    post:
+      operationId: setDevSandboxEntitlement
+      summary: Cloud Dev only — switch test account entitlement between free, trial, and pro (404 in Production)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [tier]
+              properties:
+                tier: { type: string, enum: [free, trial, pro] }
+                resetQuotas: { type: boolean }
+      responses:
+        "200":
+          description: Updated sandbox entitlements snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope"
+        "404":
+          description: Disabled outside Cloud Dev sandbox
   /v1/webhooks/apple:
     post:
       operationId: webhookAppleStore

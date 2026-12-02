@@ -40,28 +40,34 @@ async function hasNativeAuthTables(db){
  return result?.total===2;
 }
 
-export async function loadAccount(db,user){
+export async function loadAccount(db,user,{windowDays=null}={}){
  const coachingReady=await hasCoachingTables(db);
  const extendedReady=await hasExtendedTables(db);
  const wellnessReady=await hasWellnessTables(db);
+ const v2Ready=await hasRelationalV2Tables(db);
  const row=await db.prepare('SELECT revision,body FROM coaching_accounts WHERE user_id=?').bind(user).first();
  let parsed=row?JSON.parse(row.body):empty();
  // The transactional revision column is authoritative for legacy/restored bodies.
  if(Number.isSafeInteger(row?.revision))parsed.revision=row.revision;
- // Hydrate normalized tables if present and if aggregate trimmed old historical logs
+ // Hydrate normalized tables if present and if aggregate uses normalized storage
  if(row&&await hasNormalizedTables(db)){
   try{
    if(parsed._normalizedStorage){
+    const tz=parsed?.profile?.timezone||'Africa/Cairo';
+    const windowCutoff=(Number.isInteger(windowDays)&&windowDays>0)?dateOffset(localDate(clockNow(),tz),-windowDays):null;
+    const dated=(sql,extraSql='')=>windowCutoff
+     ?db.prepare(`${sql} AND date>=? ${extraSql}`).bind(user,windowCutoff)
+     :db.prepare(`${sql} ${extraSql}`).bind(user);
     // Re-read the aggregate and all normalized history in one D1 transaction.
     // Separate reads could attach newer logs to an older account revision.
     const batchStmts=[
      db.prepare('SELECT revision,body FROM coaching_accounts WHERE user_id=?').bind(user),
-     db.prepare('SELECT body FROM coaching_food_entries WHERE user_id=? AND deleted=0 ORDER BY date, entry_id').bind(user),
-     db.prepare('SELECT body FROM coaching_water_logs WHERE user_id=? ORDER BY date').bind(user),
-     db.prepare('SELECT body FROM coaching_weight_logs WHERE user_id=? ORDER BY date').bind(user),
-     db.prepare('SELECT body FROM coaching_workout_logs WHERE user_id=? AND deleted=0 ORDER BY date, log_id').bind(user),
-     db.prepare('SELECT body FROM coaching_sessions WHERE user_id=? ORDER BY date, session_id').bind(user),
-     db.prepare('SELECT body FROM coaching_checkins WHERE user_id=? ORDER BY date').bind(user)
+     dated('SELECT body FROM coaching_food_entries WHERE user_id=? AND deleted=0','ORDER BY date, entry_id'),
+     dated('SELECT body FROM coaching_water_logs WHERE user_id=?','ORDER BY date'),
+     dated('SELECT body FROM coaching_weight_logs WHERE user_id=?','ORDER BY date'),
+     dated('SELECT body FROM coaching_workout_logs WHERE user_id=? AND deleted=0','ORDER BY date, log_id'),
+     dated('SELECT body FROM coaching_sessions WHERE user_id=?','ORDER BY date, session_id'),
+     dated('SELECT body FROM coaching_checkins WHERE user_id=?','ORDER BY date')
     ];
     const coachingStart=batchStmts.length;
     if(coachingReady){
@@ -73,7 +79,7 @@ export async function loadAccount(db,user){
     const extStart=batchStmts.length;
     if(extendedReady){
      batchStmts.push(
-      db.prepare('SELECT body FROM coaching_activity_logs WHERE user_id=? ORDER BY date, log_id').bind(user),
+      dated('SELECT body FROM coaching_activity_logs WHERE user_id=?','ORDER BY date, log_id'),
       db.prepare('SELECT body FROM coaching_body_measurements WHERE user_id=? ORDER BY date').bind(user),
       db.prepare('SELECT body FROM coaching_food_favorites WHERE user_id=? ORDER BY created_at DESC').bind(user),
       db.prepare('SELECT date FROM coaching_streak_freezes WHERE user_id=? ORDER BY date').bind(user),
@@ -84,8 +90,16 @@ export async function loadAccount(db,user){
     if(wellnessReady){
      batchStmts.push(
       db.prepare('SELECT payload_json FROM coaching_custom_recipes WHERE user_id=? ORDER BY updated_at DESC').bind(user),
-      db.prepare('SELECT body FROM coaching_cardio_logs WHERE user_id=? ORDER BY date, id').bind(user),
-      db.prepare('SELECT body FROM coaching_cycle_logs WHERE user_id=? ORDER BY date').bind(user)
+      dated('SELECT body FROM coaching_cardio_logs WHERE user_id=?','ORDER BY date, id'),
+      dated('SELECT body FROM coaching_cycle_logs WHERE user_id=?','ORDER BY date')
+     );
+    }
+    const v2Start=batchStmts.length;
+    if(v2Ready){
+     batchStmts.push(
+      dated('SELECT body FROM coaching_food_days WHERE user_id=?','ORDER BY date'),
+      dated('SELECT body FROM coaching_flex_events WHERE user_id=?','ORDER BY date'),
+      dated('SELECT body FROM coaching_open_workout_sessions WHERE user_id=?','ORDER BY date, session_id')
      );
     }
     const results=await db.batch(batchStmts);
@@ -100,86 +114,134 @@ export async function loadAccount(db,user){
     const recipesRows=wellnessReady?results[wellnessStart]:null;
     const cardioRows=wellnessReady?results[wellnessStart+1]:null;
     const cycleRows=wellnessReady?results[wellnessStart+2]:null;
+    const foodDayRows=v2Ready?results[v2Start]:null;
+    const flexRows=v2Ready?results[v2Start+1]:null;
+    const openSessRows=v2Ready?results[v2Start+2]:null;
 
     const snapshotRow=account.results[0];
     if(!snapshotRow)return empty();
     parsed=JSON.parse(snapshotRow.body);
     if(Number.isSafeInteger(snapshotRow.revision))parsed.revision=snapshotRow.revision;
+    const isSlimV2=Number(parsed._normalizedStorageVersion||0)>=2;
     if(parsed._coachingStorage){
      if(!coachingReady)throw Error('Coaching storage migration is missing');
      parsed.coachingCases=(cases?.results||[]).map(r=>JSON.parse(r.body));
      parsed.coachingFeedback=(feedback?.results||[]).map(r=>JSON.parse(r.body));
     }
-    if(fe?.results?.length){
-     const map=new Map((parsed.foodEntries||[]).map(x=>[x.id,x]));
-     for(const r of fe.results){const item=JSON.parse(r.body);map.set(item.id,item);}
-     parsed.foodEntries=[...map.values()];
-    }
-    if(wl?.results?.length){
-     const map=new Map((parsed.waterLogs||[]).map(x=>[x.date,x]));
-     for(const r of wl.results){const item=JSON.parse(r.body);map.set(item.date,item);}
-     parsed.waterLogs=[...map.values()];
-    }
-    if(wgl?.results?.length){
-     const map=new Map((parsed.weights||[]).map(x=>[x.date,x]));
-     for(const r of wgl.results){const item=JSON.parse(r.body);map.set(item.date,item);}
-     parsed.weights=[...map.values()];
-    }
-    if(wkl?.results?.length){
-     const map=new Map((parsed.workoutLogs||[]).map(x=>[x.id,x]));
-     for(const r of wkl.results){const item=JSON.parse(r.body);map.set(item.id,item);}
-     parsed.workoutLogs=[...map.values()];
-    }
-    if(ss?.results?.length){
-     const map=new Map((parsed.sessions||[]).map(x=>[x.id,x]));
-     for(const r of ss.results){const item=JSON.parse(r.body);map.set(item.id,item);}
-     parsed.sessions=[...map.values()];
-    }
-    if(ck?.results?.length){
-     const map=new Map((parsed.checkins||[]).map(x=>[x.date,x]));
-     for(const r of ck.results){const item=JSON.parse(r.body);map.set(item.date,item);}
-     parsed.checkins=[...map.values()];
-    }
-    if(actLogs?.results?.length){
-     const map=new Map((parsed.activityLogs||[]).map(x=>[x.id,x]));
-     for(const r of actLogs.results){const item=JSON.parse(r.body);map.set(item.id,item);}
-     parsed.activityLogs=[...map.values()];
-    }
-    if(bodyMeas?.results?.length){
-     const map=new Map((parsed.bodyMeasurements||[]).map(x=>[x.date,x]));
-     for(const r of bodyMeas.results){const item=JSON.parse(r.body);map.set(item.date,item);}
-     parsed.bodyMeasurements=[...map.values()];
-    }
-    if(favs?.results?.length&&!(parsed.foodFavorites||[]).length){
-     parsed.foodFavorites=favs.results.map(r=>JSON.parse(r.body));
-    }
-    if(freezes?.results?.length){
-     parsed.streakFreezes=[...new Set([...(parsed.streakFreezes||[]),...freezes.results.map(r=>r.date)])].sort();
-    }
-    if(groceryRows?.results?.length){
-     parsed.groceryChecks||={};
-     for(const r of groceryRows.results){
-      const key=`${r.plan_id}:${r.ingredient_key}`;
-      const existing=parsed.groceryChecks[key];
-      if(!existing||!existing.updatedAt||String(r.updated_at||'')>=String(existing.updatedAt||'')){
-       parsed.groceryChecks[key]={planId:r.plan_id,ingredientKey:r.ingredient_key,checked:Boolean(r.checked),updatedAt:r.updated_at};
+    if(isSlimV2){
+     parsed.foodEntries=(fe?.results||[]).map(r=>JSON.parse(r.body));
+     parsed.waterLogs=(wl?.results||[]).map(r=>JSON.parse(r.body));
+     parsed.weights=(wgl?.results||[]).map(r=>JSON.parse(r.body));
+     parsed.workoutLogs=(wkl?.results||[]).map(r=>JSON.parse(r.body));
+     parsed.sessions=(ss?.results||[]).map(r=>JSON.parse(r.body));
+     parsed.checkins=(ck?.results||[]).map(r=>JSON.parse(r.body));
+     if(extendedReady){
+      parsed.activityLogs=(actLogs?.results||[]).map(r=>JSON.parse(r.body));
+      parsed.bodyMeasurements=(bodyMeas?.results||[]).map(r=>JSON.parse(r.body));
+      parsed.foodFavorites=(favs?.results||[]).map(r=>JSON.parse(r.body));
+      parsed.streakFreezes=(freezes?.results||[]).map(r=>r.date);
+      parsed.groceryChecks={};
+      for(const r of groceryRows?.results||[]){
+       parsed.groceryChecks[`${r.plan_id}:${r.ingredient_key}`]={planId:r.plan_id,ingredientKey:r.ingredient_key,checked:Boolean(r.checked),updatedAt:r.updated_at};
       }
      }
-    }
-    if(recipesRows?.results?.length){
-     const map=new Map((parsed.customRecipes||[]).map(x=>[x.id,x]));
-     for(const r of recipesRows.results){const item=JSON.parse(r.payload_json);map.set(item.id,item);}
-     parsed.customRecipes=[...map.values()];
-    }
-    if(cardioRows?.results?.length){
-     const map=new Map((parsed.cardioLogs||[]).map(x=>[x.id,x]));
-     for(const r of cardioRows.results){const item=JSON.parse(r.body);map.set(item.id,item);}
-     parsed.cardioLogs=[...map.values()];
-    }
-    if(cycleRows?.results?.length){
-     const map=new Map((parsed.cycleLogs||[]).map(x=>[x.date,x]));
-     for(const r of cycleRows.results){const item=JSON.parse(r.body);map.set(item.date,item);}
-     parsed.cycleLogs=[...map.values()];
+     if(wellnessReady){
+      parsed.customRecipes=(recipesRows?.results||[]).map(r=>JSON.parse(r.payload_json));
+      parsed.cardioLogs=(cardioRows?.results||[]).map(r=>JSON.parse(r.body));
+      parsed.cycleLogs=(cycleRows?.results||[]).map(r=>JSON.parse(r.body));
+     }
+     if(v2Ready){
+      parsed.foodLogs=(foodDayRows?.results||[]).map(r=>JSON.parse(r.body));
+      parsed.flexEvents=(flexRows?.results||[]).map(r=>JSON.parse(r.body));
+      parsed.openWorkoutSessions=(openSessRows?.results||[]).map(r=>JSON.parse(r.body));
+     }
+    }else{
+     if(fe?.results?.length){
+      const map=new Map((parsed.foodEntries||[]).map(x=>[x.id,x]));
+      for(const r of fe.results){const item=JSON.parse(r.body);map.set(item.id,item);}
+      parsed.foodEntries=[...map.values()];
+     }
+     if(wl?.results?.length){
+      const map=new Map((parsed.waterLogs||[]).map(x=>[x.date,x]));
+      for(const r of wl.results){const item=JSON.parse(r.body);map.set(item.date,item);}
+      parsed.waterLogs=[...map.values()];
+     }
+     if(wgl?.results?.length){
+      const map=new Map((parsed.weights||[]).map(x=>[x.date,x]));
+      for(const r of wgl.results){const item=JSON.parse(r.body);map.set(item.date,item);}
+      parsed.weights=[...map.values()];
+     }
+     if(wkl?.results?.length){
+      const map=new Map((parsed.workoutLogs||[]).map(x=>[x.id,x]));
+      for(const r of wkl.results){const item=JSON.parse(r.body);map.set(item.id,item);}
+      parsed.workoutLogs=[...map.values()];
+     }
+     if(ss?.results?.length){
+      const map=new Map((parsed.sessions||[]).map(x=>[x.id,x]));
+      for(const r of ss.results){const item=JSON.parse(r.body);map.set(item.id,item);}
+      parsed.sessions=[...map.values()];
+     }
+     if(ck?.results?.length){
+      const map=new Map((parsed.checkins||[]).map(x=>[x.date,x]));
+      for(const r of ck.results){const item=JSON.parse(r.body);map.set(item.date,item);}
+      parsed.checkins=[...map.values()];
+     }
+     if(actLogs?.results?.length){
+      const map=new Map((parsed.activityLogs||[]).map(x=>[x.id,x]));
+      for(const r of actLogs.results){const item=JSON.parse(r.body);map.set(item.id,item);}
+      parsed.activityLogs=[...map.values()];
+     }
+     if(bodyMeas?.results?.length){
+      const map=new Map((parsed.bodyMeasurements||[]).map(x=>[x.date,x]));
+      for(const r of bodyMeas.results){const item=JSON.parse(r.body);map.set(item.date,item);}
+      parsed.bodyMeasurements=[...map.values()];
+     }
+     if(favs?.results?.length&&!(parsed.foodFavorites||[]).length){
+      parsed.foodFavorites=favs.results.map(r=>JSON.parse(r.body));
+     }
+     if(freezes?.results?.length){
+      parsed.streakFreezes=[...new Set([...(parsed.streakFreezes||[]),...freezes.results.map(r=>r.date)])].sort();
+     }
+     if(groceryRows?.results?.length){
+      parsed.groceryChecks||={};
+      for(const r of groceryRows.results){
+       const key=`${r.plan_id}:${r.ingredient_key}`;
+       const existing=parsed.groceryChecks[key];
+       if(!existing||!existing.updatedAt||String(r.updated_at||'')>=String(existing.updatedAt||'')){
+        parsed.groceryChecks[key]={planId:r.plan_id,ingredientKey:r.ingredient_key,checked:Boolean(r.checked),updatedAt:r.updated_at};
+       }
+      }
+     }
+     if(recipesRows?.results?.length){
+      const map=new Map((parsed.customRecipes||[]).map(x=>[x.id,x]));
+      for(const r of recipesRows.results){const item=JSON.parse(r.payload_json);map.set(item.id,item);}
+      parsed.customRecipes=[...map.values()];
+     }
+     if(cardioRows?.results?.length){
+      const map=new Map((parsed.cardioLogs||[]).map(x=>[x.id,x]));
+      for(const r of cardioRows.results){const item=JSON.parse(r.body);map.set(item.id,item);}
+      parsed.cardioLogs=[...map.values()];
+     }
+     if(cycleRows?.results?.length){
+      const map=new Map((parsed.cycleLogs||[]).map(x=>[x.date,x]));
+      for(const r of cycleRows.results){const item=JSON.parse(r.body);map.set(item.date,item);}
+      parsed.cycleLogs=[...map.values()];
+     }
+     if(foodDayRows?.results?.length){
+      const map=new Map((parsed.foodLogs||[]).map(x=>[x.date,x]));
+      for(const r of foodDayRows.results){const item=JSON.parse(r.body);map.set(item.date,item);}
+      parsed.foodLogs=[...map.values()];
+     }
+     if(flexRows?.results?.length){
+      const map=new Map((parsed.flexEvents||[]).map(x=>[x.date,x]));
+      for(const r of flexRows.results){const item=JSON.parse(r.body);map.set(item.date,item);}
+      parsed.flexEvents=[...map.values()];
+     }
+     if(openSessRows?.results?.length){
+      const map=new Map((parsed.openWorkoutSessions||[]).map(x=>[x.id,x]));
+      for(const r of openSessRows.results){const item=JSON.parse(r.body);map.set(item.id,item);}
+      parsed.openWorkoutSessions=[...map.values()];
+     }
     }
    }
   }catch(error){throw apiError('ACCOUNT_SNAPSHOT_READ_FAILED','Unable to load account records; no changes were made.',{status:503,retryable:true,cause:error});}
@@ -237,6 +299,11 @@ async function hasWellnessTables(db){
  return result?.total===3;
 }
 
+async function hasRelationalV2Tables(db){
+ const result=await db.prepare("SELECT COUNT(*) AS total FROM sqlite_master WHERE type='table' AND name IN ('coaching_food_days','coaching_flex_events','coaching_open_workout_sessions')").first();
+ return result?.total===3;
+}
+
 export async function saveAccount(db,user,state,previousRevision,{key,digest,action,payload={},previousState=null,claimSource=null,responseOverride=null,batchEntries=null}){
  const refs=new Map((state.planRefs||[]).map(p=>[p.id,p]));
  for(const p of state.plans)refs.set(p.id,reference(p));
@@ -250,6 +317,8 @@ export async function saveAccount(db,user,state,previousRevision,{key,digest,act
  const coachingReady=normalizedReady&&await hasCoachingTables(db);
  const extendedReady=normalizedReady&&await hasExtendedTables(db);
  const wellnessReady=normalizedReady&&await hasWellnessTables(db);
+ const v2Ready=normalizedReady&&await hasRelationalV2Tables(db);
+ const useSlimV2=normalizedReady&&extendedReady&&wellnessReady&&v2Ready;
  previousState ||= normalizedReady?await loadAccount(db,user):empty();
  const nowIso=isoNow();
  const tz=state.profile?.timezone||'Africa/Cairo';
@@ -261,7 +330,28 @@ export async function saveAccount(db,user,state,previousRevision,{key,digest,act
  delete stateForAggregate._lastReceipt;
  delete stateForAggregate._weightSkipped;
 
- if(normalizedReady){
+ if(useSlimV2){
+  // Zero-blob relational v2 cutover: keep only slim profile/preferences/settings header inside coaching_accounts.body.
+  stateForAggregate._normalizedStorage=true;
+  stateForAggregate._normalizedStorageVersion=2;
+  stateForAggregate.foodEntries=[];
+  stateForAggregate.foodLogs=[];
+  stateForAggregate.waterLogs=[];
+  stateForAggregate.weights=[];
+  stateForAggregate.workoutLogs=[];
+  stateForAggregate.sessions=[];
+  stateForAggregate.checkins=[];
+  stateForAggregate.activityLogs=[];
+  stateForAggregate.bodyMeasurements=[];
+  stateForAggregate.foodFavorites=[];
+  stateForAggregate.streakFreezes=[];
+  stateForAggregate.groceryChecks={};
+  stateForAggregate.customRecipes=[];
+  stateForAggregate.cardioLogs=[];
+  stateForAggregate.cycleLogs=[];
+  stateForAggregate.flexEvents=[];
+  stateForAggregate.openWorkoutSessions=[];
+ }else if(normalizedReady){
   stateForAggregate._normalizedStorage=true;
   stateForAggregate._normalizedStorageVersion=1;
   const rawLen=new TextEncoder().encode(JSON.stringify(stateForAggregate)).length;
@@ -321,9 +411,18 @@ export async function saveAccount(db,user,state,previousRevision,{key,digest,act
     statements.push(db.prepare('INSERT OR REPLACE INTO coaching_sync_outbox(user_id,seq,revision,entity_type,entity_id,op,at,payload) SELECT ?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM coaching_accounts WHERE user_id=? AND revision=? AND body=?)').bind(user,seq,state.revision,d.entityType,String(d.entityId),d.op,nowIso,JSON.stringify(d.payload??{}),user,state.revision,body));
    }
   }
-  const persistenceDeltas=(previousState._normalizedStorageVersion===1&&!claimSource)?deltas:deriveSyncDeltas(state,action,payload,nowIso,{});
+  const expectedPrevVer=useSlimV2?2:1;
+  const canIncremental=previousState._normalizedStorageVersion===expectedPrevVer&&!claimSource;
+  const persistenceDeltas=canIncremental?deltas:deriveSyncDeltas(state,action,payload,nowIso,{});
   for(const d of persistenceDeltas){
-   const storage={water_log:['coaching_water_logs','date'],weight_log:['coaching_weight_logs','date'],workout_session:['coaching_sessions','session_id'],recovery_checkin:['coaching_checkins','date']};
+   const storage={
+    water_log:['coaching_water_logs','date'],
+    weight_log:['coaching_weight_logs','date'],
+    workout_session:['coaching_sessions','session_id'],
+    recovery_checkin:['coaching_checkins','date'],
+    ...(extendedReady?{activity_log:['coaching_activity_logs','log_id'],body_measurement:['coaching_body_measurements','date']}:{}),
+    ...(v2Ready?{food_day:['coaching_food_days','date'],flex_event:['coaching_flex_events','date'],open_workout_session:['coaching_open_workout_sessions','session_id']}:{})
+   };
    if(d.op==='delete'&&storage[d.entityType]){const [table,column]=storage[d.entityType];statements.push(db.prepare(`DELETE FROM ${table} WHERE user_id=? AND ${column}=? AND EXISTS(SELECT 1 FROM coaching_accounts WHERE user_id=? AND revision=? AND body=?)`).bind(user,String(d.entityId),user,state.revision,body));continue;}
    if(d.entityType==='food_entry'){
     if(d.op==='delete'){
@@ -332,6 +431,15 @@ export async function saveAccount(db,user,state,previousRevision,{key,digest,act
      const e=d.payload;
      statements.push(db.prepare('INSERT OR REPLACE INTO coaching_food_entries(user_id,entry_id,date,slot,source,updated_at,deleted,body) SELECT ?,?,?,?,?,?,0,? WHERE EXISTS(SELECT 1 FROM coaching_accounts WHERE user_id=? AND revision=? AND body=?)').bind(user,e.id,e.date,e.slot||'snack',e.source||'manual',nowIso,JSON.stringify(e),user,state.revision,body));
     }
+   }else if(v2Ready&&d.entityType==='food_day'&&d.payload){
+    const fd=d.payload;
+    statements.push(db.prepare('INSERT OR REPLACE INTO coaching_food_days(user_id,date,complete,energy,protein,planned_energy,adherence,source,plan_id,updated_at,body) SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM coaching_accounts WHERE user_id=? AND revision=? AND body=?)').bind(user,fd.date,fd.complete?1:0,Number(fd.energy||0),fd.protein??null,fd.plannedEnergy??null,fd.adherence??null,fd.source||'entries',fd.planId||null,nowIso,JSON.stringify(fd),user,state.revision,body));
+   }else if(v2Ready&&d.entityType==='flex_event'&&d.payload){
+    const fl=d.payload;
+    statements.push(db.prepare('INSERT OR REPLACE INTO coaching_flex_events(user_id,date,updated_at,body) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM coaching_accounts WHERE user_id=? AND revision=? AND body=?)').bind(user,fl.date,nowIso,JSON.stringify(fl),user,state.revision,body));
+   }else if(v2Ready&&d.entityType==='open_workout_session'&&d.payload){
+    const os=d.payload;
+    statements.push(db.prepare('INSERT OR REPLACE INTO coaching_open_workout_sessions(user_id,session_id,date,updated_at,body) SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM coaching_accounts WHERE user_id=? AND revision=? AND body=?)').bind(user,os.id,os.date||localDate(clockNow(),tz),nowIso,JSON.stringify(os),user,state.revision,body));
    }else if(d.entityType==='water_log'&&d.payload){
     const w=d.payload;
     statements.push(db.prepare('INSERT OR REPLACE INTO coaching_water_logs(user_id,date,cups,liters,updated_at,body) SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM coaching_accounts WHERE user_id=? AND revision=? AND body=?)').bind(user,w.date,w.cups||0,String(w.liters||0),nowIso,JSON.stringify(w),user,state.revision,body));
@@ -385,14 +493,16 @@ export async function saveAccount(db,user,state,previousRevision,{key,digest,act
     }
    }
   }
-  if(extendedReady&&Array.isArray(state.streakFreezes)&&state.streakFreezes.length){
-   for(const fDate of state.streakFreezes){
-    const dStr=typeof fDate==='string'?fDate:fDate?.date;
-    if(dStr)statements.push(db.prepare('INSERT OR IGNORE INTO coaching_streak_freezes(user_id,date,auto_applied,created_at) SELECT ?,?,0,? WHERE EXISTS(SELECT 1 FROM coaching_accounts WHERE user_id=? AND revision=? AND body=?)').bind(user,dStr,nowIso,user,state.revision,body));
-   }
-  }
   if(extendedReady){
-   const prevChecks=(previousState._normalizedStorageVersion===1&&!claimSource)?(previousState.groceryChecks||{}):{};
+   const prevFreezes=new Set((canIncremental?(previousState.streakFreezes||[]):[]).map(x=>typeof x==='string'?x:x?.date).filter(Boolean));
+   const nextFreezes=new Set((state.streakFreezes||[]).map(x=>typeof x==='string'?x:x?.date).filter(Boolean));
+   for(const dStr of nextFreezes){
+    if(!prevFreezes.has(dStr))statements.push(db.prepare('INSERT OR IGNORE INTO coaching_streak_freezes(user_id,date,auto_applied,created_at) SELECT ?,?,0,? WHERE EXISTS(SELECT 1 FROM coaching_accounts WHERE user_id=? AND revision=? AND body=?)').bind(user,dStr,nowIso,user,state.revision,body));
+   }
+   for(const dStr of prevFreezes){
+    if(!nextFreezes.has(dStr))statements.push(db.prepare('DELETE FROM coaching_streak_freezes WHERE user_id=? AND date=? AND EXISTS(SELECT 1 FROM coaching_accounts WHERE user_id=? AND revision=? AND body=?)').bind(user,dStr,user,state.revision,body));
+   }
+   const prevChecks=canIncremental?(previousState.groceryChecks||{}):{};
    const nextChecks=state.groceryChecks||{};
    for(const [k,v] of Object.entries(nextChecks)){
     if(!v||typeof v.planId!=='string'||typeof v.ingredientKey!=='string')continue;
@@ -422,7 +532,7 @@ export async function saveAccount(db,user,state,previousRevision,{key,digest,act
  if(claimSource){
   const from=claimSource.userId;
   for(const [table,columns]of [['coaching_plans','plan_id,created_at,body'],['coaching_workout_plans','plan_id,body'],['coaching_account_consents','consent_type,version,accepted,at'],...(extendedReady?[['coaching_grocery_checks','plan_id,ingredient_key,checked,updated_at']]:[])])statements.push(db.prepare(`INSERT OR IGNORE INTO ${table}(user_id,${columns}) SELECT ?,${columns} FROM ${table} WHERE user_id=? AND EXISTS(SELECT 1 FROM coaching_accounts WHERE user_id=? AND revision=? AND body=?)`).bind(user,from,user,state.revision,body));
-  for(const table of ['coaching_food_entries','coaching_water_logs','coaching_weight_logs','coaching_workout_logs','coaching_sessions','coaching_checkins','coaching_sync_outbox','coaching_account_consents','coaching_requests','coaching_plans','coaching_workout_plans','coaching_changes','coaching_accounts',...(coachingReady?['coaching_cases','coaching_feedback']:[]),...(extendedReady?['coaching_activity_logs','coaching_body_measurements','coaching_food_favorites','coaching_grocery_checks','coaching_streak_freezes']:[]),...(wellnessReady?['coaching_custom_recipes','coaching_cardio_logs','coaching_cycle_logs']:[])])statements.push(db.prepare(`DELETE FROM ${table} WHERE user_id=? AND EXISTS(SELECT 1 FROM coaching_accounts WHERE user_id=? AND revision=? AND body=?)`).bind(from,user,state.revision,body));
+  for(const table of ['coaching_food_entries','coaching_water_logs','coaching_weight_logs','coaching_workout_logs','coaching_sessions','coaching_checkins','coaching_sync_outbox','coaching_account_consents','coaching_requests','coaching_plans','coaching_workout_plans','coaching_changes','coaching_accounts',...(coachingReady?['coaching_cases','coaching_feedback']:[]),...(extendedReady?['coaching_activity_logs','coaching_body_measurements','coaching_food_favorites','coaching_grocery_checks','coaching_streak_freezes']:[]),...(wellnessReady?['coaching_custom_recipes','coaching_cardio_logs','coaching_cycle_logs']:[]),...(v2Ready?['coaching_food_days','coaching_flex_events','coaching_open_workout_sessions']:[])])statements.push(db.prepare(`DELETE FROM ${table} WHERE user_id=? AND EXISTS(SELECT 1 FROM coaching_accounts WHERE user_id=? AND revision=? AND body=?)`).bind(from,user,state.revision,body));
   statements.push(db.prepare("INSERT INTO coaching_auth_sessions(user_id,session_id,device_id,created_at,expires_at,revoked_at) SELECT ?,'__claimed__',?,?,NULL,? WHERE EXISTS(SELECT 1 FROM coaching_accounts WHERE user_id=? AND revision=? AND body=?)").bind(from,user,nowIso,nowIso,user,state.revision,body));
  }
  const result=await db.batch(statements);
@@ -581,6 +691,7 @@ export async function deleteFullAccountData(db,user){
  const nativeAuthReady=await hasNativeAuthTables(db);
  const extendedReady=await hasExtendedTables(db);
  const wellnessReady=await hasWellnessTables(db);
+ const v2Ready=await hasRelationalV2Tables(db);
  const wave2Tables=await listExistingTables(db,[
   'user_badges','challenge_participations','friend_challenges','friend_challenge_members',
   'friend_challenge_cheers','friend_challenge_blocks','private_circles','private_circle_members',
@@ -597,6 +708,7 @@ export async function deleteFullAccountData(db,user){
  if(nativeAuthReady)tables.push('coaching_refresh_tokens','coaching_users');
  if(extendedReady)tables.push('coaching_oauth_identities','coaching_push_tokens','coaching_food_favorites','coaching_grocery_checks','coaching_body_measurements','coaching_progress_photos','coaching_ai_messages','coaching_subscriptions','coaching_support_tickets','coaching_usage_quotas','coaching_activity_logs','coaching_streak_freezes');
  if(wellnessReady)tables.push('coaching_custom_recipes','coaching_cardio_logs','coaching_cycle_logs');
+ if(v2Ready)tables.push('coaching_food_days','coaching_flex_events','coaching_open_workout_sessions');
  for(const t of ['user_badges','challenge_participations','friend_challenge_members','private_circle_members','coaching_photo_analyses','coaching_retention_intents']){
   if(wave2Tables.has(t))tables.push(t);
  }

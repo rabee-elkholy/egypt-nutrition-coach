@@ -4,7 +4,7 @@ import {alternatives,scaleSnapshot,sumSnapshots,assessDay,assessDayCodes,nutriti
 import {buildCleanMealPortionSummary,buildNaturalMealTitleEn,computeMealComponentAlternatives,enrichMealIngredientsForRead,evaluateComponentRemoval,sanitizeFoodDisplayName,sanitizeFoodDisplayNameEn} from '../egyptian-component-swaps.mjs';
 import {canonicalGroceryKey} from '../grocery-consolidation.mjs';
 import {assertDietDay} from '../diet-patterns.mjs';
-import {number,dateForLog as validateLogDate,localDate,minSafeEnergyFloor,resolveClientId} from '../coaching-shared.mjs';
+import {number,dateForLog as validateLogDate,localDate,minSafeEnergyFloor,resolveClientId,resolveLogicalEatingDate} from '../coaching-shared.mjs';
 import {getFoodCatalogItem} from './food-catalog.mjs';
 import {apiError} from '../coaching-error.mjs';
 export {library};
@@ -76,7 +76,26 @@ export function plannedEnergyForDate(s,date){
  const refs=[...(s?.planRefs||[]),...(s?.plans||[]).filter(p=>!(s?.planRefs||[]).some(r=>r.id===p.id)).map(p=>({start_date:p.start_date,end_date:p.days.at(-1)?.date,effective_from:p.effective_from,energy:p.targets.energy}))];
  return refs.slice().reverse().find(p=>(p.effective_from||p.start_date)<=date&&p.end_date>=date)?.energy??null;
 }
-export function plannedMeal(s,id){const plan=activePlan(s);const day=plan?.days.find(d=>d.meals.some(m=>m.id===id));const meal=day?.meals.find(m=>m.id===id);if(!meal)throw apiError('PLANNED_MEAL_NOT_FOUND','Planned meal not found in the active nutrition plan.',{status:404});return {plan,day,meal};}
+export function plannedMeal(s,id){
+ const plan=activePlan(s);
+ if(!plan)throw apiError('PLANNED_MEAL_NOT_FOUND','Planned meal not found in the active nutrition plan.',{status:404});
+ const day=plan.days.find(d=>d.meals.some(m=>m.id===id));
+ const meal=day?.meals.find(m=>m.id===id);
+ if(meal)return {plan,day,meal};
+ // Ancestor-plan fallback so offline outbox logs survive planId/mealId forks (e.g. retargetPlan, confirm_schedule, swaps)
+ const historyPlans=[...(s?.plans||[])].reverse().filter(p=>p&&p.id!==plan.id&&Array.isArray(p.days));
+ for(const oldPlan of historyPlans){
+  const oldDay=oldPlan.days.find(d=>d.meals?.some(m=>m.id===id));
+  const oldMeal=oldDay?.meals?.find(m=>m.id===id);
+  if(!oldDay||!oldMeal)continue;
+  const activeDay=plan.days.find(d=>d.date===oldDay.date);
+  if(!activeDay||!Array.isArray(activeDay.meals))break;
+  const matched=(oldMeal.slot_id?activeDay.meals.find(m=>m.slot_id===oldMeal.slot_id):null)||activeDay.meals.find(m=>m.slot===oldMeal.slot);
+  if(matched)return {plan,day:activeDay,meal:matched,resolvedFromLegacyMealId:id};
+  break;
+ }
+ throw apiError('PLANNED_MEAL_NOT_FOUND','Planned meal not found in the active nutrition plan.',{status:404});
+}
 function freezeSnapshot(snapshot){return {name:snapshot.name,...(snapshot.name_en?{name_en:snapshot.name_en}:{}),...(snapshot.baseline_energy!=null?{baseline_energy:snapshot.baseline_energy}:{}),...(Array.isArray(snapshot.removed_component_keys)&&snapshot.removed_component_keys.length?{removed_component_keys:[...snapshot.removed_component_keys]}:{}),values:structuredClone(snapshot.values),estimated_values:snapshot.estimated_values,template_id:snapshot.template_id,ingredients:(snapshot.ingredients||[]).map(i=>({key:i.key,name:i.name,...(i.name_en?{name_en:i.name_en}:{}),...(i.component_role?{component_role:i.component_role}:{}),...(i.swappable!==undefined?{swappable:i.swappable}:{}),...(i.household_unit_key?{household_unit_key:i.household_unit_key,household_unit_count:i.household_unit_count}:{}),grams:i.grams,state:i.state,food_id:i.food_id,source:i.source,reference:i.reference,values_per_100g:i.values_per_100g})),is_approximate:!!snapshot.is_approximate};}
 export function dayTotals(s,date){
  const dayEntries=(s?.foodEntries||[]).filter(e=>e.date===date).map(enrichDiaryEntryForRead);
@@ -101,10 +120,11 @@ function rescaleSnapshotDirect(snapshot,factor){
  };
 }
 function applySingleFoodEntry(s,p,tz){
- const date=dateForLog(p.date||localDate(clockNow(),tz),tz);
+ const displaySlot=p.displaySlot!=null?(DISPLAY_SLOTS.has(String(p.displaySlot))?String(p.displaySlot):(()=>{throw apiError('INVALID_MEAL_SLOT','Invalid displaySlot value.',{status:400});})()):null;
+ const defaultDate=resolveLogicalEatingDate(s,clockNow(),tz,{displaySlot,useLogicalWakeDay:p.useLogicalWakeDay===true});
+ const date=dateForLog(p.date||defaultDate,tz);
  if(!['planned','ingredient','recipe','barcode','manual'].includes(p.source))throw apiError('INVALID_FOOD_SOURCE','Food entry source must be planned, ingredient, recipe, barcode, or manual.',{status:400});
  if(!SLOTS.has(p.slot))throw apiError('INVALID_MEAL_SLOT','slot must be one of breakfast, lunch, dinner, or snack.',{status:400});
- const displaySlot=p.displaySlot!=null?(DISPLAY_SLOTS.has(String(p.displaySlot))?String(p.displaySlot):(()=>{throw apiError('INVALID_MEAL_SLOT','Invalid displaySlot value.',{status:400});})()):null;
  const previous=s.foodLogs.find(d=>d.date===date);if(previous&&previous.source!=='entries')throw apiError('DAILY_TOTAL_REQUIRES_DETAILED_CONVERSION','This day already has a daily total log; switch to detailed entries before adding individual meals.',{status:400});
  let snapshot,mealId=null,planId=null,recipeId=null,recipeUnit=null,recipeTotalGrams=null,recipeServings=null,barcode=null,quantity,fromPantry=p.fromPantry===true;
  if(p.source==='planned'){
@@ -327,7 +347,7 @@ export function mealAlternatives(s,mealId,limit=6){
   return {...a,snapshot:{...a.snapshot,...(resolvedNameEn?{name_en:resolvedNameEn}:{}),ingredients:enrichedIngs}};
  });
 }
-function migratePlanGroceryChecks(s,fromPlanId,toPlanId,fallbackTimestamp){
+export function migratePlanGroceryChecks(s,fromPlanId,toPlanId,fallbackTimestamp){
  if(!s?.groceryChecks||!fromPlanId||!toPlanId)return;
  const prefix=fromPlanId+':';
  for(const [k,v] of Object.entries(s.groceryChecks)){

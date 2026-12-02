@@ -14,7 +14,7 @@ import {listCustomRecipes,listCardioLogs,computeCycleState} from './wellness-too
 import {computeProgressAnalytics,computeWeeklyWrapped,buildWidgetSnapshot,computeStreakAndEngagement} from './progress-analytics.mjs';
 import {authenticateSocialOAuth,linkOAuthProvider,unlinkOAuthProvider,listLinkedProviders,revokeAppleTokenOnDelete} from './oauth.mjs';
 import {handleSignedMediaRequest,signAvatarUrlIfNeeded,uploadProfileAvatar,deleteProfileAvatar,createProgressPhotoUploadUrl,confirmProgressPhoto,listProgressPhotos,deleteProgressPhoto,exportSignedMediaRefs,collectUserMediaKeys,purgeMediaKeys} from './media.mjs';
-import {resolveEntitlements,requireProOrConsumeQuota,checkProOrQuotaAvailable,incrementQuotaUsage,getSubscriptionOfferings,verifyStoreSubscription,restoreStoreSubscriptions,handleStoreWebhook,isoWeekKeyForDate,recordTrialTombstones} from './subscriptions.mjs';
+import {resolveEntitlements,requireProOrConsumeQuota,checkProOrQuotaAvailable,incrementQuotaUsage,getSubscriptionOfferings,verifyStoreSubscription,restoreStoreSubscriptions,handleStoreWebhook,isoWeekKeyForDate,recordTrialTombstones,applyDevSandboxEntitlement} from './subscriptions.mjs';
 import {registerPushToken,deletePushToken,deleteAllPushTokens} from './push.mjs';
 import {getDiningOutOptions,applyDiningOutLog} from './dining-out.mjs';
 import {computeProImpactLedger,recordRetentionIntent,buildClinicalSummaryReport} from './retention.mjs';
@@ -149,14 +149,14 @@ async function executeCommandStep(env,user,currentState,action,payload,currDate,
   const weekKey=isoWeekKeyForDate(currDate);
   const monthKey=currDate.slice(0,7);
   if(action==='replace_meal'){
-   await stageQuota({feature:'unlimited_meal_swaps',quotaKey:'meal_swap',windowKey:weekKey,freeLimit:2});
+   await stageQuota({feature:'unlimited_meal_swaps',quotaKey:'meal_swap',windowKey:currDate,freeLimit:2});
   }else if(action==='replace_exercise'){
    const isSafetySwap=workoutSafetyIssues(currentState).some(x=>x.dayIndex===Number(payload?.dayIndex)&&x.exerciseId===payload?.exerciseId);
    if(!isSafetySwap){
     await stageQuota({feature:'unlimited_exercise_swaps',quotaKey:'exercise_swap',windowKey:weekKey,freeLimit:1});
    }
-  }else if(action==='renew_plan'){
-   await stageQuota({feature:payload?.earlyRenew===true?'unlimited_plan_renewals':'weekly_plan_renewals'});
+  }else if(action==='renew_plan'&&payload?.earlyRenew===true){
+   await stageQuota({feature:'unlimited_plan_renewals'});
   }else if(action==='recipe_save'){
    const existingIds=new Set((currentState.customRecipes||[]).map(r=>r.id));
    const reqRecipeId=payload?.id!=null?String(payload.id).trim():'';
@@ -173,7 +173,10 @@ async function executeCommandStep(env,user,currentState,action,payload,currDate,
   }else if(action==='save_custom_workout_plan'&&Array.isArray(payload?.days)&&payload.days.length>1){
    await stageQuota({feature:'custom_workout_plan_builder'});
   }else if(action==='commit_custom_meal_plan'){
-   await stageQuota({feature:'custom_meal_plan_builder'});
+   const totalRoutineCombos=Object.values(payload?.slots||{}).reduce((n,arr)=>n+(Array.isArray(arr)?arr.length:0),0);
+   if(totalRoutineCombos>1){
+    await stageQuota({feature:'custom_meal_plan_builder'});
+   }
   }else if(action==='adaptation'&&payload?.accept===true){
    const targetAdapt=(currentState.adaptations||[]).find(a=>a.id===payload?.id&&a.status==='pending');
    if(targetAdapt&&['calories','weekly_volume','maintenance'].includes(targetAdapt.kind)){
@@ -246,6 +249,7 @@ export default {async fetch(request,env){
    maintenanceMessage,
    minSupportedVersion:{android:minAndroid,ios:minIos},
    maintenanceMode:{active:maintenanceActive,message:maintenanceMessage},
+   devEntitlementSandboxEnabled:env?.ALLOW_DEV_ENTITLEMENT_SANDBOX==='true',
    auth:{provider:'cloudflare_d1_native_and_oidc',configured:Boolean(env?.AUTH_JWT_SECRET)},
    features:[
     'adaptive_nutrition','adaptive_workouts','recovery_readiness','eligibility_screening',
@@ -488,7 +492,8 @@ export default {async fetch(request,env){
    const limit=url.searchParams.get('limit')==null?40:integer(url.searchParams.get('limit'),1,100,'limit');
    const kind=url.searchParams.get('kind')||null;
    const category=url.searchParams.get('category')||null;
-   const res=searchFoodCatalog({q,scope,includeEstimated,offset,limit,kind,category});
+   const region=url.searchParams.get('region')||null;
+   const res=searchFoodCatalog({q,scope,includeEstimated,offset,limit,kind,category,region});
    return json(res,200,{},reqId);
   }
   if(request.method==='POST'&&url.pathname==='/v1/foods/calculate'){
@@ -499,7 +504,8 @@ export default {async fetch(request,env){
   }
   if(request.method==='GET'&&url.pathname.startsWith('/v1/foods/')){
    const id=decodeURIComponent(url.pathname.slice(10));
-   const item=getFoodCatalogItem(id);
+   const region=url.searchParams.get('region')||null;
+   const item=getFoodCatalogItem(id,{region});
    return item?json(item,200,{},reqId):errorJson('Food item not found.',404,reqId,{code:'FOOD_NOT_FOUND'});
   }
   if(request.method==='GET'&&url.pathname==='/v1/beverages'){
@@ -507,7 +513,8 @@ export default {async fetch(request,env){
    const includeEstimated=url.searchParams.get('includeEstimated')==='true';
    const offset=cursor(url.searchParams.get('offset'),'offset');
    const limit=url.searchParams.get('limit')==null?40:integer(url.searchParams.get('limit'),1,100,'limit');
-   const res=searchFoodCatalog({q,scope:'beverages',includeEstimated,offset,limit});
+   const region=url.searchParams.get('region')||null;
+   const res=searchFoodCatalog({q,scope:'beverages',includeEstimated,offset,limit,region});
    return json(res,200,{},reqId);
   }
 
@@ -730,6 +737,12 @@ export default {async fetch(request,env){
    if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type')||''))return errorJson('Content-Type must be application/json.',415,reqId,{code:'UNSUPPORTED_MEDIA_TYPE'});
    const body=JSON.parse(await requestJson(request));
    return json(await restoreStoreSubscriptions(env.DB,env,s,user,body),200,{},reqId);
+  }
+  if(request.method==='POST'&&url.pathname==='/v1/subscriptions/dev-sandbox'){
+   if(env?.ALLOW_DEV_ENTITLEMENT_SANDBOX!=='true')return errorJson('API endpoint not found.',404,reqId,{code:'ROUTE_NOT_FOUND'});
+   if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type')||''))return errorJson('Content-Type must be application/json.',415,reqId,{code:'UNSUPPORTED_MEDIA_TYPE'});
+   const body=JSON.parse(await requestJson(request));
+   return json(await applyDevSandboxEntitlement(env.DB,env,s,user,body,currDate),200,{},reqId);
   }
   if(request.method==='POST'&&url.pathname==='/v1/subscriptions/retention-intent'){
    if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type')||''))return errorJson('Content-Type must be application/json.',415,reqId,{code:'UNSUPPORTED_MEDIA_TYPE'});
@@ -963,7 +976,8 @@ export default {async fetch(request,env){
    let previewOnly=false;
    if(env?.ENFORCE_PRO_ENTITLEMENTS==='true'){
     const ent=await resolveEntitlements(env.DB,s,user,currDate,env);
-    previewOnly=ent.tier!=='pro';
+    const totalRoutineCombos=Object.values(body?.slots||{}).reduce((n,arr)=>n+(Array.isArray(arr)?arr.length:0),0);
+    previewOnly=ent.tier!=='pro'&&totalRoutineCombos>1;
    }
    return json(buildCustomHybridMealPlan(s,body,{previewOnly,now:clockNow()}),200,{},reqId);
   }

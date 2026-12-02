@@ -843,13 +843,13 @@ test('CuraFit Production Suite: OAuth, Onboarding, Nutrition/Workouts, Analytics
       // Reusing same Idempotency-Key with different payload -> 409 IDEMPOTENCY_KEY_REUSED_MISMATCH
       await errJson(await postCmd(hijacker.accessToken, hRev, 'water', { cups: 5 }, { idempotencyKey: 'mismatch-key-01', minimal: true }), 409, 'IDEMPOTENCY_KEY_REUSED_MISMATCH');
 
-      // Failed renew_plan while plan is still active returns 400 PLAN_STILL_ACTIVE; Week-2+ renewals require Pro under Sustainable Freemium v2
+      // Failed renew_plan while plan is still active returns 400 PLAN_STILL_ACTIVE; standard 7-day renewals remain permanently Free
       await errJson(await postCmd(hijacker.accessToken, hRev, 'renew_plan', {}, { minimal: true, envExtra: { ENFORCE_PRO_ENTITLEMENTS: 'true' } }), 400, 'PLAN_STILL_ACTIVE');
       const hEnt = await okJson(await call('/v1/entitlements', { headers: hijackHdr }));
-      assert.equal(hEnt.quotas.freePlanRenewalsRemaining, 0, 'Week-2+ plan renewals require Pro under Sustainable Freemium v2');
+      assert.equal(hEnt.quotas.freePlanRenewalsRemaining, null, 'Standard 7-day plan renewals are permanently Free');
       assert.equal(hEnt.quotas.weeklyBarcodeScansLimit, 3);
       assert.equal(hEnt.quotas.mealCaptureLifetime?.limit, 3);
-      assert.equal(hEnt.quotas.specialistConsultationLifetime?.limit, 3);
+      assert.equal(hEnt.quotas.specialistConsultationLifetime?.limit, 5);
 
       // Voluntary replace_exercise free quota: 1 swap/week succeeds, 2nd returns 402 PRO_ENTITLEMENT_REQUIRED
       const hDay = hGen.workoutPlan.days[0];

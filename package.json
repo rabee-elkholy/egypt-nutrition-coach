@@ -20,8 +20,7 @@
     "data:manifest": "node scripts/check-data-manifest.mjs --write",
     "typecheck": "tsc -p tsconfig.quality.json",
     "test:fast": "node scripts/quality/run-tests.mjs fast",
-    "test:worker": "node scripts/quality/run-tests.mjs worker",
-    "postman:generate": "node scripts/generate-postman.mjs"
+    "test:worker": "node scripts/quality/run-tests.mjs worker"
   },
   "devDependencies": {
     "@apidevtools/swagger-parser": "13.1.0",
