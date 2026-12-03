@@ -5,6 +5,7 @@ import { formatPracticalServingSummary } from '../planner-household.mjs';
 import {
   canonicalGroceryKey,
   estimateRawPurchaseGrams,
+  formatEgyptianMarketWeight,
   groceryAliasKeysFor,
   resolveGroceryWindow,
   resolveShoppingDisplayNames,
@@ -34,7 +35,7 @@ function aisleForItem(ingredientKey) {
   if (pg === 'dairy') return 'dairy';
   if (pg === 'legumes') return 'grains_bakery';
   if (pg === 'nuts') return 'fats_pantry';
-  if (['bread', 'wholebread', 'toast', 'rice', 'brownrice', 'basmati', 'pasta', 'oats', 'potato', 'sweetpotato', 'bulgur', 'couscous', 'quinoa'].includes(ingredientKey)) return 'grains_bakery';
+  if (['bread', 'wholebread', 'toast', 'rice', 'brownrice', 'basmati', 'pasta', 'oats', 'bulgur', 'couscous', 'quinoa'].includes(ingredientKey)) return 'grains_bakery';
   if (['olive', 'sunfloweroil', 'tahini', 'honey'].includes(ingredientKey)) return 'fats_pantry';
   return 'produce';
 }
@@ -93,7 +94,7 @@ export function getPlanGroceryList(s, plan, daysScope = 'all', todayDate = null,
   const batchPrepMode = Boolean(plan?.batchPrepMode || s?.preferences?.batchPrepMode || s?.profile?.batchPrepMode);
   const checks = s.groceryChecks || {};
 
-  // Consolidate cooking-method variants (e.g. egg + friedegg, chicken + chickenboiled + shawarma_chicken)
+  // Consolidate cooking-method variants (e.g. egg + friedegg + eggwhite, chicken + chickenboiled + shawarma_chicken)
   // into single canonical supermarket staples with deduplicated mealRefs and summed weights.
   const consolidatedMap = new Map();
   for (const item of rawItems) {
@@ -101,6 +102,11 @@ export function getPlanGroceryList(s, plan, daysScope = 'all', todayDate = null,
     const canonKey = canonicalGroceryKey(rawKey);
     const unitBucket = item.grams == null ? (item.unit || 'unit') : 'grams';
     const mergeKey = `${canonKey}|${unitBucket}`;
+    const itemGrams = item.grams != null ? Number(item.grams) : null;
+    const eggEquivalentCount = canonKey === 'egg' && itemGrams != null
+      ? (rawKey === 'eggwhite' ? itemGrams / 33 : itemGrams / 50)
+      : 0;
+    const eggWhiteCount = rawKey === 'eggwhite' && itemGrams != null ? itemGrams / 33 : 0;
     const existing = consolidatedMap.get(mergeKey);
     if (!existing) {
       consolidatedMap.set(mergeKey, {
@@ -108,7 +114,9 @@ export function getPlanGroceryList(s, plan, daysScope = 'all', todayDate = null,
         food_id: library.ingredients[canonKey]?.food_id || item.food_id,
         name: library.ingredients[canonKey]?.label || item.name,
         state: item.state,
-        grams: item.grams != null ? Number(item.grams) : null,
+        grams: itemGrams,
+        eggEquivalentCount,
+        eggWhiteCount,
         quantity: item.quantity != null ? Number(item.quantity) : null,
         unit: item.unit,
         serving_label: item.serving_label,
@@ -117,8 +125,10 @@ export function getPlanGroceryList(s, plan, daysScope = 'all', todayDate = null,
         notes: item.notes
       });
     } else {
-      if (item.grams != null) {
-        existing.grams = (existing.grams || 0) + Number(item.grams);
+      if (itemGrams != null) {
+        existing.grams = (existing.grams || 0) + itemGrams;
+        existing.eggEquivalentCount += eggEquivalentCount;
+        existing.eggWhiteCount += eggWhiteCount;
       } else if (item.quantity != null) {
         existing.quantity = (existing.quantity || 0) + Number(item.quantity);
       }
@@ -147,10 +157,21 @@ export function getPlanGroceryList(s, plan, daysScope = 'all', todayDate = null,
     const ing = library.ingredients[item.ingredientKey];
     const purchaseState = resolveShoppingPurchaseState(item.ingredientKey, item.state);
     const estimatedRawGrams = estimateRawPurchaseGrams(item.ingredientKey, totalGrams, purchaseState);
-    const household = totalGrams != null
+    let household = totalGrams != null
       ? resolveShoppingHouseholdMeasure(item.ingredientKey, totalGrams, estimatedRawGrams)
       : null;
+    if (item.ingredientKey === 'egg' && item.eggEquivalentCount > 0) {
+      household = {
+        unitKey: 'egg',
+        unitCount: Math.max(1, Math.round(item.eggEquivalentCount)),
+        unitGrams: 50,
+        step: 1
+      };
+    }
     const displayBasisGrams = estimatedRawGrams ?? totalGrams;
+    const marketWeight = !household && displayBasisGrams != null
+      ? formatEgyptianMarketWeight(displayBasisGrams)
+      : null;
     const practicalQuantityLabel = displayBasisGrams != null
       ? formatPracticalServingSummary(item.ingredientKey, displayBasisGrams, {
           region: s?.preferences?.region || 'egypt',
@@ -183,7 +204,13 @@ export function getPlanGroceryList(s, plan, daysScope = 'all', todayDate = null,
       totalGrams,
       ...(estimatedRawGrams != null ? { estimatedRawGrams } : {}),
       practicalQuantityLabel,
+      ...(marketWeight ? {
+        marketWeightGrams: marketWeight.marketWeightGrams,
+        marketQuantityAr: marketWeight.marketQuantityAr,
+        marketQuantityEn: marketWeight.marketQuantityEn
+      } : {}),
       ...(household ? { householdUnitKey: household.unitKey, householdUnitCount: household.unitCount } : {}),
+      ...(item.eggWhiteCount >= 1 ? { includesEggWhitesCount: Math.round(item.eggWhiteCount) } : {}),
       checked: isChecked,
       isBatchPrep,
       batchMealCount: item.mealRefs?.length || 0,

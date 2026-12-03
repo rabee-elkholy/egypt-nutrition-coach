@@ -775,8 +775,9 @@ export function buildCustomHybridMealPlan(s, body = {}, { previewOnly = false, n
     days.push({
       date,
       is_workout_day: isWorkoutDay,
+      userModified: true,
       targets: dayTargets,
-      meals,
+      meals: meals.map(m => ({ ...m, userModified: true, snapshot: m.snapshot ? { ...m.snapshot, user_modified: true } : m.snapshot })),
       summary
     });
   }

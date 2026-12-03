@@ -1520,6 +1520,9 @@ function buildWeek(profile, prefs, lib, startDate, seed, acceptedEnergy, include
     }
   }
   let tunaMealsUsed = 0;
+  let weeklyEggUnits = 0;
+  let chosenRiceKey = null;
+  const RICE_KEYS = new Set(['rice', 'basmati', 'brownrice']);
 
   for (let day = 0; day < 7; day++) {
     const batchBlockIndex = day < 3 ? 0 : day < 5 ? 1 : 2;
@@ -1614,6 +1617,17 @@ function buildWeek(profile, prefs, lib, startDate, seed, acceptedEnergy, include
               ? Math.max(0, snapSatKcal(fast) - desired * 0.10) / Math.max(10, desired * 0.10) * 2.0 +
                 Math.max(0, Number(v.sugars || 0) - 10) * 0.15
               : 0;
+          const hasEggWhite = t.items.some((i) => i.key === 'eggwhite');
+          const hasEggItem = hasEggWhite || t.items.some((i) => i.key === 'egg' || i.key === 'friedegg');
+          const tplRiceKey = t.items.find((i) => RICE_KEYS.has(i.key))?.key || null;
+          const strictClinicalProfile = hasCholesterol || hasGlycemic || hasKidney || p.diet === 'keto';
+          const eggWhitePenalty = hasEggWhite && !strictClinicalProfile ? 1.4 : 0;
+          const weeklyEggCapPenalty = hasEggItem && !strictClinicalProfile && weeklyEggUnits >= 16
+            ? 2.2 + Math.max(0, weeklyEggUnits - 16) * 0.35
+            : 0;
+          const riceConsistencyAdj = tplRiceKey && chosenRiceKey && !strictClinicalProfile
+            ? (tplRiceKey === chosenRiceKey ? -0.35 : 0.85)
+            : 0;
           const score =
             (Math.abs(Number(v.energy) - desired) / desired) * 5 +
             (Math.abs(protein - Number(v.protein)) / Math.max(1, protein)) *
@@ -1622,6 +1636,9 @@ function buildWeek(profile, prefs, lib, startDate, seed, acceptedEnergy, include
             renalPenalty +
             ckdMicroPenalty +
             satPenalty +
+            eggWhitePenalty +
+            weeklyEggCapPenalty +
+            riceConsistencyAdj +
             (counts.get(egyptianMealFamily(t, lib, p.region)) || 0) * 0.35 +
             (chosen.has(t.id) ? 2 : 0) +
             (templateCounts.get(t.id) || 0) * 0.2 +
@@ -1682,6 +1699,13 @@ function buildWeek(profile, prefs, lib, startDate, seed, acceptedEnergy, include
         });
       }
       if (isPregnant && (bestSnapshot.ingredients || []).some(i => i.key === 'tuna')) tunaMealsUsed += 1;
+      for (const ing of bestSnapshot.ingredients || []) {
+        const g = Number(ing.grams || 0);
+        if (!Number.isFinite(g) || g <= 0) continue;
+        if (ing.key === 'egg' || ing.key === 'friedegg') weeklyEggUnits += g / 50;
+        else if (ing.key === 'eggwhite') weeklyEggUnits += g / 33;
+        if (!chosenRiceKey && RICE_KEYS.has(ing.key)) chosenRiceKey = ing.key;
+      }
       const mealFamily = egyptianMealFamily(best.t, lib, p.region);
       counts.set(mealFamily, (counts.get(mealFamily) || 0) + 1);
       chosen.add(best.t.id);
@@ -1806,12 +1830,17 @@ function buildWeek(profile, prefs, lib, startDate, seed, acceptedEnergy, include
     const summary = sumSnapshots(meals.map((m) => m.snapshot));
     const quality=nutritionQualityIssues(summary,dayTargets);
     if(quality.length)throw planCoverageError('NUTRIENT_TARGETS_UNMET','Meal search could not meet daily calorie and protein tolerances under your constraints.');
-    const checks = assessDay(summary, dayTargets);
+    const checks = assessDay(summary, dayTargets, {
+      userModified: false,
+      diet: p.diet,
+      conditions: dayTargets.medical_conditions
+    });
     if (checks.length)
       warnings.push({ date: addDays(startDate, day), messages: checks });
     days.push({
       date: addDays(startDate, day),
       is_workout_day: isWorkoutDay,
+      userModified: false,
       targets: copy(dayTargets),
       meals,
       summary,
@@ -1868,30 +1897,62 @@ export function nutritionQualityIssues(summary,targets){
  if(summary.values.protein==null||!Number.isFinite(protein)||protein<targets.protein*.8)messages.push('البروتين أقل من 80% من الهدف.');
  return messages;
 }
-export function assessDayCodes(summary, targets) {
+function resolveDayAssessmentPolicy(targets, opts = {}) {
+  const userModified = Boolean(opts?.userModified);
+  const diet = String(opts?.diet || targets?.diet || '').trim().toLowerCase();
+  const conds = Array.isArray(opts?.conditions) && opts.conditions.length
+    ? opts.conditions
+    : (Array.isArray(targets?.medical_conditions) ? targets.medical_conditions : []);
+  const calTol = userModified ? 0.08 : 0.12;
+  const protFloor = userModified ? 0.9 : 0.85;
+  const fiberFloor = targets?.energy
+    ? Math.min(25, Math.max(15, Math.round((Number(targets.energy) / 1000) * 14)))
+    : 25;
+  const skipFiber = diet === 'keto' || conds.includes('ibs');
+  const skipFruitVeg = diet === 'keto';
+  const sodiumLimit = (diet === 'dash' || conds.includes('hypertension') || conds.includes('kidney'))
+    ? 2000
+    : 2600;
+  const hasLipidRisk = conds.includes('cholesterol') || conds.includes('heart') || conds.includes('fatty_liver');
+  const skipSatFat = diet === 'keto' && !hasLipidRisk;
+  const satFatShareLimit = hasLipidRisk ? 0.1 : 0.13;
+  return {
+    userModified,
+    diet,
+    conds,
+    calTol,
+    protFloor,
+    fiberFloor,
+    skipFiber,
+    skipFruitVeg,
+    sodiumLimit,
+    skipSatFat,
+    satFatShareLimit
+  };
+}
+export function assessDayCodes(summary, targets, opts = {}) {
   const codes = [];
   const v = summary?.values || {};
   const micros = summary?.clinical_micros || {};
-  const conds = Array.isArray(targets?.medical_conditions) ? targets.medical_conditions : [];
-  if (v.energy == null) codes.push("MISSING_ENERGY");
-  else if (targets?.energy && Math.abs(Number(v.energy) - targets.energy) > targets.energy * 0.08)
+  const policy = resolveDayAssessmentPolicy(targets, opts);
+  const { conds } = policy;
+  if (v.energy != null && targets?.energy && Math.abs(Number(v.energy) - targets.energy) > targets.energy * policy.calTol)
     codes.push("CALORIE_DRIFT_OVER_8PCT");
-  if (v.protein == null || (targets?.protein && Number(v.protein) < targets.protein * 0.9))
+  if (v.protein != null && targets?.protein && Number(v.protein) < targets.protein * policy.protFloor)
     codes.push("LOW_PROTEIN_UNDER_90PCT");
-  if ((summary?.fruit_veg_g ?? 0) < 400)
+  if (!policy.skipFruitVeg && (summary?.fruit_veg_g ?? 0) < 400)
     codes.push("LOW_FRUIT_VEG_UNDER_400G");
-  if (v.fiber != null && Number(v.fiber) < 25)
+  if (!policy.skipFiber && v.fiber != null && Number(v.fiber) < policy.fiberFloor)
     codes.push("LOW_FIBER_UNDER_25G");
-  if (v.sodium != null && Number(v.sodium) > 2000)
+  if (v.sodium != null && Number(v.sodium) > policy.sodiumLimit)
     codes.push("HIGH_SODIUM_OVER_2000MG");
   if (
+    !policy.skipSatFat &&
     v.saturated != null &&
     v.energy != null &&
-    Number(v.saturated) * 9 > Number(v.energy) * 0.1
+    Number(v.saturated) * 9 > Number(v.energy) * policy.satFatShareLimit
   )
     codes.push("HIGH_SATURATED_FAT");
-  if (v.carbs == null)
-    codes.push("MIXED_CARB_DEFINITIONS");
   if (conds.includes("kidney") && micros.potassium_mg != null && micros.potassium_mg > CLINICAL_CONSTANTS.CKD_POTASSIUM_LIMIT_MG)
     codes.push("CKD_POTASSIUM_ELEVATED");
   if (conds.includes("kidney") && micros.phosphorus_mg != null && micros.phosphorus_mg > CLINICAL_CONSTANTS.CKD_PHOSPHORUS_LIMIT_MG)
@@ -1900,34 +1961,40 @@ export function assessDayCodes(summary, targets) {
     codes.push("LOW_IRON_FOR_ANEMIA");
   return codes;
 }
-export function assessDay(summary, targets) {
+export function assessDay(summary, targets, opts = {}) {
   const out = [],
-    v = summary.values,
+    v = summary?.values || {},
     micros = summary?.clinical_micros || {},
-    conds = Array.isArray(targets?.medical_conditions) ? targets.medical_conditions : [];
-  if (v.energy == null) out.push("Some planned energy values are unavailable.");
-  else if (Math.abs(Number(v.energy) - targets.energy) > targets.energy * 0.08)
+    policy = resolveDayAssessmentPolicy(targets, opts),
+    { conds, userModified } = policy;
+  if (v.energy != null && targets?.energy && Math.abs(Number(v.energy) - targets.energy) > targets.energy * policy.calTol) {
+    const delta = Math.round(Number(v.energy) - targets.energy);
     out.push(
-      `Planned calories differ from the daily target by more than 8% (${Math.round(Number(v.energy) - targets.energy)} kcal).`,
+      userModified
+        ? `After your plan adjustments, daily calories differ from target by ${delta > 0 ? `+${delta}` : delta} kcal.`
+        : `Daily calories differ from the target by ${delta > 0 ? `+${delta}` : delta} kcal.`
     );
-  if (v.protein == null || Number(v.protein) < targets.protein * 0.9)
-    out.push("Planned protein is below 90% of target; consider adding a protein source or swapping a meal.");
-  if (summary.fruit_veg_g < 400)
-    out.push("Planned fruits and vegetables are below 400 g.");
-  if (v.fiber != null && Number(v.fiber) < 25)
-    out.push("Planned dietary fiber is below 25 g; consider adding legumes or whole grains.");
-  if (v.sodium != null && Number(v.sodium) > 2000)
-    out.push("Reference sodium exceeds 2000 mg before added table salt.");
+  }
+  if (v.protein != null && targets?.protein && Number(v.protein) < targets.protein * policy.protFloor) {
+    out.push(
+      userModified
+        ? "After your plan adjustments, protein is below your daily target; consider adding a lean protein item."
+        : "Daily protein is below your target; consider adding a protein source or swapping a meal."
+    );
+  }
+  if (!policy.skipFruitVeg && (summary?.fruit_veg_g ?? 0) < 400)
+    out.push("Daily fruits and vegetables are below 400 g.");
+  if (!policy.skipFiber && v.fiber != null && Number(v.fiber) < policy.fiberFloor)
+    out.push(`Daily dietary fiber is below ${policy.fiberFloor} g; consider adding legumes, vegetables, or whole grains.`);
+  if (v.sodium != null && Number(v.sodium) > policy.sodiumLimit)
+    out.push(`Reference sodium exceeds ${policy.sodiumLimit} mg before added table salt.`);
   if (
+    !policy.skipSatFat &&
     v.saturated != null &&
     v.energy != null &&
-    Number(v.saturated) * 9 > Number(v.energy) * 0.1
+    Number(v.saturated) * 9 > Number(v.energy) * policy.satFatShareLimit
   )
-    out.push("Saturated fat exceeds 10% of planned daily calories.");
-  if (v.carbs == null)
-    out.push(
-      "Carbohydrate definitions differ across sources and were not summed directly.",
-    );
+    out.push(`Saturated fat exceeds ${Math.round(policy.satFatShareLimit * 100)}% of daily calories.`);
   if (conds.includes("kidney") && micros.potassium_mg != null && micros.potassium_mg > CLINICAL_CONSTANTS.CKD_POTASSIUM_LIMIT_MG)
     out.push(`Estimated daily potassium (${micros.potassium_mg} mg) exceeds the ${CLINICAL_CONSTANTS.CKD_POTASSIUM_LIMIT_MG} mg renal reference guideline.`);
   if (conds.includes("kidney") && micros.phosphorus_mg != null && micros.phosphorus_mg > CLINICAL_CONSTANTS.CKD_PHOSPHORUS_LIMIT_MG)

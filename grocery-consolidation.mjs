@@ -10,6 +10,7 @@ import { dateOffset } from './coaching-shared.mjs';
  */
 export const CANONICAL_SHOPPING_ALIAS_MAP = Object.freeze({
   friedegg: 'egg',
+  eggwhite: 'egg',
   chickenboiled: 'chicken',
   shawarma_chicken: 'chicken',
   shawarma_beef: 'beef',
@@ -281,17 +282,82 @@ export function groceryAliasKeysFor(rawKey) {
   return [canonical, ...(REVERSE_ALIAS_MAP[canonical] || [])];
 }
 
+const AR_COOKING_ADJECTIVE_TOKENS = new Set([
+  'مشوي', 'مشوية', 'مسلوق', 'مسلوقة', 'مقلي', 'مقلية',
+  'محمر', 'محمرة', 'مطبوخ', 'مطبوخة', 'بالفرن', 'بالبخار', 'طازج', 'طازجة'
+]);
+const AR_COOKING_PHRASES = ['في الفرن'];
+const EN_COOKING_ADJECTIVES_RE = /\b(?:Grilled|Boiled|Roasted|Baked|Pan-Seared|Fried|Steamed|Stewed|Cooked|Drained|Shredded)\b\s*/gi;
+
+function stripShoppingCookingAdjectivesAr(text) {
+  if (!text) return text;
+  let cleaned = String(text);
+  for (const phrase of AR_COOKING_PHRASES) {
+    cleaned = cleaned.split(phrase).join(' ');
+  }
+  const tokens = cleaned.trim().split(/\s+/).filter(token => !AR_COOKING_ADJECTIVE_TOKENS.has(token));
+  return tokens.length ? tokens.join(' ') : String(text).trim();
+}
+
+function stripShoppingCookingAdjectivesEn(text) {
+  if (!text) return text;
+  const stripped = String(text).replace(EN_COOKING_ADJECTIVES_RE, '').replace(/\s+/g, ' ').trim();
+  return stripped || text;
+}
+
 /**
- * Resolves clean supermarket Arabic and English staple names for a canonical grocery key.
+ * Resolves clean supermarket Arabic and English staple names for a canonical grocery key,
+ * stripping cooking-method adjectives so shopping lists show raw/market staple names.
  */
 export function resolveShoppingDisplayNames(canonicalKey, fallbackAr, fallbackEn) {
   const nameAr = Object.hasOwn(SHOPPING_STAPLE_NAMES_AR, canonicalKey)
     ? SHOPPING_STAPLE_NAMES_AR[canonicalKey]
-    : sanitizeFoodDisplayName(fallbackAr, canonicalKey);
+    : stripShoppingCookingAdjectivesAr(sanitizeFoodDisplayName(fallbackAr, canonicalKey));
   const nameEn = Object.hasOwn(SHOPPING_STAPLE_NAMES_EN, canonicalKey)
     ? SHOPPING_STAPLE_NAMES_EN[canonicalKey]
-    : sanitizeFoodDisplayNameEn(fallbackEn, canonicalKey);
+    : stripShoppingCookingAdjectivesEn(sanitizeFoodDisplayNameEn(fallbackEn, canonicalKey));
   return { nameAr, nameEn };
+}
+
+/**
+ * Formats an Egyptian supermarket kilo-fraction weight label (e.g. "ربع كيلو", "نص كيلو", "كيلو إلا ربع",
+ * "كيلو وربع", "كيلو ونص") alongside exact grams for bulk weight-sold items >= 200g.
+ */
+export function formatEgyptianMarketWeight(grams) {
+  const g = Math.round(Number(grams));
+  if (!Number.isFinite(g) || g < 200) return null;
+  const quarters = Math.max(1, Math.round(g / 250));
+  const marketWeightGrams = quarters * 250;
+  const wholeKg = Math.floor(quarters / 4);
+  const rem = quarters % 4;
+
+  let arUnit;
+  if (wholeKg === 0) {
+    arUnit = rem === 1 ? 'ربع كيلو' : rem === 2 ? 'نص كيلو' : 'كيلو إلا ربع';
+  } else if (wholeKg === 1) {
+    arUnit = rem === 0 ? 'كيلو' : rem === 1 ? 'كيلو وربع' : rem === 2 ? 'كيلو ونص' : 'كيلو وتلات أرباع';
+  } else if (wholeKg === 2 && rem === 0) {
+    arUnit = '2 كيلو';
+  } else {
+    arUnit = rem === 0
+      ? `${wholeKg} كيلو`
+      : rem === 1
+        ? `${wholeKg} كيلو وربع`
+        : rem === 2
+          ? `${wholeKg} كيلو ونص`
+          : `${wholeKg} كيلو وتلات أرباع`;
+  }
+
+  const kgValue = marketWeightGrams / 1000;
+  const enUnit = kgValue < 1
+    ? (quarters === 1 ? 'Quarter kilo' : quarters === 2 ? 'Half kilo' : 'Three-quarter kilo')
+    : `${Number(kgValue.toFixed(2))} kg`;
+
+  return {
+    marketWeightGrams,
+    marketQuantityAr: `${arUnit} (${g} جم)`,
+    marketQuantityEn: `${enUnit} (${g} g)`
+  };
 }
 
 /**

@@ -16,34 +16,47 @@ export const activePlan=s=>(s?.plans||[]).find(p=>p.id===s?.active_plan_id);
 export function enrichNutritionPlan(plan,profile=null){
  if(!plan||!Array.isArray(plan.days))return plan;
  const minDayFloor=profile?minSafeEnergyFloor(profile):null;
+ const planDiet=plan.preferences?.diet||profile?.diet||null;
  return {
   ...plan,
-  days:plan.days.map(day=>({
-   ...day,
-   warningCodes:day.summary&&(day.targets||plan.targets)?assessDayCodes(day.summary,day.targets||plan.targets):(Array.isArray(day.warningCodes)?day.warningCodes:[]),
-   meals:(day.meals||[]).map(meal=>{
-    if(!meal?.snapshot)return meal;
-    const enrichedIngredients=enrichMealIngredientsForRead(meal.snapshot.ingredients,library,{
-     meal,
-     day,
-     profile,
-     minDayEnergyFloor:minDayFloor
-    });
-    const portionSummaryAr=buildCleanMealPortionSummary(enrichedIngredients,'ar')||null;
-    const portionSummary=buildCleanMealPortionSummary(enrichedIngredients,'en')||null;
-    const resolvedNameEn=meal.snapshot.name_en||buildNaturalMealTitleEn(enrichedIngredients,library)||null;
-    return {
-     ...meal,
-     ...(portionSummary?{portionSummary}:{}),
-     ...(portionSummaryAr?{portionSummaryAr}:{}),
-     snapshot:{
-      ...meal.snapshot,
-      ...(resolvedNameEn?{name_en:resolvedNameEn}:{}),
-      ingredients:enrichedIngredients
-     }
-    };
-   })
-  }))
+  days:plan.days.map(day=>{
+   const dayUserModified=Boolean(day.userModified||(day.meals||[]).some(m=>m?.userModified||m?.snapshot?.user_modified));
+   const assessOpts={
+    userModified:dayUserModified,
+    diet:planDiet,
+    conditions:day.targets?.medical_conditions||profile?.diseases||[]
+   };
+   return {
+    ...day,
+    userModified:dayUserModified,
+    warningCodes:day.summary&&(day.targets||plan.targets)?assessDayCodes(day.summary,day.targets||plan.targets,assessOpts):(Array.isArray(day.warningCodes)?day.warningCodes:[]),
+    meals:(day.meals||[]).map(meal=>{
+     if(!meal?.snapshot)return meal;
+     const mealUserModified=Boolean(meal.userModified||meal.snapshot?.user_modified);
+     const enrichedIngredients=enrichMealIngredientsForRead(meal.snapshot.ingredients,library,{
+      meal,
+      day,
+      profile,
+      minDayEnergyFloor:minDayFloor
+     });
+     const portionSummaryAr=buildCleanMealPortionSummary(enrichedIngredients,'ar')||null;
+     const portionSummary=buildCleanMealPortionSummary(enrichedIngredients,'en')||null;
+     const resolvedNameEn=meal.snapshot.name_en||buildNaturalMealTitleEn(enrichedIngredients,library)||null;
+     return {
+      ...meal,
+      userModified:mealUserModified,
+      ...(portionSummary?{portionSummary}:{}),
+      ...(portionSummaryAr?{portionSummaryAr}:{}),
+      snapshot:{
+       ...meal.snapshot,
+       ...(mealUserModified?{user_modified:true}:{}),
+       ...(resolvedNameEn?{name_en:resolvedNameEn}:{}),
+       ingredients:enrichedIngredients
+      }
+     };
+    })
+   };
+  })
  };
 }
 export function enrichDiaryEntryForRead(entry){
@@ -96,7 +109,7 @@ export function plannedMeal(s,id){
  }
  throw apiError('PLANNED_MEAL_NOT_FOUND','Planned meal not found in the active nutrition plan.',{status:404});
 }
-function freezeSnapshot(snapshot){return {name:snapshot.name,...(snapshot.name_en?{name_en:snapshot.name_en}:{}),...(snapshot.baseline_energy!=null?{baseline_energy:snapshot.baseline_energy}:{}),...(Array.isArray(snapshot.removed_component_keys)&&snapshot.removed_component_keys.length?{removed_component_keys:[...snapshot.removed_component_keys]}:{}),values:structuredClone(snapshot.values),estimated_values:snapshot.estimated_values,template_id:snapshot.template_id,ingredients:(snapshot.ingredients||[]).map(i=>({key:i.key,name:i.name,...(i.name_en?{name_en:i.name_en}:{}),...(i.component_role?{component_role:i.component_role}:{}),...(i.swappable!==undefined?{swappable:i.swappable}:{}),...(i.household_unit_key?{household_unit_key:i.household_unit_key,household_unit_count:i.household_unit_count}:{}),grams:i.grams,state:i.state,food_id:i.food_id,source:i.source,reference:i.reference,values_per_100g:i.values_per_100g})),is_approximate:!!snapshot.is_approximate};}
+function freezeSnapshot(snapshot){return {name:snapshot.name,...(snapshot.name_en?{name_en:snapshot.name_en}:{}),...(snapshot.baseline_energy!=null?{baseline_energy:snapshot.baseline_energy}:{}),...(snapshot.user_modified?{user_modified:true}:{}),...(Array.isArray(snapshot.removed_component_keys)&&snapshot.removed_component_keys.length?{removed_component_keys:[...snapshot.removed_component_keys]}:{}),values:structuredClone(snapshot.values),estimated_values:snapshot.estimated_values,template_id:snapshot.template_id,ingredients:(snapshot.ingredients||[]).map(i=>({key:i.key,name:i.name,...(i.name_en?{name_en:i.name_en}:{}),...(i.component_role?{component_role:i.component_role}:{}),...(i.swappable!==undefined?{swappable:i.swappable}:{}),...(i.user_added?{user_added:true}:{}),...(i.household_unit_key?{household_unit_key:i.household_unit_key,household_unit_count:i.household_unit_count}:{}),grams:i.grams,state:i.state,food_id:i.food_id,source:i.source,reference:i.reference,values_per_100g:i.values_per_100g})),is_approximate:!!snapshot.is_approximate};}
 export function dayTotals(s,date){
  const dayEntries=(s?.foodEntries||[]).filter(e=>e.date===date).map(enrichDiaryEntryForRead);
  const totals=Object.fromEntries(metrics.map(k=>[k,dayEntries.length&&dayEntries.every(e=>e.snapshot.values[k]!=null)?Math.round(dayEntries.reduce((sum,e)=>sum+Number(e.snapshot.values[k]),0)*100)/100:null]));
@@ -119,6 +132,139 @@ function rescaleSnapshotDirect(snapshot,factor){
   ingredients:(snapshot.ingredients||[]).map(i=>({...i,...(i.grams!=null?{grams:String(Math.round(Number(i.grams)*factor*10)/10)}:{}),...(i.quantity!=null?{quantity:String(Math.round(Number(i.quantity)*factor*100)/100)}:{})}))
  };
 }
+function resolveAddedIngredientItem(raw){
+ if(!raw||typeof raw!=='object')throw apiError('VALIDATION_ERROR','Each item in addedIngredients must be an object.',{status:400});
+ const grams=Math.round(number(raw.grams,1,2000,'grams')*10)/10;
+ const keyStr=typeof raw.key==='string'&&raw.key.trim()?raw.key.trim():'';
+ const foodIdStr=typeof raw.foodId==='string'&&raw.foodId.trim()?raw.foodId.trim():(typeof raw.food_id==='string'&&raw.food_id.trim()?raw.food_id.trim():'');
+ const lookupKey=keyStr||foodIdStr;
+ const libIng=lookupKey&&Object.hasOwn(library.ingredients,lookupKey)?library.ingredients[lookupKey]:null;
+ if(libIng){
+  return {
+   key:libIng.key,
+   name:libIng.label,
+   name_en:libIng.source_name||libIng.english||libIng.key,
+   grams:String(grams),
+   state:libIng.state,
+   food_id:libIng.food_id,
+   source:libIng.source,
+   reference:libIng.reference,
+   values_per_100g:libIng.values,
+   user_added:true,
+   isApproximate:false
+  };
+ }
+ const catItem=lookupKey?getFoodCatalogItem(lookupKey,{includePortions:false}):null;
+ if(catItem&&catItem.values){
+  return {
+   key:catItem.planningKey||catItem.id,
+   name:catItem.name_ar||catItem.name,
+   name_en:catItem.name_en||catItem.name,
+   grams:String(grams),
+   state:catItem.state||'as_sold',
+   food_id:catItem.id,
+   source:catItem.source||'catalog',
+   reference:catItem.reference,
+   values_per_100g:catItem.values,
+   user_added:true,
+   isApproximate:catItem.status==='estimated'||Boolean(catItem.isApproximate)
+  };
+ }
+ const rawNutrients=raw.valuesPer100g||raw.values_per_100g||raw.nutrients;
+ const nameStr=typeof raw.name==='string'&&raw.name.trim()?raw.name.trim().slice(0,120):'';
+ if(!rawNutrients||typeof rawNutrients!=='object'||!nameStr){
+  throw apiError('FOOD_NOT_FOUND','Added ingredient was not found in the food catalog and lacked fallback nutrition values.',{status:400});
+ }
+ const vp=Object.fromEntries(metrics.map(k=>{
+  const val=rawNutrients[k];
+  if(val==null||val==='')return [k,null];
+  return [k,String(number(val,0,k==='energy'?2000:k==='sodium'?50000:100,k))];
+ }));
+ if(vp.energy==null||Number(vp.energy)<0)throw apiError('VALIDATION_ERROR','Added ingredient fallback nutrition must include non-negative energy per 100g.',{status:400});
+ return {
+  key:lookupKey||`added_${crypto.randomUUID().slice(0,8)}`,
+  name:nameStr,
+  ...(typeof raw.nameEn==='string'&&raw.nameEn.trim()?{name_en:raw.nameEn.trim().slice(0,120)}:{}),
+  grams:String(grams),
+  state:'as_sold',
+  food_id:foodIdStr||lookupKey||null,
+  source:'user_added',
+  values_per_100g:vp,
+  user_added:true,
+  isApproximate:true
+ };
+}
+function applyIngredientCustomization(baseSnapshot,ingredientOverrides,addedIngredients,{replaceAdded=false}={}){
+ if(ingredientOverrides!=null&&(!Array.isArray(ingredientOverrides)||ingredientOverrides.length>30)){
+  throw apiError('VALIDATION_ERROR','ingredientOverrides must be an array of at most 30 items.',{status:400});
+ }
+ if(addedIngredients!=null&&(!Array.isArray(addedIngredients)||addedIngredients.length>15)){
+  throw apiError('VALIDATION_ERROR','addedIngredients must be an array of at most 15 items.',{status:400});
+ }
+ const overrideMap=new Map();
+ for(const ov of ingredientOverrides||[]){
+  if(!ov||typeof ov!=='object')throw apiError('VALIDATION_ERROR','Each ingredient override must be an object with key and grams.',{status:400});
+  const k=typeof ov.key==='string'&&ov.key.trim()?ov.key.trim():(typeof ov.foodId==='string'&&ov.foodId.trim()?ov.foodId.trim():'');
+  if(!k)throw apiError('VALIDATION_ERROR','Each ingredient override requires a non-empty key.',{status:400});
+  const g=Math.round(number(ov.grams,0,2000,'grams')*10)/10;
+  overrideMap.set(k,g);
+ }
+ const baseIngredients=(baseSnapshot.ingredients||[]).filter(i=>!(replaceAdded&&i.user_added));
+ const nextIngredients=[];
+ const removedKeys=new Set(Array.isArray(baseSnapshot.removed_component_keys)?baseSnapshot.removed_component_keys:[]);
+ let anyApprox=Boolean(baseSnapshot.is_approximate);
+ for(const ing of baseIngredients){
+  const matchKey=overrideMap.has(ing.key)?ing.key:(ing.food_id&&overrideMap.has(ing.food_id)?ing.food_id:null);
+  const nextGrams=matchKey!=null?overrideMap.get(matchKey):Number(ing.grams||0);
+  if(nextGrams<=0){
+   if(ing.key)removedKeys.add(ing.key);
+   continue;
+  }
+  removedKeys.delete(ing.key);
+  const libIng=ing.key&&Object.hasOwn(library.ingredients,ing.key)?library.ingredients[ing.key]:null;
+  const vp=ing.values_per_100g||libIng?.values||null;
+  nextIngredients.push({
+   ...ing,
+   grams:String(Math.round(nextGrams*10)/10),
+   ...(vp?{values_per_100g:vp}:{})
+  });
+ }
+ for(const rawAdded of addedIngredients||[]){
+  const resolved=resolveAddedIngredientItem(rawAdded);
+  if(resolved.isApproximate)anyApprox=true;
+  const {isApproximate:_ignored,...cleanAdded}=resolved;
+  nextIngredients.push(cleanAdded);
+ }
+ if(!nextIngredients.length){
+  throw apiError('VALIDATION_ERROR','Customized meal must retain at least one ingredient with positive grams.',{status:400});
+ }
+ const totals=Object.fromEntries(metrics.map(k=>{
+  let sum=0,hasAny=false,missingVal=false;
+  for(const ing of nextIngredients){
+   const g=Number(ing.grams||0);
+   const per100=ing.values_per_100g?.[k];
+   if(per100==null||per100===''){
+    if(k==='energy'||k==='protein'||k==='fat'||k==='carbs')missingVal=true;
+    continue;
+   }
+   hasAny=true;
+   sum+=(Number(per100)*g)/100;
+  }
+  if(!hasAny||(missingVal&&k==='carbs'))return [k,null];
+  return [k,String(Math.round(sum*100)/100)];
+ }));
+ if(totals.energy==null||Number(totals.energy)<=0){
+  throw apiError('VALIDATION_ERROR','Customized meal must have positive total calories.',{status:400});
+ }
+ return {
+  ...baseSnapshot,
+  user_modified:true,
+  ...(removedKeys.size?{removed_component_keys:[...removedKeys]}:{}),
+  values:totals,
+  ingredients:nextIngredients,
+  is_approximate:anyApprox
+ };
+}
 function applySingleFoodEntry(s,p,tz){
  const displaySlot=p.displaySlot!=null?(DISPLAY_SLOTS.has(String(p.displaySlot))?String(p.displaySlot):(()=>{throw apiError('INVALID_MEAL_SLOT','Invalid displaySlot value.',{status:400});})()):null;
  const defaultDate=resolveLogicalEatingDate(s,clockNow(),tz,{displaySlot,useLogicalWakeDay:p.useLogicalWakeDay===true});
@@ -130,7 +276,16 @@ function applySingleFoodEntry(s,p,tz){
  if(p.source==='planned'){
   const {plan,day,meal}=plannedMeal(s,p.mealId);if(day.date!==date)throw apiError('MEAL_DATE_MISMATCH','Logged date does not match the planned meal\'s scheduled date.',{status:400});if(p.slot!==meal.slot)throw apiError('MEAL_SLOT_MISMATCH','Logged slot does not match the planned meal\'s slot.',{status:400});
   if(s.foodEntries.some(e=>e.date===date&&e.mealId===meal.id))throw apiError('PLANNED_MEAL_ALREADY_LOGGED','Planned meal has already been logged; update or delete the entry to adjust quantity.',{status:400});
-  quantity=number(p.quantity,.1,10,'quantity');snapshot=rescaleSnapshotDirect(meal.snapshot,quantity);mealId=meal.id;planId=plan.id;if(meal.fromPantry)fromPantry=true;
+  const hasCustomIngredients=Array.isArray(p.ingredientOverrides)||Array.isArray(p.addedIngredients);
+  if(hasCustomIngredients){
+   quantity=1;
+   snapshot=applyIngredientCustomization(meal.snapshot,p.ingredientOverrides,p.addedIngredients);
+  }else{
+   quantity=number(p.quantity??1,.1,10,'quantity');
+   snapshot=rescaleSnapshotDirect(meal.snapshot,quantity);
+   if(meal.userModified||meal.snapshot?.user_modified)snapshot={...snapshot,user_modified:true};
+  }
+  mealId=meal.id;planId=plan.id;if(meal.fromPantry)fromPantry=true;
  }else if(p.source==='ingredient'){
   const itemKey=typeof p.key==='string'?p.key:(typeof p.foodId==='string'?p.foodId:null);
   const i=itemKey&&Object.hasOwn(library.ingredients,itemKey)?library.ingredients[itemKey]:null;
@@ -255,10 +410,24 @@ export function foodCommand(s,action,p){
   }
   let nextQuantity=existing.quantity,nextSnapshot=existing.snapshot,nextRecipeUnit=existing.recipeUnit;
   if(existing.source==='planned'){
-   nextQuantity=p.quantity!=null?number(p.quantity,.1,10,'quantity'):existing.quantity;
-   if(nextQuantity!==existing.quantity){
-    const factor=nextQuantity/(Number(existing.quantity)||1);
-    nextSnapshot=freezeSnapshot(rescaleSnapshotDirect(existing.snapshot,factor));
+   const hasCustomIngredients=Array.isArray(p.ingredientOverrides)||Array.isArray(p.addedIngredients);
+   if(hasCustomIngredients){
+    let baseSnap=existing.snapshot;
+    if(existing.mealId){
+     try{baseSnap=plannedMeal(s,existing.mealId).meal.snapshot;}catch{baseSnap=existing.snapshot;}
+    }
+    const priorAdded=(existing.snapshot?.ingredients||[]).filter(i=>i.user_added);
+    const mergedBase=Array.isArray(p.addedIngredients)
+     ?baseSnap
+     :{...baseSnap,ingredients:[...(baseSnap.ingredients||[]),...priorAdded]};
+    nextQuantity=1;
+    nextSnapshot=freezeSnapshot(applyIngredientCustomization(mergedBase,p.ingredientOverrides,p.addedIngredients,{replaceAdded:Array.isArray(p.addedIngredients)}));
+   }else{
+    nextQuantity=p.quantity!=null?number(p.quantity,.1,10,'quantity'):existing.quantity;
+    if(nextQuantity!==existing.quantity){
+     const factor=nextQuantity/(Number(existing.quantity)||1);
+     nextSnapshot=freezeSnapshot(rescaleSnapshotDirect(existing.snapshot,factor));
+    }
    }
   }else if(existing.source==='ingredient'||existing.source==='barcode'){
    const firstIng=existing.snapshot?.ingredients?.[0];
@@ -367,8 +536,8 @@ export function replaceMeal(s,p){
  // Validate the target template directly against the full eligible alternative pool without fitting unrelated templates.
  const alternative=targetTemplate?mealAlternatives(s,p.mealId,1,t=>t.id===targetTemplate)[0]:null;if(!alternative)throw apiError('MEAL_ALTERNATIVE_UNAVAILABLE','Selected meal alternative is no longer valid under your current constraints.',{status:400});
  const next=structuredClone(plan);next.id='plan-'+crypto.randomUUID();next.parent_id=plan.id;next.created_at=isoNow();next.changeReason='Meal replaced by user selection';
- const updated=next.days.find(d=>d.date===day.date);const updatedMeal=updated.meals.find(m=>m.id===meal.id);updatedMeal.snapshot=alternative.snapshot;if(p.fromPantry===true)updatedMeal.fromPantry=true;
- updated.summary=sumSnapshots(updated.meals.map(m=>m.snapshot));next.warnings=next.days.flatMap(d=>{const messages=assessDay(d.summary,d.targets||next.targets);return messages.length?[{date:d.date,messages}]:[];});
+ const updated=next.days.find(d=>d.date===day.date);const updatedMeal=updated.meals.find(m=>m.id===meal.id);updatedMeal.snapshot={...alternative.snapshot,user_modified:true};updatedMeal.userModified=true;updated.userModified=true;if(p.fromPantry===true)updatedMeal.fromPantry=true;
+ updated.summary=sumSnapshots(updated.meals.map(m=>m.snapshot));next.warnings=next.days.flatMap(d=>{const messages=assessDay(d.summary,d.targets||next.targets,{userModified:Boolean(d.userModified),diet:s.preferences?.diet||next.preferences?.diet,conditions:d.targets?.medical_conditions||s.profile?.diseases});return messages.length?[{date:d.date,messages}]:[];});
  migratePlanGroceryChecks(s,plan.id,next.id,next.created_at);
   s.plans.push(next);s.active_plan_id=next.id;return s;
 }
@@ -457,9 +626,11 @@ export function replaceMealComponent(s,p){
  next.changeReason='Meal component swapped by user selection';
  const updated=next.days.find(d=>d.date===day.date);
  const updatedMeal=updated.meals.find(m=>m.id===meal.id);
- updatedMeal.snapshot=alternative.snapshot;
+ updatedMeal.snapshot={...alternative.snapshot,user_modified:true};
+ updatedMeal.userModified=true;
+ updated.userModified=true;
  updated.summary=sumSnapshots(updated.meals.map(m=>m.snapshot));
- next.warnings=next.days.flatMap(d=>{const messages=assessDay(d.summary,d.targets||next.targets);return messages.length?[{date:d.date,messages}]:[];});
+ next.warnings=next.days.flatMap(d=>{const messages=assessDay(d.summary,d.targets||next.targets,{userModified:Boolean(d.userModified),diet:s.preferences?.diet||next.preferences?.diet,conditions:d.targets?.medical_conditions||s.profile?.diseases});return messages.length?[{date:d.date,messages}]:[];});
  migratePlanGroceryChecks(s,plan.id,next.id,next.created_at);
  s.plans.push(next);s.active_plan_id=next.id;return s;
 }
@@ -492,9 +663,11 @@ export function removeMealComponent(s,p){
  next.changeReason='Meal component removed by user selection';
  const updated=next.days.find(d=>d.date===day.date);
  const updatedMeal=updated.meals.find(m=>m.id===meal.id);
- updatedMeal.snapshot=check.nextSnapshot;
+ updatedMeal.snapshot={...check.nextSnapshot,user_modified:true};
+ updatedMeal.userModified=true;
+ updated.userModified=true;
  updated.summary=sumSnapshots(updated.meals.map(m=>m.snapshot));
- next.warnings=next.days.flatMap(d=>{const messages=assessDay(d.summary,d.targets||next.targets);return messages.length?[{date:d.date,messages}]:[];});
+ next.warnings=next.days.flatMap(d=>{const messages=assessDay(d.summary,d.targets||next.targets,{userModified:Boolean(d.userModified),diet:s.preferences?.diet||next.preferences?.diet,conditions:d.targets?.medical_conditions||s.profile?.diseases});return messages.length?[{date:d.date,messages}]:[];});
  migratePlanGroceryChecks(s,plan.id,next.id,next.created_at);
  s.plans.push(next);s.active_plan_id=next.id;return s;
 }

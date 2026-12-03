@@ -387,6 +387,9 @@ export function enrichMealIngredientsForRead(ingredients, lib, mealContext = nul
       item.component_role = resolveComponentRole(libIng);
       item.swappable = isSwappableComponent(libIng, grams);
       item.name_en = sanitizeFoodDisplayNameEn(item.name_en || libIng.source_name || libIng.english || libIng.key, key);
+      if (!item.values_per_100g && libIng.values) {
+        item.values_per_100g = libIng.values;
+      }
       const household = resolveEgyptianHouseholdMeasure(key, grams);
       if (household) {
         item.household_unit_key = household.unitKey;

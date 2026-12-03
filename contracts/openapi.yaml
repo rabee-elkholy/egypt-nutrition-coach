@@ -4004,6 +4004,50 @@ components:
             - number
             - "null"
           description: Half-step rounded household measure count corresponding to grams
+        user_added:
+          type: boolean
+          description: True when this ingredient was appended by the user during meal customization
+        values_per_100g:
+          type:
+            - object
+            - "null"
+          description: Verified nutrient values per 100 g used for instant client-side macro recalculation
+    IngredientOverrideInput:
+      type: object
+      required:
+        - key
+        - grams
+      properties:
+        key:
+          type: string
+          description: Canonical ingredient key or foodId to adjust
+        grams:
+          type: number
+          minimum: 0
+          maximum: 2000
+          description: Target weight in grams (0 excludes the ingredient from this logged entry)
+    AddedIngredientInput:
+      type: object
+      required:
+        - grams
+      properties:
+        key:
+          type: string
+          description: Optional planning library ingredient key
+        foodId:
+          type: string
+          description: Optional catalog food identifier
+        name:
+          type: string
+          maxLength: 120
+          description: Display name used when providing fallback client nutrition values
+        grams:
+          type: number
+          minimum: 1
+          maximum: 2000
+        valuesPer100g:
+          type: object
+          description: Optional fallback per-100g nutrient map for offline catalog items
     EnrichedPlannedMealItem:
       type: object
       properties:
@@ -4020,6 +4064,9 @@ components:
           type:
             - string
             - "null"
+        userModified:
+          type: boolean
+          description: True when the user swapped this meal, edited its components, or customized its ingredients
         portionSummary:
           type:
             - string
@@ -4040,6 +4087,9 @@ components:
                 - string
                 - "null"
               description: Natural everyday English meal title derived from clean English ingredient names
+            user_modified:
+              type: boolean
+              description: True when this meal snapshot reflects user edits or custom ingredient overrides
             template_id:
               type: string
             ingredients:
@@ -4052,6 +4102,14 @@ components:
         date:
           type: string
           format: date
+        userModified:
+          type: boolean
+          description: True when any meal in this plan day was modified by the user
+        warningCodes:
+          type: array
+          items:
+            type: string
+          description: Machine-readable clinical and adherence warning codes scoped to user edits and conditions
         meals:
           type: array
           items:
