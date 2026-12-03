@@ -1,100 +1,67 @@
-> Current release: **1.0.0 (`CuraFit API v1`)** — Pure Cloudflare Workers + D1 + R2 backend for Kotlin Multiplatform Mobile (KMM) Android & iOS clients.
+# CuraFit Backend & Nutrition Engine (`curafit-api`)
 
-# CuraFit (`curafit-api`)
+> **Current release:** `1.0.0` (`CuraFit API v1`) — Pure **Cloudflare Workers + Cloudflare D1 + Cloudflare R2** backend serving the Kotlin Multiplatform (`Android` & `iOS`, canonical bundle ID `com.brightideas.curafit`) CuraFit mobile application.
 
-Server-driven Arabic & regional nutrition planning, workout prescription, and adaptive longitudinal coaching for weight, hydration, sleep, and recovery. All planning and coaching engines run deterministically on Cloudflare Workers, D1, and R2 with **zero runtime AI API calls** (AI meal parsing and Q&A are deferred to the final AI rollout phase), returning uniform `{ ok, data, error, meta }` KMM JSON envelopes and 100% pure-English canonical catalogs ([`contracts/error-codes.json`](contracts/error-codes.json), [`docs/ERROR_CODES.md`](docs/ERROR_CODES.md), [`contracts/coaching-codes.json`](contracts/coaching-codes.json), [`docs/COACHING_CODES.md`](docs/COACHING_CODES.md)).
+CuraFit delivers server-authoritative MENA & global nutrition planning, adaptive hydration, workout prescription, longitudinal metabolic coaching, and an offline-first FTS5 SQLite catalog (`catalog-v4.sqlite.gz`). All API responses return uniform `{ ok, data, meta }` / `{ ok, error: { code, message, params, fieldErrors, retryable, details? }, meta }` envelopes with **100% pure-English canonical contracts** ([`contracts/error-codes.json`](contracts/error-codes.json), [`contracts/coaching-codes.json`](contracts/coaching-codes.json), [`contracts/openapi.yaml`](contracts/openapi.yaml)), while APNs/FCM lock-screen notifications in [`server/push.mjs`](server/push.mjs) localize cleanly in Arabic (`ar`) or English (`en`) and suppress food/hydration alerts during active fasting or Ramadan daylight hours.
 
-## Canonical Hosting & Repository Contract
+## Canonical Hosting & Environments
 
-- **Production API (`main` branch):** `https://curafit-api.egypt-nutrition-coach.workers.dev/v1/health`
-- **Cloud Dev API (`dev` branch):** `https://curafit-api-dev.egypt-nutrition-coach.workers.dev/v1/health`
-- **Git Repository:** [rabee-elkholy/egypt-nutrition-coach](https://github.com/rabee-elkholy/egypt-nutrition-coach) — Branches: **`dev`** (Cloud Dev) & **`main`** (Production)
-- **Cloudflare Workers:** `curafit-api` (Production) & `curafit-api-dev` (Cloud Dev)
-- **Cloudflare D1 Databases:** `egypt-nutrition-coaching` (`database_id`: `90fa62f1-7866-4156-ac29-f0aec4814bab`, binding: `DB`) & `curafit-db-dev` (`database_id`: `0a6b8bf6-8491-4ca1-95fd-e1c00430e3d0`, full production clone for Cloud Dev)
-- **Deployment Configuration:** [`wrangler.jsonc`](wrangler.jsonc), Worker entrypoint [`server/cloudflare-entry.mjs`](server/cloudflare-entry.mjs)
+| Environment | Branch | Cloudflare Worker | Cloudflare D1 Database | Private R2 Media | Public Catalog CDN (`R2`) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Cloud Dev** | `dev` | `curafit-api-dev` (`https://curafit-api-dev.bright-ideas.workers.dev`) | `curafit-db-dev` (`db5e6b09-33eb-45b5-8d65-fb06ec157d94`) | `curafit-media-dev` | `curafit-catalog-public` (`https://pub-2c247a5ddc9243d291db0b2dfa9d79c9.r2.dev`) |
+| **Production** | `main` | `curafit-api` (`https://curafit-api.bright-ideas.workers.dev`) | `curafit-db-prod` (`f26f9086-7346-43e4-8da4-e6ad41f21774`) | `curafit-media-prod` | `curafit-catalog-public` (`https://pub-2c247a5ddc9243d291db0b2dfa9d79c9.r2.dev`) |
 
-Full repository, branching, and AI agent development workflow rules are defined in [`AGENTS.md`](AGENTS.md) and [`docs/DEVELOPMENT_WORKFLOW.md`](docs/DEVELOPMENT_WORKFLOW.md).
+- **Git Repository:** [`BrightIdeasMR/curafit-api`](https://github.com/BrightIdeasMR/curafit-api) — two canonical branches only (**`dev`** -> fast-forward merge -> **`main`**).
+- **OpenAPI Source of Truth:** [`contracts/openapi.yaml`](contracts/openapi.yaml) (Postman is permanently retired).
+- **Cloudflare Configuration:** [`wrangler.jsonc`](wrangler.jsonc), Worker entrypoint [`server/cloudflare-entry.mjs`](server/cloudflare-entry.mjs), build pipeline [`scripts/build.mjs`](scripts/build.mjs) (slimmed runtime JSON bundle `< 1.8 MB` gzipped).
 
-## Nutrition Planning & Adaptive Follow-Up
+## Core Capabilities
 
-- **Regional & Constraint-Aware Meal Plans:** Supports regional food availability (`egypt`, `levant`, `gulf`, `maghreb`), dietary patterns (`balanced`, `low_carb`, `keto`, `high_protein`, `intermittent_fasting`, `vegetarian`, `vegan`, `mediterranean`, `dash`), budget tiers (`low`, `medium`, `high`), ingredient/group exclusions, and supported health conditions (including pregnancy/breastfeeding, `seniorMode`, `diabetes_t1`/`diabetes_t2`, `hypothyroid`, `celiac`, and `kidney` guardrails).
-- **Reference-Backed Nutrient Provenance:** All planning ingredients map to verified reference profiles (`data/planning-library.json` version `0.6.0-data.5`, 100g edible basis, explicit household portion rules in [`planner-household.mjs`](planner-household.mjs)).
-- **Bounded Quality-Guided Weekly Solver:** Deterministic multi-pass meal allocation, variety fallback within strict dietary/sodium/budget pools, and bounded swap repair toward `>=85%` protein and `±12%` energy targets without relaxing implemented safety boundaries (`>=80%` protein, `±15%` energy, DASH `<=1800 mg` sodium, safe floors `1500 M / 1200 F / 1800 Pregnant / 1600 Breastfeeding`).
-- **Explicit Day Completion, Pantry, Grocery, Barcode & Fasting:** Supports logging planned meals at custom multipliers (`0.1..4`), gram-based and reference-serving ingredient entries, manual meals, pantry alternatives (`/v1/pantry/*`), grocery lists (`/v1/plans/{id}/grocery-list`), favorites, copy-meal, EAN barcode lookup/submit, and intermittent fasting / Ramadan mode.
-- **Personalized Coaching Brief (`/v1/coaching/brief`) & Decision Memory:** Delivers structured, server-authored pure-English follow-up with stable `code`, `params`, and deterministic `actionTarget` across nutrition, training, hydration, and recovery for client-side KMM localization.
-  - Remembers accepted and declined adaptations (calorie adjustments and recovery deloads) across subsequent reviews and everyday logging until new underlying data arrives or the active window expires.
-  - Renewing a nutrition week after an accepted calorie adjustment generates the new week directly at the accepted calorie target while preserving prior plan snapshots in `plans`.
-  - Distinguishes between lower-floor calorie holds, upper-ceiling holds, and ingredient/portion-fit bounds with canonical English explanations and reason codes.
-  - Automated coaching is transparent: it never claims human clinical review, never treats missing logs as non-compliance, and never treats muscle soreness (DOMS) as proof of hypertrophy.
+### 1. Value-Peak Freemium & Dev Entitlement Parity
+- **Permanent Free Core Utility:** Standard 7-day nutrition and workout plan renewals (`renew_plan`, `weekly_plan_renewals`), clinical/safety guardrails, Ramadan/Eid/cycle/maternal/senior modes, unlimited modular single-component swaps, `2/day` whole-meal swaps, `1` free saved custom routine meal (`KAN-128`), and non-renewing lifetime starter credits (`3` meal photo captures + `5` specialist consultations).
+- **Pro Tier:** Unlocks early plan renewal (`earlyRenew: true`), 14-day adaptive calorie calibration (`KAN-82`), `>2/day` whole-meal swaps, multi-day custom routine meals (`KAN-128`), custom workout splits (`KAN-126`), full dining-out concierge, Clinical Summary PDF, and unlimited captures/consultations.
+- **Cloud Dev Parity:** `ENFORCE_PRO_ENTITLEMENTS=true` in both Cloud Dev and Production, paired with a dev-only QA switcher `POST /v1/subscriptions/dev-sandbox` (`free` / `trial` / `pro`; returns `404` in Production).
 
-## Workout Prescription & Performance Logging
+### 2. Catalog v4 & MENA Deep Research Human Portions
+- **Offline SQLite FTS5 Bundle (`catalog-v4.sqlite.gz`):** Distributed via R2 (`v1/bundles/catalog-v4.sqlite.gz`) with `2,693` foods (`283` curated Egyptian, Gulf, and Levantine dishes), `588` 100%-video-backed MoveKit exercises, `14` 2D anatomy muscle regions, and bilingual Arabic/English FTS5 search (`scripts/build-catalog-sqlite.mjs`).
+- **Region-Adaptive Household Portions:** Every food defaults to a culturally realistic household unit adapted by `region_id` (`egypt`, `gulf`, `levant`, `maghreb`, `global`), incorporating 2026 Egyptian bread directive weights (`90g/80g/60g/40g` Baladi, `50g/40g/30g` Fino), drained vs net canned tuna ratios, `Bognar`/`Bergstrom`/`USDA` cooked-vs-raw yield metadata, visual hand cues, verified clinical micronutrients (`Na`, `K`, `P`, `satFat`, `sugars`, `Fe`), and grams placed last ([`nutrition-portion-archetypes.mjs`](nutrition-portion-archetypes.mjs), [`planner-household.mjs`](planner-household.mjs), [`data/deep-research-regional-overrides.json`](data/deep-research-regional-overrides.json)).
 
-- **Bilingual Exercise Catalog:** 868 exercises derived from OpenExerciseDB (`data/exercises.json`) enriched with Arabic & English names, step-by-step instructions, common mistakes, and 69 Arabic muscle translations (`data/exercises-i18n.json`), preserving upstream attribution and license metadata.
-- **Training Splits:** Full Body, Upper/Lower, Push/Pull/Legs, and Body-Part (Bro) splits (up to 7 days) tailored to available days, session duration, equipment, fitness level, `seniorMode`, pregnancy filters, and supported injury/joint restrictions (including `elbow_pain`).
-- **Dual-Mode Logging & PR Engine:**
-  - Supports `simple` and `pro` workout UI modes, ad-hoc bonus exercises, warmup set exclusion, optional weighted bodyweight (`+Added kg`), and personal records (`/v1/workouts/prs`) with assisted-exercise load inversion.
-  - Automatic load-increase recommendations require repeated comparable working-set performance, target reps/RIR completion, and adequate recovery.
-  - Accepting a recovery deload (`sessionAdjustment`) or Comeback Protocol (`comeback_restart`) reduces effective sets while keeping the base training program intact.
-- **8-Week Full-Body Split Review:** Evaluates adherence, recovery, and available training days after 8 weeks from the first completed session before suggesting a split transition ([`split-review.mjs`](split-review.mjs)).
+### 3. Clinical, Metabolic & 24-Hour Fasting Engine
+- **Metabolic Precision:** Automatically switches from Mifflin-St Jeor to **Katch-McArdle BMR** when verified recent `bodyFatPct` (`<= 60` days) is available, and uses winsorized **EWMA trend weight** with menstrual luteal water-retention protection during 14-day adaptive calorie reviews (`server/recovery.mjs`).
+- **24-Hour Overnight Fasting & Logical Wake-Day:** Supports intermittent fasting start hours `0..23` with modulo-`1440` overnight eating windows and attributes un-dated post-midnight meals (`00:00..03:30`) logged during an active overnight window to the active logical wake-day (`coaching-shared.mjs`, `server/food.mjs`).
+- **Clinical Guardrails:** Enforces CKD sodium limits plus KDIGO 2024 potassium/phosphorus bioavailability (`65%` animal vs `40%` plant) scoring and warnings, dietary adaptations for `anemia`, `fatty_liver`, and `vitamin_d_deficiency`, structured allergen filtering, adaptive scientific hydration (`dailyWaterTarget()`), and warm human **CuraFit Specialist Team** framing across all user-facing copy.
 
-## Privacy, Account Erasure & API Contract
+### 4. Relational D1 v2 Architecture
+- Migration [`drizzle/0010_relational_slim_and_indexes.sql`](drizzle/0010_relational_slim_and_indexes.sql) stores daily logs, flex events, and open workout sessions in dedicated relational tables (`coaching_food_days`, `coaching_flex_events`, `coaching_open_workout_sessions`) with composite `(user_id, date DESC)` indexes, keeping `coaching_accounts.body` under `25 KB` and `/v1/bootstrap` payloads under `10 KB`.
 
-- **Privacy & Account Erasure Guarantees:** Deleting an account (`DELETE /v1/account/delete`) atomically clears the account namespace and any claimed anonymous namespaces within one database batch, and records tombstones so late or concurrent writes cannot resurrect deleted health data.
-- **Uniform Response Envelope & KMM Error Catalog:**
-  - `2xx`: `{ ok: true, data: T, meta: { requestId, serverTime, revision? } }`
-  - `4xx`/`5xx`: `{ ok: false, error: { code, message, params, fieldErrors, retryable, details? }, meta: { requestId, serverTime } }` — 100% English error messages, machine-translatable via `contracts/error-codes.json`.
-
-## Local Development
+## Local Development, Verification & Deployment
 
 Requires **Node.js 24+**. Run from `E:\Egypt_Nutrition_Local\website\dist`:
 
 ```powershell
 npm.cmd ci
-npm.cmd run check
-npm.cmd run dev
+npm.cmd run check             # typecheck, data manifest, runtime hygiene, build, module graph, reference oracle & 408 tests
+npm.cmd run dev               # local Worker preview on http://127.0.0.1:8787
 ```
 
-Local preview runs at `http://127.0.0.1:8787`. Local tests use the `oai-authenticated-user-id` header only in local test harnesses; the public Cloudflare Worker entrypoint derives identity strictly from authenticated tokens/sessions. See [`contracts/openapi.yaml`](contracts/openapi.yaml) and [`docs/ERROR_CODES.md`](docs/ERROR_CODES.md).
-
-## Verification
+Rebuild the offline SQLite FTS5 bundle whenever catalog data or portion rules change:
 
 ```powershell
-npm.cmd run check
-npm.cmd run audit:matrix
-npm.cmd run benchmark
+node scripts/build-catalog-sqlite.mjs
 ```
 
-## Deployment
-
-Develop and verify on `dev` (Cloud Dev) first, then fast-forward merge `dev` -> `main` for Production:
+Deploy to Cloud Dev (`dev` branch) first, verify live health & green CI, then fast-forward merge `dev` -> `main` for Production:
 
 ```powershell
-cd E:\Egypt_Nutrition_Local\website\dist
-npm.cmd run check
-npm.cmd run deploy:dev    # Cloud Dev (curafit-api-dev)
-npm.cmd run deploy:prod   # Production (curafit-api)
+npm.cmd run deploy:d1:dev     # apply pending drizzle/*.sql migrations to curafit-db-dev
+npm.cmd run deploy:dev        # build & deploy curafit-api-dev
+# After Cloud Dev verification and fast-forward merge to main:
+npm.cmd run deploy:d1:prod    # only after D1 backup when new migrations exist
+npm.cmd run deploy:prod       # build & deploy curafit-api
 ```
 
-For D1 SQL migrations (`drizzle/*.sql`):
+## Key Documentation
 
-```powershell
-npm.cmd run deploy:d1:dev
-npm.cmd run deploy:d1:prod
-```
-
-## Documentation & Contracts
-
-- **AI & Developer Workflow (`dev` -> `main`):** [`docs/DEVELOPMENT_WORKFLOW.md`](docs/DEVELOPMENT_WORKFLOW.md) and [`AGENTS.md`](AGENTS.md)
-- **Canonical Error Catalog & KMM Spec:** [`contracts/error-codes.json`](contracts/error-codes.json), [`docs/ERROR_CODES.md`](docs/ERROR_CODES.md), [`contracts/openapi.yaml`](contracts/openapi.yaml), and [`docs/KMM_BACKEND_INTEGRATION.md`](docs/KMM_BACKEND_INTEGRATION.md)
-- **Architecture, Safety & D1 Ops:** [`docs/BACKEND_ARCHITECTURE.md`](docs/BACKEND_ARCHITECTURE.md), [`docs/DATA_SAFETY_AND_SOURCES.md`](docs/DATA_SAFETY_AND_SOURCES.md), [`docs/DB_MIGRATION_AND_RECOVERY.md`](docs/DB_MIGRATION_AND_RECOVERY.md), [`docs/SECURITY_PRIVACY_REVIEW.md`](docs/SECURITY_PRIVACY_REVIEW.md)
-- **API Reference & Postman:** [`docs/API_REFERENCE.md`](docs/API_REFERENCE.md), [`postman/`](postman) (generated via `npm.cmd run postman:generate`), and Published Docs: `https://documenter-api.postman.tech/view/9137216/2sBYPv2s1w`
-
-## Data Sources & Licensing
-
-Exercise data in `data/exercises.json` is derived from [OpenExerciseDB](https://github.com/rfivesix/OpenExerciseDB) under **CC BY-SA 4.0**, preserving upstream attribution and license metadata (pinned revision `202610112340`, text-only without media).
-
-```powershell
-python scripts/import-exercises.py
-```
-
-The importer halts if the pinned SHA-256 fingerprint changes. Nutrition reference profiles in `data/planning-library.json` and `data/details/*.json` retain their USDA FDC identifiers and SHA-256 digests.
+- **Workflow & Agent Rules:** [`AGENTS.md`](AGENTS.md), [`docs/DEVELOPMENT_WORKFLOW.md`](docs/DEVELOPMENT_WORKFLOW.md)
+- **API & Code Contracts:** [`contracts/openapi.yaml`](contracts/openapi.yaml), [`contracts/error-codes.json`](contracts/error-codes.json), [`docs/ERROR_CODES.md`](docs/ERROR_CODES.md), [`contracts/coaching-codes.json`](contracts/coaching-codes.json), [`docs/COACHING_CODES.md`](docs/COACHING_CODES.md)
+- **Architecture & Product Blueprint:** [`docs/BACKEND_ARCHITECTURE.md`](docs/BACKEND_ARCHITECTURE.md), [`docs/MONETIZATION_AND_PRODUCT_BLUEPRINT.md`](docs/MONETIZATION_AND_PRODUCT_BLUEPRINT.md), [`docs/KMM_BACKEND_INTEGRATION.md`](docs/KMM_BACKEND_INTEGRATION.md)

@@ -3153,6 +3153,9 @@ components:
                   properties:
                     active: { type: boolean }
                     message: { type: [string, "null"] }
+                devEntitlementSandboxEnabled:
+                  type: boolean
+                  description: True only on Cloud Dev environments where POST /v1/subscriptions/dev-sandbox is active for QA testing.
                 auth:
                   type: object
                   properties:
