@@ -603,7 +603,13 @@ export function generate(s,d,seed=crypto.randomUUID()){
  const plan=d.serviceTrack==='workouts_only'?null:makeWeek(profileWithRecentBodyFat(s,profile,startLocalDate),prefs,library,startLocalDate,seed);
  const journeyStartedOn=s.onboarding?.journeyStartedOn??(!s.profile?startLocalDate:null);
  const previousPlanEnergy=activePlan(s)?.targets?.energy??null;
- if(s.profile)s.history.push({at:isoNow(),kind:'profile',profile:s.profile,planId:s.active_plan_id,workoutPlanId:s.workoutPlan?.id});
+ if(s.profile){
+  s.history.push({at:isoNow(),kind:'profile',profile:s.profile,planId:s.active_plan_id,workoutPlanId:s.workoutPlan?.id});
+  if(d.overwriteExisting===true){
+   if(Array.isArray(s.foodEntries))s.foodEntries=s.foodEntries.filter(e=>e&&e.date<startLocalDate);
+   if(Array.isArray(s.foodLogs))s.foodLogs=s.foodLogs.filter(x=>x&&x.date<startLocalDate);
+  }
+ }
  s.profile=profile;s.preferences=prefs;s.nutritionAdjustment=null;
  if(wp&&s.workoutPlan){
   forkWorkout(s,wp,{carryCalendar:false});
